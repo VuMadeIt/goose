@@ -1,18 +1,25 @@
 /**
- * The demo network: the fixture graph (graph.ts) plus about forty more synthetic people, so almost
- * any request finds someone two edges away. Never real people. Every row is isFixture and labeled
- * in the UI. Dev and local demos only: production never reads is_fixture rows.
+ * The demo network: the fixture graph (graph.ts) plus about forty more people, so almost any request
+ * finds someone two edges away. Every row is isFixture and labeled in the UI. Dev and local demos
+ * only: production never reads is_fixture rows.
+ *
+ * REAL PEOPLE (with their consent, per Wajeeh, 2026-12-05): the sender, the five friends, Angela and
+ * Ricky are real. Their names and bios come only from their own public Instagram bios (fetched once
+ * with HikerAPI on 2026-12-05), what Wajeeh told us, or Stan's public blog (Ricky). Jay's account is
+ * private, so his entry holds only what Wajeeh said. Real-to-real links are real: Sunny and Angela
+ * both work on Oro; Jay and Ricky both work at Stan. Everyone else (the friends' crowds and the
+ * Instagram accounts they "mutually follow") is invented demo data, labeled as such.
  *
  * Swap it for real people by signing them up (their profiles and friendships replace these), or
  * by editing the lists below. Tests keep using graph.ts, which this file only extends.
  *
- *   demo_sender ── James H (games) ─── Yuki, Alex, Ravi, Ola, Sasha (+ the graph.ts people)
- *              ├── Jay Chopra (code) ─ Mei, Sean, Ana, Ivy, Theo (+ graph.ts) ┄┄ IG: kai, rowan
- *              ├── Maya L (creative) ─ Aisha, Leo, Zara, Ben, Nadia, Theo, Isla, Lucia, Noor, Ryan, Chloe
+ *   Wajeeh Alam ── James Hong ─ Yuki, Alex, Ravi, Ola, Sasha (+ the graph.ts people)
+ *              ├── Jay Chopra (Stan) ─ Ricky Patel (Stan, real), Mei, Sean, Ana, Ivy, Theo (+ graph.ts) ┄┄ IG: kai, rowan
+ *              ├── Sunny Wu (Oro) ─ Angela (Oro, real), Aisha, Leo, Zara, Ben, Nadia, Theo, Isla, Lucia, Noor, Ryan, Chloe
  *              │                                    ┄┄ IG: dana.edits, 35mm.oli, threads.by.tess, kofi.makes.beats
- *              ├── Daniel O (sports) ─ Marcus, Chloe, Dev, Lina, Jordan, Mateo, Grace, Kenji, Omari, Jake, Karim
+ *              ├── Lucas Vu ─ Marcus, Chloe, Dev, Lina, Jordan, Mateo, Grace, Kenji, Omari, Jake, Karim
  *              │                                    ┄┄ IG: erin.runs.far, wall.rat.wes, nate.buckets, lu.plays.footy
- *              └── Sofia R (startups)─ Ethan, Rina, Samir, Olivia, Tom, Amara, Felix, Hana, Elena, Bea
+ *              └── Fiona ─ Ethan, Rina, Samir, Olivia, Tom, Amara, Felix, Hana, Elena, Bea
  *                                                   ┄┄ IG: arjun.ships, june.designs.ux, ml.with.mo, fin.with.fatima
  *
  * Interests and bios repeat each idea in a few word forms ("running", "runner", "run club")
@@ -35,11 +42,43 @@ const person = (id: string, displayName: string, interests: string[], bio: strin
   createdAt: FIXTURE_NOW,
 });
 
+/** A real person (see the header): same shape, with their real Instagram handle. */
+const real = (id: string, displayName: string, instagramHandle: string | null, interests: string[], bio: string): Profile => ({
+  ...person(id, displayName, interests, bio),
+  instagramHandle,
+});
+
+/** graph.ts people who are real in the demo (graph.ts itself stays synthetic for the tests). */
+const REAL_OVERRIDES: Record<string, Pick<Profile, "displayName" | "bio" | "interests" | "instagramHandle">> = {
+  demo_sender: {
+    displayName: "Wajeeh Alam",
+    bio: "CS at Waterloo. Daily reels about uni life. Building Oro, and Goose at HackAI Toronto.",
+    interests: ["computer science", "waterloo", "content creation", "reels", "uni life", "startups", "oro", "building weird things"],
+    instagramHandle: "wajeehalam._",
+  },
+  demo_friend_a: {
+    displayName: "James Hong",
+    bio: "Computing and Financial Management at Waterloo, class of '27. Building Goose at HackAI Toronto.",
+    interests: ["finance", "computing and financial management", "waterloo", "hackathons", "software"],
+    instagramHandle: "jameshjs85",
+  },
+  demo_friend_b: {
+    displayName: "Jay Chopra",
+    bio: "Works at Stan, the creator store platform.",
+    interests: ["stan", "creator economy", "startups", "software projects"],
+    instagramHandle: null, // private account
+  },
+};
+
 const MORE_PROFILES: Profile[] = [
-  // The sender's three other friends (intermediaries).
-  person("demo_friend_c", "Maya L", ["film photography", "content creation", "art galleries", "matcha"], "Film student who knows every creative person on campus. Shoots on a beat-up Canon AE-1."),
-  person("demo_friend_d", "Daniel O", ["run club", "pickup basketball", "intramurals", "sports"], "Captains three intramural teams. Runs the Sunday run club along the waterfront."),
-  person("demo_friend_e", "Sofia R", ["startups", "entrepreneurship club", "pitch competitions", "product"], "President of the entrepreneurship club. Knows a founder for every problem."),
+  // The sender's three other friends (intermediaries). Real people: see the header.
+  real("demo_friend_c", "Sunny Wu", "imsunnywu", ["tech", "fashion", "student life", "content creation", "digital creator", "oro", "startups", "waterloo", "computer science", "business"], "Waterloo CS/BBA. Digital creator: tech, fashion and student life. Building Oro (askoro.now) and The Pink Stairs."),
+  real("demo_friend_d", "Lucas Vu", "bigmanvu", ["meeting new people", "hackathons", "software", "anime"], "Strangers are just friends you never met before. Building Goose at HackAI Toronto."),
+  real("demo_friend_e", "Fiona", "fion3r", ["toronto", "yoga", "meeting new people"], "Toronto tomfoolery."),
+
+  // Real people two edges away.
+  real("demo_real_angela", "Angela", "barsoapang", ["startups", "founder", "building", "oro", "shopify", "tesla", "software engineering", "storytelling", "san francisco"], "Building cool things and collecting stories. Founder of Oro (askoro.now), previously Tesla and Shopify. San Francisco and Toronto."),
+  real("demo_real_ricky", "Ricky Patel", "rickybuildinginpublic", ["creator economy", "building in public", "content creation", "digital creator", "software engineering", "engineering", "stan"], "Head of Engineering at Stan. Engineer in creator mode, learning the creator journey one post at a time and working on creator struggles."),
 
   // James H's games crowd.
   person("demo_p_yuki", "Yuki S", ["anime", "manga", "cosplay", "japanese"], "Anime club exec. Sews cosplay for every convention and reads manga between classes."),
@@ -108,6 +147,9 @@ const MORE_FRIENDSHIPS: Friendship[] = [
   ...circle("demo_friend_c", ["aisha", "leo", "zara", "ben", "nadia", "theo", "isla", "lucia", "noor", "ryan", "chloe"]),
   ...circle("demo_friend_d", ["marcus", "chloe", "dev", "lina", "jordan", "mateo", "grace", "kenji", "omari", "jake", "karim"]),
   ...circle("demo_friend_e", ["ethan", "rina", "samir", "olivia", "tom", "amara", "felix", "hana", "elena", "bea"]),
+  // Real: Sunny and Angela both work on Oro; Jay and Ricky both work at Stan.
+  friendship("demo_friend_c", "demo_real_angela"),
+  friendship("demo_friend_b", "demo_real_ricky"),
   // A few friendships among them, so the network isn't a set of stars.
   friendship("demo_p_aisha", "demo_p_amara"),
   friendship("demo_p_ben", "demo_p_ola"),
@@ -126,9 +168,10 @@ const ig = (externalId: string, username: string, publicBio: string, interestTag
 
 /** Public Instagram accounts (fixtures) of the sender's friends and people they mutually follow. */
 const MORE_EXTERNAL_PROFILES: ExternalProfile[] = [
-  ig("ig_demo_friend_c", "maya.frames", "Film student. Shooting on 35mm, editing in the dark.", ["film photography"]),
-  ig("ig_demo_friend_d", "dan.runs.to", "Run club captain. Intramurals all year.", ["running"]),
-  ig("ig_demo_friend_e", "sofia.builds", "Entrepreneurship club. Startups, pitch nights, demo days.", ["startups"]),
+  // The friends' own accounts: real handles and public bios (fetched 2026-12-05).
+  ig("ig_demo_friend_c", "imsunnywu", "tech | fashion | student life. @askoro.now @thepinkstairs.official", ["tech", "fashion"]),
+  ig("ig_demo_friend_d", "bigmanvu", "strangers are just friends you never met before", []),
+  ig("ig_demo_friend_e", "fion3r", "toronto tomfoolery", []),
   ig("ig_x_rowan", "react.rowan", "Web developer, open source maintainer, hackathon regular.", ["web development", "open source"]),
   ig("ig_x_dana", "dana.edits", "Short-form video editor. Reels, TikToks and YouTube Shorts for small brands. Content creator on the side.", ["short-form video", "content creation"]),
   ig("ig_x_oli", "35mm.oli", "Film photography around the city. Portraits, street photography, darkroom nights.", ["photography"]),
@@ -153,14 +196,21 @@ const MORE_SOCIAL_EDGES: SocialEdge[] = [
   ...["ig_x_arjun", "ig_x_june", "ig_x_mo", "ig_x_fatima"].map((x) => mutual("ig_demo_friend_e", x)),
 ];
 
-export const DEMO_PROFILES: Profile[] = [...FIXTURE_PROFILES, ...MORE_PROFILES];
+/** graph.ts's invented "Ricky P" would be confused with the real Ricky Patel. */
+const RENAMED: Record<string, string> = { demo_target_1: "Rory P" };
+
+export const DEMO_PROFILES: Profile[] = [
+  ...FIXTURE_PROFILES.map((p) => (REAL_OVERRIDES[p.id] ? { ...p, ...REAL_OVERRIDES[p.id] } : RENAMED[p.id] ? { ...p, displayName: RENAMED[p.id] } : p)),
+  ...MORE_PROFILES,
+];
 export const DEMO_FRIENDSHIPS: Friendship[] = [...FIXTURE_FRIENDSHIPS, ...MORE_FRIENDSHIPS];
 export const DEMO_BLOCKS = FIXTURE_BLOCKS;
 export const DEMO_EXTERNAL_PROFILES: ExternalProfile[] = [...FIXTURE_EXTERNAL_PROFILES, ...MORE_EXTERNAL_PROFILES];
 export const DEMO_SOCIAL_EDGES: SocialEdge[] = [...FIXTURE_SOCIAL_EDGES, ...MORE_SOCIAL_EDGES];
 /** Goose profile → its (fixture) Instagram account. */
 export const DEMO_IDENTITIES: Record<string, string> = {
-  ...FIXTURE_IDENTITIES,
+  // Jay's real account is private, so his graph.ts Instagram account (and its mutuals) is left out.
+  ...Object.fromEntries(Object.entries(FIXTURE_IDENTITIES).filter(([id]) => id !== "demo_friend_b")),
   demo_friend_c: "ig_demo_friend_c",
   demo_friend_d: "ig_demo_friend_d",
   demo_friend_e: "ig_demo_friend_e",

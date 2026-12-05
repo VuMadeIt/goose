@@ -48,6 +48,18 @@ describe("demo network", () => {
     for (const f of DEMO_FRIENDSHIPS) expect(ids.has(f.userA) && ids.has(f.userB)).toBe(true);
   });
 
+  // The real people two edges away are reachable through the real friend they know.
+  it.each([
+    ["a founder who used to work at shopify", "demo_real_angela", "Sunny Wu"],
+    ["someone building in public in the creator economy", "demo_real_ricky", "Jay Chopra"],
+  ])("finds the real person for %j", async (goal, id, via) => {
+    const tags = extractTags(goal);
+    const r = await searchLocal({ senderId: "demo_sender", audience: { description: goal, tags, intent: "meet", directFriendsOnly: false } }, demoGraph(), { now });
+    const hit = r.candidates.find((c) => c.ref.kind === "profile" && c.ref.profileId === id);
+    expect(hit, JSON.stringify(tags)).toBeTruthy();
+    expect(JSON.stringify(hit)).toContain(via === "Sunny Wu" ? "demo_friend_c" : "demo_friend_b");
+  });
+
   it.each(REQUESTS)("finds a strong match two edges away for %j", async (goal) => {
     const tags = extractTags(goal);
     expect(tags.length).toBeGreaterThan(0);

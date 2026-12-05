@@ -22,10 +22,14 @@ const INVALID_TEXT = "22P02";
 
 export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
-/** Calls `fn` and returns its rows. Unique violations become `conflict`; anything else is a server error. */
-export async function rows<T>(rpc: Rpc, fn: string, args: Record<string, unknown>): Promise<T[]> {
+/**
+ * Calls `fn` and returns its rows. Unique violations become `conflict`; anything else is a server error.
+ * `onError` sees the raw error first and may throw a more specific ServiceError.
+ */
+export async function rows<T>(rpc: Rpc, fn: string, args: Record<string, unknown>, onError?: (e: RpcError) => void): Promise<T[]> {
   const { data, error } = await rpc(fn, args);
   if (error) {
+    onError?.(error);
     if (error.code === UNIQUE_VIOLATION) return fail("conflict", "that already exists");
     if (error.code === FOREIGN_KEY_VIOLATION) return fail("invalid", "refers to something that doesn't exist");
     if (error.code === INVALID_TEXT) return fail("not_found", "not found");
@@ -35,8 +39,8 @@ export async function rows<T>(rpc: Rpc, fn: string, args: Record<string, unknown
   return (Array.isArray(data) ? data : [data]) as T[];
 }
 
-export async function first<T>(rpc: Rpc, fn: string, args: Record<string, unknown>): Promise<T | null> {
-  return (await rows<T>(rpc, fn, args))[0] ?? null;
+export async function first<T>(rpc: Rpc, fn: string, args: Record<string, unknown>, onError?: (e: RpcError) => void): Promise<T | null> {
+  return (await rows<T>(rpc, fn, args, onError))[0] ?? null;
 }
 
 /** Scalar-returning functions (boolean, text). PostgREST returns the bare value; PGlite shims return a row. */

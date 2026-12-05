@@ -45,6 +45,8 @@ export interface DeliveryStore {
   getDelivery(id: string): Promise<DeliveryRecord | null>;
   updateDelivery(id: string, patch: Partial<Omit<DeliveryRecord, "id" | "bottleId">>): Promise<DeliveryRecord>;
   listDeliveries(f: { bottleId?: string; recipientProfileId?: string; recipientGuestIds?: string[]; forwardRequestId?: string }): Promise<DeliveryRecord[]>;
+  /** Which of these candidate row ids have no saved `discovery_candidates` row. */
+  missingCandidateRows(candidateRowIds: string[]): Promise<string[]>;
 
   insertForwardRequest(fr: ForwardRequestRecord): Promise<ForwardRequestRecord>;
   getForwardRequest(id: string): Promise<ForwardRequestRecord | null>;
@@ -73,6 +75,17 @@ export interface DeliveryStore {
 }
 
 export class InMemoryDeliveryStore implements DeliveryStore {
+  /**
+   * In-memory storage has no discovery tables. Null (the default, used by dev fixtures) treats every
+   * candidate as saved; tests pass the saved ids to exercise the unsaved-candidate path.
+   */
+  constructor(private savedCandidateRows: Set<string> | null = null) {}
+
+  async missingCandidateRows(ids: string[]) {
+    const saved = this.savedCandidateRows;
+    return saved ? ids.filter((id) => !saved.has(id)) : [];
+  }
+
   private deliveries = new Map<string, DeliveryRecord>();
   private forwardRequests = new Map<string, ForwardRequestRecord>();
   private links = new Map<string, ShareLinkRecord>();

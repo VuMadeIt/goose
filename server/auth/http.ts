@@ -44,7 +44,7 @@ export async function readJson<S extends z.ZodType>(req: Request, schema: S): Pr
 
 export function errorResponse(e: unknown): Response {
   const se = asServiceError(e);
-  if (se) return Response.json({ error: { code: se.code, message: se.message } }, { status: se.status });
+  if (se) return Response.json({ error: { code: se.code, message: se.message, ...(se.reason ? { reason: se.reason } : {}) } }, { status: se.status });
   if (e instanceof z.ZodError) return Response.json({ error: { code: "invalid", message: e.issues[0]?.message ?? "invalid input" } }, { status: 400 });
   console.error("[goose] unexpected error", e);
   return Response.json({ error: { code: "internal", message: "something went wrong" } }, { status: 500 });

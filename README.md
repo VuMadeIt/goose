@@ -71,18 +71,19 @@ Off unless `GOOSE_QUICK_LOGIN_KEY` (32+ random characters) is set. Then `/api/au
 
 ## Demo accounts
 
-All fixture people are demo data (`demo_*`, `is_fixture = true`, labeled "Fixture data" in the UI) and are never contacted.
+All fixture rows are `is_fixture = true` (labeled "Fixture data" in the UI) and are never contacted. **The people in bold and the sender and five friends are real**, with their consent (per Wajeeh, 2026-12-05). Their names and bios come only from their own public Instagram bios (fetched once with HikerAPI, 7 requests), what Wajeeh told us, or Stan's public blog (Ricky). The real-to-real links are real (Sunny and Angela: Oro; Jay and Ricky: Stan). Everyone else, including who the friends "know" and the Instagram accounts they "mutually follow", is invented demo data.
 
-**The demo network** (`shared/fixtures/demo-network.ts`) is what `/` runs on in dev: the test graph (`shared/fixtures/graph.ts`) plus about forty more people, so most everyday requests find someone two edges away ("a running buddy", "a startup cofounder", "someone into photography", "a short-form content creator"…). `shared/fixtures/demo-network.test.ts` checks twenty such requests. The sender has five friends; three of them also have a demo Instagram account with a few mutuals, so research and forwarding have someone to find.
+**The demo network** (`shared/fixtures/demo-network.ts`) is what `/` runs on in dev: the test graph (`shared/fixtures/graph.ts`) plus about forty more people, so most everyday requests find someone two edges away ("a running buddy", "a startup cofounder", "someone into photography", "a short-form content creator"…). `shared/fixtures/demo-network.test.ts` checks twenty such requests. The sender has five friends; three of them have their real Instagram account linked to a few invented demo mutuals, so research and forwarding have someone to find.
 
 | Id | Shown as | Role |
 |---|---|---|
-| `demo_sender` | Wajeeh A | You (dev sign-in default) |
-| `demo_friend_a` | James H | Friend: games. Reaches Ricky, Priya, Yuki (anime), Alex (chess), Ravi (esports), Ola (theatre), Sasha (coffee) |
-| `demo_friend_b` | Jay Chopra | Friend: code. Reaches Omar, Mei (web), Sean (security), Ana (mobile), Ivy (climate), Theo (music). Instagram `jay.ships.things` → `kai.makes.games`, `react.rowan` |
-| `demo_friend_c` | Maya L | Friend: creative. Reaches Aisha (short-form video), Leo (photography), Zara (fashion), Ben (film), Nadia (illustration), Isla (podcasts), Lucia (cooking), Noor (books), Ryan (guitar), Chloe. Instagram `maya.frames` → `dana.edits`, `35mm.oli`, `threads.by.tess`, `kofi.makes.beats` |
-| `demo_friend_d` | Daniel O | Friend: sports. Reaches Marcus (running), Chloe (climbing), Dev (basketball), Lina (yoga), Jordan (gym), Mateo (soccer), Grace (tennis), Kenji (cycling), Omari (volunteering), Jake (skate/snow), Karim (dance). Instagram `dan.runs.to` → `erin.runs.far`, `wall.rat.wes`, `nate.buckets`, `lu.plays.footy` |
-| `demo_friend_e` | Sofia R | Friend: startups. Reaches Ethan (founder), Rina (AI/ML), Samir (product/UX), Olivia (fintech), Tom (UI design), Amara (marketing), Felix (robotics), Hana (data), Elena (languages), Bea (pre-med). Instagram `sofia.builds` → `arjun.ships`, `june.designs.ux`, `ml.with.mo`, `fin.with.fatima` |
+| `demo_sender` | Wajeeh Alam | You (dev sign-in default). Real |
+| `demo_friend_a` | James Hong | Friend. Real. Reaches Rory P (indie games), Priya, Yuki (anime), Alex (chess), Ravi (esports), Ola (theatre), Sasha (coffee) |
+| `demo_friend_b` | Jay Chopra | Friend, works at Stan. Real (private Instagram, so no Instagram research through him). Reaches **Ricky Patel** (real, Stan), Omar, Mei (web), Sean (security), Ana (mobile), Ivy (climate), Theo (music) |
+| `demo_friend_c` | Sunny Wu | Friend, Oro. Real. Reaches **Angela** (real, Oro founder), Aisha (short-form video), Leo (photography), Zara (fashion), Ben (film), Nadia (illustration), Isla (podcasts), Lucia (cooking), Noor (books), Ryan (guitar), Chloe. Instagram `imsunnywu` → demo accounts `dana.edits`, `35mm.oli`, `threads.by.tess`, `kofi.makes.beats` |
+| `demo_friend_d` | Lucas Vu | Friend. Real. Reaches Marcus (running), Chloe (climbing), Dev (basketball), Lina (yoga), Jordan (gym), Mateo (soccer), Grace (tennis), Kenji (cycling), Omari (volunteering), Jake (skate/snow), Karim (dance). Instagram `bigmanvu` → demo accounts `erin.runs.far`, `wall.rat.wes`, `nate.buckets`, `lu.plays.footy` |
+| `demo_friend_e` | Fiona | Friend. Real. Reaches Ethan (founder), Rina (AI/ML), Samir (product/UX), Olivia (fintech), Tom (UI design), Amara (marketing), Felix (robotics), Hana (data), Elena (languages), Bea (pre-med). Instagram `fion3r` → demo accounts `arjun.ships`, `june.designs.ux`, `ml.with.mo`, `fin.with.fatima` |
+| `demo_real_angela`, `demo_real_ricky` | Angela, Ricky Patel | Real people two edges away: try "a founder who used to work at Shopify" or "someone building in public in the creator economy" |
 | `demo_unrelated`, `demo_blank`, `demo_blocked`, `demo_third_hop`, `demo_loner` | Hannah W, Sam T, Tyler B, Noah R, Ines M | Edge cases (no match, empty profile, blocked, third hop, no friends) |
 
 The dev switcher on `/` (top right) acts as the sender, any of the five friends (to pass a goose on), or a few recipients.

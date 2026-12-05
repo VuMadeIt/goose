@@ -18,14 +18,19 @@ type Props = {
   adapter: ComposeAdapter;
   onOpenConversation?: (conversationId: string) => void;
   onReleased?: (bottleId: string) => void;
+  /** Conversations the sender already read elsewhere (inbox): the goose stops offering them. */
+  readConversationIds?: string[];
   /** Extra controls rendered top-right (dev tools, etc.). */
   corner?: React.ReactNode;
 };
 
-export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, corner }: Props) {
+export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner }: Props) {
   const reduced = !!useReducedMotion();
   const audio = useAudio();
-  const { scene, dispatch, openEnvelope } = useSceneController({ stream, actor, audio, reduced, onOpenConversation });
+  const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, onOpenConversation });
+  useEffect(() => {
+    for (const id of readConversationIds ?? []) markRead(id);
+  }, [readConversationIds, markRead]);
   const compose = useComposeFlow(adapter, { onReleased });
   const { phase } = compose.state;
 

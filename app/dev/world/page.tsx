@@ -5,7 +5,7 @@
  * Everything runs in the browser on fixtures, with the real RealBottleService and scene machine.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Bottle, GooseEvent, Message } from "@/shared/contracts";
+import type { Bottle, Conversation, GooseEvent, Message } from "@/shared/contracts";
 import { createFixtureWorld, FIXTURE_ACTORS, type ScenarioName } from "@/shared/fixtures";
 import { createFixtureComposeAdapter } from "@/features/compose/dev/fixtureAdapter";
 import { GooseWorld } from "@/features/world/GooseWorld";
@@ -59,6 +59,8 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
   const [sent, setSent] = useState<Bottle[]>([]);
   const [panel, setPanel] = useState<PanelId>("home");
   const [openConv, setOpenConv] = useState<{ id: string; messages: Message[] } | null>(null);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [read, setRead] = useState<string[]>([]);
   const [autoReply, setAutoReply] = useState(true);
   const autoReplyRef = useRef(autoReply);
   useEffect(() => {
@@ -73,6 +75,7 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
       world.bus.subscribe(actor, {}, (e) => {
         setEvents((prev) => [...prev, e]);
         if (e.type.startsWith("bottle.")) refreshSent();
+        if (e.type === "reply.received") void world.messaging.listConversations(actor).then(setConversations);
       }),
     [world, actor, refreshSent],
   );
@@ -97,10 +100,12 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
   const onOpenConversation = useCallback(
     async (conversationId: string) => {
       setOpenConv({ id: conversationId, messages: await world.messaging.listMessages(actor, conversationId) });
+      setRead((r) => (r.includes(conversationId) ? r : [...r, conversationId]));
       setPanel("inbox");
     },
     [world, actor],
   );
+  const unread = conversations.filter((c) => !read.includes(c.id));
 
   const fastForward = async () => {
     clock.advance(3600_000);
@@ -126,19 +131,27 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
       <WorkspaceShell
         active={panel}
         onActiveChange={setPanel}
-        attention={{ inbox: !!openConv && panel !== "inbox" }}
+        attention={{ inbox: unread.length > 0 && panel !== "inbox" }}
         panels={{
-          inbox: openConv ? (
-            <div className="space-y-2 text-sm">
-              <p className="text-xs text-ui-muted">Conversation (fixture). James&apos;s inbox replaces this panel.</p>
-              {openConv.messages.map((m) => (
+          inbox: (
+            <div className="space-y-3 text-sm">
+              <p className="text-xs text-ui-muted">Fixture inbox. James&apos;s inbox (J2) replaces this panel.</p>
+              {conversations.length === 0 && <p className="text-ui-muted">No replies yet. When Goose brings one back, it shows up here too.</p>}
+              <ul className="space-y-1">
+                {conversations.map((c) => (
+                  <li key={c.id}>
+                    <button type="button" onClick={() => void onOpenConversation(c.id)} className={`w-full rounded-lg px-2 py-1.5 text-left hover:bg-white ${openConv?.id === c.id ? "bg-white" : ""}`}>
+                      Reply to your bottle {!read.includes(c.id) && <span className="ml-1 text-xs text-goose-bill">new</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {openConv?.messages.map((m) => (
                 <p key={m.id} className={`rounded-2xl px-3 py-2 ${m.sender.id === (actor.kind === "profile" ? actor.profileId : "") ? "ml-8 bg-white" : "mr-8 bg-goose-cream"}`}>
                   {m.body}
                 </p>
               ))}
             </div>
-          ) : (
-            <p className="text-sm text-ui-muted">No replies yet. When Goose brings one back, it opens here.</p>
           ),
           network: <p className="text-sm text-ui-muted">Journey graph and friends (Lucas, L2) plug in here.</p>,
           sent: (
@@ -153,7 +166,7 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
           me: <p className="text-sm text-ui-muted">Profile and settings (James, J1) plug in here.</p>,
         }}
       >
-        <GooseWorld stream={world.bus} actor={actor} adapter={adapter} onOpenConversation={onOpenConversation} onReleased={refreshSent} corner={devTools} />
+        <GooseWorld stream={world.bus} actor={actor} adapter={adapter} onOpenConversation={onOpenConversation} onReleased={refreshSent} readConversationIds={read} corner={devTools} />
       </WorkspaceShell>
     </div>
   );

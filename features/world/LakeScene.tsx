@@ -5,7 +5,7 @@
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
 import { animate } from "motion/react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clipMs, isStanding, restingSpot, SPOTS, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
@@ -46,10 +46,11 @@ function pathFor(mode: SceneState["mode"], from: Spot): ((p: number) => Spot) | 
     };
   }
   if (mode === "returning") {
-    const { horizon, midLake, nearWater } = SPOTS;
+    // From wherever the goose is (usually the horizon) along a smooth curve to the dock.
+    const { midLake, nearWater } = SPOTS;
     return (p) => {
       const t = ease(p);
-      return { x: bez(horizon.x, midLake.x - 40, nearWater.x, t), y: bez(horizon.y, midLake.y + 80, nearWater.y, t), scale: lerp(horizon.scale, nearWater.scale, t * t) };
+      return { x: bez(from.x, midLake.x - 40, nearWater.x, t), y: bez(from.y, midLake.y + 80, nearWater.y, t), scale: lerp(from.scale, nearWater.scale, t * t) };
     };
   }
   return null;
@@ -85,7 +86,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
   const [swimming, setSwimming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const { mode } = scene;
+  const { mode, instant } = scene;
 
   // Move the goose. Transforms are written straight to the DOM: no re-render per frame.
   useEffect(() => {
@@ -97,8 +98,10 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
     const from = { ...pos.current };
     const path = pathFor(mode, from);
     const target = restingSpot(mode);
-    const duration = path ? (clipMs(mode, reduced) ?? 0) / 1000 : reduced ? 0 : Math.min(3.6, Math.hypot(target.x - from.x, target.y - from.y) / 220);
-    const end = path ? path(1) : target;
+    // Replayed history (reloads, reconnects) appears in place; only live events travel.
+    const still = instant || reduced;
+    const duration = still ? 0 : path ? (clipMs(mode, reduced) ?? 0) / 1000 : Math.min(3.6, Math.hypot(target.x - from.x, target.y - from.y) / 220);
+    const end = path && !instant ? path(1) : path ? (mode === "departing" ? SPOTS.horizon : SPOTS.nearWater) : target;
     const timers: ReturnType<typeof setTimeout>[] = [];
     // Defer state updates out of the effect body (react-hooks/set-state-in-effect).
     timers.push(setTimeout(() => {
@@ -124,7 +127,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
       controls.stop();
       timers.forEach(clearTimeout);
     };
-  }, [mode, reduced]);
+  }, [mode, reduced, instant]);
 
   // Pause decorative loops while the tab is hidden.
   useEffect(() => {
@@ -143,12 +146,6 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
   const standing = !swimming;
   const carrying = mode === "preparing" || mode === "departing" || mode === "returning" || mode === "delivering";
   const delivering = mode === "delivering";
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onEnvelope();
-    }
-  };
 
   return (
     <svg
@@ -275,14 +272,8 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
           )}
           <Goose mode={mode} standing={standing} carrying={carrying} moving={moving} reduced={reduced} />
           {delivering && (
-            <g
-              role="button"
-              tabIndex={0}
-              aria-label="Open the reply Goose brought back"
-              onClick={onEnvelope}
-              onKeyDown={onKey}
-              className="cursor-pointer focus:outline-none [&:focus-visible>circle]:stroke-ui-ink"
-            >
+            // Pointer target only: the HTML "Open it" button is the accessible, keyboard equivalent.
+            <g onClick={onEnvelope} aria-hidden="true" className="cursor-pointer">
               <circle cx="100" cy={swimming ? -127 : -149} r="36" fill="transparent" stroke="transparent" strokeWidth="3" strokeDasharray="6 6" />
             </g>
           )}

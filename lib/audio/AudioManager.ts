@@ -101,15 +101,14 @@ export class AudioManager {
    */
   play(cue: Cue, eventId?: string): boolean {
     try {
-      if (eventId) {
-        if (this.seenEvents.includes(eventId)) return false;
-        this.seenEvents = [...this.seenEvents, eventId].slice(-SEEN_CAP);
-      }
+      if (eventId && this.seenEvents.includes(eventId)) return false;
       if (this.muted || !this.ctx || !this.sfx || this.ctx.state !== "running") return false;
       const now = performance.now();
       if (now - (this.lastPlayed.get(cue) ?? -Infinity) < MIN_INTERVAL_MS[cue]) return false;
       this.lastPlayed.set(cue, now);
       SYNTH[cue](this.ctx, this.sfx, this.noise!);
+      // Only a cue that actually played uses up its event id; replays are marked via markSeen().
+      if (eventId) this.seenEvents = [...this.seenEvents, eventId].slice(-SEEN_CAP);
       return true;
     } catch {
       return false;

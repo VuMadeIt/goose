@@ -11,7 +11,14 @@ import type { GooseEvent } from "@/shared/contracts";
 export const GOOSE_MODES = ["idle", "listening", "preparing", "departing", "away", "returning", "delivering", "celebrating", "expired"] as const;
 export type GooseMode = (typeof GOOSE_MODES)[number];
 
-export type Arrival = { eventId: string; bottleId: string; deliveryId: string; conversationId: string };
+export type Arrival = {
+  eventId: string;
+  bottleId: string;
+  deliveryId: string;
+  conversationId: string;
+  /** The return trip already played before a reload: rest at the dock with the envelope instead. */
+  tripPlayed?: boolean;
+};
 export type IslandStatus = "dim" | "lit" | "done" | "failed";
 export type Island = { slot: 0 | 1 | 2; status: IslandStatus; label: string | null };
 
@@ -28,8 +35,12 @@ export type SceneState = {
   runId: string | null;
   /** Canonical event ids already applied (dedupes reconnect replays). */
   seen: string[];
-  /** Arrival event ids that already played their animation (persisted across reloads). */
+  /** Arrival event ids whose return trip already played (persisted across reloads). */
   played: string[];
+  /** Arrival event ids the sender already opened or read (persisted). Never shown again. */
+  opened: string[];
+  /** True when the latest mode change came from replayed history: show it without travel. */
+  instant: boolean;
   /** Bottle ids that got at least one real reply. */
   replied: string[];
   /** Bottle ids whose quiet expiry ripple should show once. */
@@ -41,14 +52,21 @@ export type SceneInput =
   | { type: "ui.preparing" }
   | { type: "ui.release_failed" }
   | { type: "ui.envelope_opened" }
+  /** The sender read this conversation somewhere else (e.g. the inbox). */
+  | { type: "ui.read"; conversationId: string }
   | { type: "anim.done"; mode: GooseMode }
   | { type: "ripple.done"; bottleId: string }
   | { type: "event"; event: GooseEvent; replay?: boolean };
 
 const darkIslands = (): Island[] => [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, status: "dim", label: null }));
 
-export function initialSceneState(played: string[] = []): SceneState {
-  return { mode: "idle", activeBottles: [], queue: [], current: null, islands: darkIslands(), runId: null, seen: [], played, replied: [], ripples: [] };
+export type PersistedScene = { played: string[]; opened: string[] };
+
+export function initialSceneState(persisted: Partial<PersistedScene> = {}): SceneState {
+  return {
+    mode: "idle", activeBottles: [], queue: [], current: null, islands: darkIslands(), runId: null, seen: [],
+    played: persisted.played ?? [], opened: persisted.opened ?? [], instant: false, replied: [], ripples: [],
+  };
 }
 
 const SEEN_CAP = 500;
@@ -59,12 +77,22 @@ const atHome = (m: GooseMode) => m === "idle" || m === "listening" || m === "pre
 function settle(s: SceneState): SceneState {
   if (s.queue.length) {
     const [next, ...rest] = s.queue;
-    return { ...s, mode: "returning", current: next, queue: rest };
+    if (next.tripPlayed) return { ...s, mode: "delivering", current: next, queue: rest };
+    // The trip counts as played once it starts, so a reload mid-trip never replays it.
+    return { ...s, mode: "returning", current: next, queue: rest, played: remember(s.played, next.eventId) };
   }
   return { ...s, mode: s.activeBottles.length ? "away" : "idle", current: null };
 }
 
 export function sceneReducer(s: SceneState, input: SceneInput): SceneState {
+  const next = step(s, input);
+  if (next.mode === s.mode) return next;
+  // Replayed history and already-played trips appear in place; live events travel.
+  const instant = (input.type === "event" && !!input.replay) || (next.mode === "delivering" && !!next.current?.tripPlayed);
+  return next.instant === instant ? next : { ...next, instant };
+}
+
+function step(s: SceneState, input: SceneInput): SceneState {
   switch (input.type) {
     case "ui.listening":
       if (input.on && s.mode === "idle") return { ...s, mode: "listening" };
@@ -73,17 +101,29 @@ export function sceneReducer(s: SceneState, input: SceneInput): SceneState {
     case "ui.preparing":
       return atHome(s.mode) ? { ...s, mode: "preparing" } : s;
     case "ui.release_failed":
-      return s.mode === "preparing" ? { ...s, mode: "idle" } : s;
+      return s.mode === "preparing" ? settle(s) : s;
     case "ui.envelope_opened":
       if (s.mode !== "delivering" || !s.current) return s;
-      return { ...s, mode: "celebrating", played: remember(s.played, s.current.eventId) };
+      return { ...s, mode: "celebrating", opened: remember(s.opened, s.current.eventId) };
+    case "ui.read": {
+      const hits = [...(s.current ? [s.current] : []), ...s.queue].filter((a) => a.conversationId === input.conversationId);
+      if (!hits.length) return s;
+      const opened = hits.reduce((acc, a) => remember(acc, a.eventId), s.opened);
+      const queue = s.queue.filter((a) => a.conversationId !== input.conversationId);
+      const currentRead = s.current?.conversationId === input.conversationId;
+      if (currentRead && (s.mode === "returning" || s.mode === "delivering")) return settle({ ...s, opened, queue, current: null });
+      return { ...s, opened, queue };
+    }
     case "ripple.done":
       return { ...s, ripples: s.ripples.filter((b) => b !== input.bottleId) };
     case "anim.done": {
       if (input.mode !== s.mode) return s; // a stale clip finished; ignore
       switch (s.mode) {
         case "departing":
-          return s.queue.length ? settle(s) : { ...s, mode: "away" };
+          if (s.queue.length) return settle(s);
+          // Withdrawn or expired mid-departure: nothing left to carry.
+          if (!s.activeBottles.length) return { ...s, mode: s.ripples.length ? "expired" : "idle" };
+          return { ...s, mode: "away" };
         case "returning":
           return { ...s, mode: "delivering" };
         case "celebrating":
@@ -136,12 +176,13 @@ function applyEvent(s0: SceneState, e: GooseEvent, replay: boolean): SceneState 
     case "reply.received": {
       const arrival: Arrival = { eventId: e.id, bottleId: e.bottleId, deliveryId: e.payload.deliveryId, conversationId: e.payload.conversationId };
       s = { ...s, replied: remember(s.replied, e.bottleId) };
-      if (s.played.includes(e.id)) return s; // already opened before a reload: inbox has it, no animation
+      if (s.opened.includes(e.id)) return s; // already opened or read: the inbox has it, no animation
       if (s.current?.eventId === e.id || s.queue.some((a) => a.eventId === e.id)) return s;
-      // A replayed, unplayed reply arrived while the user was away: it plays once now, like a live one.
-      const queued = { ...s, queue: [...s.queue, arrival] };
-      if (s.mode === "away" || atHome(s.mode)) return settle(queued);
-      return queued; // departing / returning / delivering / celebrating: picked up when that clip ends
+      // Arrived while the user was away: the trip plays once; after that it waits at the dock.
+      const queued = { ...s, queue: [...s.queue, { ...arrival, tripPlayed: s.played.includes(e.id) }] };
+      // While preparing, the release in flight departs first; the reply is picked up after.
+      if (s.mode === "away" || s.mode === "idle" || s.mode === "listening") return settle(queued);
+      return queued; // preparing / departing / returning / delivering / celebrating: picked up when that clip ends
     }
     default:
       return s;

@@ -72,7 +72,7 @@ describe("scene machine", () => {
   it("after reload, replayed active bottles rest away and already-opened replies never replay", () => {
     const r = released();
     const rep = reply();
-    const s = run([{ type: "event", event: r, replay: true }, { type: "event", event: rep, replay: true }], initialSceneState([rep.id]));
+    const s = run([{ type: "event", event: r, replay: true }, { type: "event", event: rep, replay: true }], initialSceneState({ opened: [rep.id] }));
     expect(s.mode).toBe("away");
     expect(s.queue).toHaveLength(0);
     expect(s.current).toBeNull();
@@ -112,5 +112,64 @@ describe("scene machine", () => {
     expect(s.islands[0].status).toBe("lit");
     s = run([live(ev({ type: "discovery.started", runId: "r2", payload: { goal: "g" } })), live(ev({ type: "discovery.worker.started", runId: "r1", payload: { workerId: "w", slot: 2 } }))], s);
     expect(s.islands.every((i) => i.status === "dim")).toBe(true);
+  });
+
+  // ── regressions from review ──
+  it("withdrawal during departure sends the goose home, not to an empty horizon", () => {
+    const s = run([live(released()), live(ev({ type: "bottle.withdrawn", bottleId: "b1", payload: {} })), done("departing")]);
+    expect(s.mode).toBe("idle");
+  });
+
+  it("unanswered expiry during departure ends in the quiet ripple", () => {
+    let s = run([live(released()), live(expired()), done("departing")]);
+    expect(s.mode).toBe("expired");
+    s = run([done("expired")], s);
+    expect(s.mode).toBe("idle");
+  });
+
+  it("replayed history changes mode instantly; live events travel", () => {
+    const replayed = run([{ type: "event", event: released(), replay: true }]);
+    expect(replayed).toMatchObject({ mode: "away", instant: true });
+    const live1 = run([live(released())]);
+    expect(live1).toMatchObject({ mode: "departing", instant: false });
+  });
+
+  it("a trip that already played rests at the dock with the envelope after reload", () => {
+    const r = released();
+    const rep = reply();
+    const s = run([{ type: "event", event: r, replay: true }, { type: "event", event: rep, replay: true }], initialSceneState({ played: [rep.id] }));
+    expect(s).toMatchObject({ mode: "delivering", instant: true });
+  });
+
+  it("the trip is recorded as played as soon as it starts", () => {
+    const rep = reply();
+    const s = run([live(released()), done("departing"), live(rep)]);
+    expect(s.mode).toBe("returning");
+    expect(s.played).toContain(rep.id);
+  });
+
+  it("reading the conversation in the inbox stops the goose offering it, now and after reload", () => {
+    const rep = reply();
+    let s = run([live(released()), done("departing"), live(rep), done("returning")]);
+    expect(s.mode).toBe("delivering");
+    s = run([{ type: "ui.read", conversationId: "c1" }], s);
+    expect(s.mode).toBe("away");
+    expect(s.opened).toContain(rep.id);
+    const reloaded = run([{ type: "event", event: released(), replay: true }, { type: "event", event: rep, replay: true }], initialSceneState({ opened: s.opened, played: s.played }));
+    expect(reloaded.current).toBeNull();
+  });
+
+  it("a reply during release waits; the new bottle still departs first", () => {
+    let s = run([{ type: "ui.preparing" }, live(reply("b0"))]);
+    expect(s.mode).toBe("preparing");
+    s = run([live(released("b1"))], s);
+    expect(s.mode).toBe("departing");
+    s = run([done("departing")], s);
+    expect(s.mode).toBe("returning");
+  });
+
+  it("a failed release still picks up a reply that queued meanwhile", () => {
+    const s = run([{ type: "ui.preparing" }, live(reply("b0")), { type: "ui.release_failed" }]);
+    expect(s.mode).toBe("returning");
   });
 });

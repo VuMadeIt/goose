@@ -11,25 +11,31 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Actor, EventStream, GooseEvent } from "@/shared/contracts";
 import type { AudioManager } from "@/lib/audio/AudioManager";
 import { clipMs } from "./choreography";
-import { initialSceneState, sceneReducer, SCENE_EVENT_TYPES, type GooseMode, type SceneInput } from "./sceneMachine";
+import { initialSceneState, sceneReducer, SCENE_EVENT_TYPES, type GooseMode, type PersistedScene, type SceneInput } from "./sceneMachine";
 
-const REPLAY_GRACE_MS = 3000;
+/**
+ * Async streams (SSE/Realtime) can't mark replays, so events older than this at mount time count
+ * as history. Generous on purpose: server and client clocks can disagree by several seconds, and
+ * mistaking a live event for history would silently skip a departure.
+ */
+const REPLAY_GRACE_MS = 15_000;
 
-function loadPlayed(key: string): string[] {
+const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-200) : []);
+
+function loadPersisted(key: string): PersistedScene {
   try {
-    const raw = window.localStorage.getItem(key);
-    const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(-200) : [];
+    const v = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+    return Array.isArray(v) ? { played: ids(v), opened: ids(v) } : { played: ids(v?.played), opened: ids(v?.opened) };
   } catch {
-    return [];
+    return { played: [], opened: [] };
   }
 }
 
-function savePlayed(key: string, ids: string[]) {
+function savePersisted(key: string, p: PersistedScene) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(ids.slice(-200)));
+    window.localStorage.setItem(key, JSON.stringify({ played: p.played.slice(-200), opened: p.opened.slice(-200) }));
   } catch {
-    /* storage unavailable: arrivals may replay once after reload, never more often */
+    /* storage unavailable: an arrival may replay once after reload, never more often */
   }
 }
 
@@ -46,7 +52,7 @@ export type SceneControllerOptions = {
 
 export function useSceneController({ stream, actor, audio, reduced, storageKey, onOpenConversation }: SceneControllerOptions) {
   const key = `goose.scene.played.${storageKey ?? (actor.kind === "profile" ? actor.profileId : actor.guestId)}`;
-  const [scene, rawDispatch] = useReducer(sceneReducer, key, (k) => initialSceneState(typeof window === "undefined" ? [] : loadPlayed(k)));
+  const [scene, rawDispatch] = useReducer(sceneReducer, key, (k) => initialSceneState(typeof window === "undefined" ? {} : loadPersisted(k)));
   const audioRef = useRef(audio);
   useEffect(() => {
     audioRef.current = audio;
@@ -104,9 +110,10 @@ export function useSceneController({ stream, actor, audio, reduced, storageKey, 
   }, [scene.ripples]);
 
   // Persist opened arrivals.
+  const { played, opened } = scene;
   useEffect(() => {
-    if (scene.played.length) savePlayed(key, scene.played);
-  }, [key, scene.played]);
+    if (played.length || opened.length) savePersisted(key, { played, opened });
+  }, [key, played, opened]);
 
   const openEnvelope = useCallback(() => {
     if (mode !== "delivering" || !current) return;
@@ -114,5 +121,8 @@ export function useSceneController({ stream, actor, audio, reduced, storageKey, 
     onOpenConversation?.(current.conversationId);
   }, [mode, current, dispatch, onOpenConversation]);
 
-  return { scene, dispatch, openEnvelope };
+  /** Call when the sender reads a conversation elsewhere (inbox), so the goose stops offering it. */
+  const markRead = useCallback((conversationId: string) => rawDispatch({ type: "ui.read", conversationId }), []);
+
+  return { scene, dispatch, openEnvelope, markRead };
 }

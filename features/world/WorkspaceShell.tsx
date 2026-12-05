@@ -67,7 +67,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
             type="button"
             onClick={() => select(id)}
             aria-pressed={active === id}
-            aria-label={LABELS[id]}
+            aria-label={attention[id] ? `${LABELS[id]} (new)` : LABELS[id]}
             title={LABELS[id]}
             className={`group relative grid size-10 place-items-center rounded-xl transition ${active === id ? "bg-white text-ui-ink shadow-sm" : "text-ui-muted hover:bg-white/60 hover:text-ui-ink"} ${id === "me" ? "md:mt-auto" : ""}`}
           >
@@ -75,7 +75,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
               {ICONS[id]}
             </svg>
             {active === id && <span className="absolute -left-[7px] top-2.5 hidden h-5 w-[3px] rounded-full bg-deep-water md:block" aria-hidden />}
-            {attention[id] && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-goose-bill" aria-label="new" />}
+            {attention[id] && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-goose-bill" aria-hidden />}
           </button>
         ))}
       </nav>

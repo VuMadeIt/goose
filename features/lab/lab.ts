@@ -88,6 +88,15 @@ export const EXPERIMENTS: Experiment[] = [
     ],
   },
   {
+    id: "surf",
+    title: "Surf at the cliffs",
+    issue: "The foam sits a band of water away from the rock instead of breaking against it.",
+    versions: [
+      { id: "v0", label: "Current: foam collar below the cliff" },
+      { id: "v1", label: "Flush: surf hugs and splashes the rock" },
+    ],
+  },
+  {
     id: "zoom-ctl",
     title: "Zoom buttons on a phone",
     issue: "The +/− stack sits on top of the islands right above the composer.",

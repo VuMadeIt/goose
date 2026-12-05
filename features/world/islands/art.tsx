@@ -31,6 +31,15 @@ import bridge60 from "@/assets/world/islands/bridge-60.webp";
 import bridge90 from "@/assets/world/islands/bridge-90.webp";
 import foamImg from "@/assets/world/islands/foam.webp";
 import surfCollarImg from "@/assets/world/islands/surf-collar.webp";
+import surfMeA from "@/assets/world/islands/surf-me-a.webp";
+import surfMeB from "@/assets/world/islands/surf-me-b.webp";
+import surfFriendAA from "@/assets/world/islands/surf-friend-a-a.webp";
+import surfFriendAB from "@/assets/world/islands/surf-friend-a-b.webp";
+import surfFriendBA from "@/assets/world/islands/surf-friend-b-a.webp";
+import surfFriendBB from "@/assets/world/islands/surf-friend-b-b.webp";
+import surfFoundA from "@/assets/world/islands/surf-found-a.webp";
+import surfFoundB from "@/assets/world/islands/surf-found-b.webp";
+import { useLab } from "@/features/lab/lab";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
 export function rng(seed: number) {
@@ -68,10 +77,10 @@ type IslandProps = {
 
 /** Painted island art; anchor (cx, cy) is the centre of the grass top, half its half-width (px). */
 const SPRITES = {
-  me: { img: spriteMe, cx: 279, cy: 332, half: 276, bottom: 527, smoke: { x: 348, y: 88 } },
-  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 225, half: 236.5, bottom: 409, smoke: { x: 308, y: 34 } },
-  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 257, half: 236.5, bottom: 451, smoke: { x: 257, y: 57 } },
-  found: { img: spriteFound, cx: 239.5, cy: 218, half: 236.5, bottom: 402, smoke: null },
+  me: { img: spriteMe, cx: 279, cy: 332, half: 276, bottom: 527, smoke: { x: 348, y: 88 }, surf: [surfMeA, surfMeB], surfPad: 28 },
+  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 225, half: 236.5, bottom: 409, smoke: { x: 308, y: 34 }, surf: [surfFriendAA, surfFriendAB], surfPad: 24 },
+  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 257, half: 236.5, bottom: 451, smoke: { x: 257, y: 57 }, surf: [surfFriendBA, surfFriendBB], surfPad: 24 },
+  found: { img: spriteFound, cx: 239.5, cy: 218, half: 236.5, bottom: 402, smoke: null, surf: [surfFoundA, surfFoundB], surfPad: 24 },
 } as const;
 
 function spriteFor(spot: IslandSpot) {
@@ -111,6 +120,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const foamH = foamW * 0.33;
   const foamY = base - r * 0.02 - foamH * 0.74;
   const chimney = art.smoke && at(art.smoke);
+  const flush = useLab("surf") === "v1";
   // Up to three painted props, one per distinct interest kind.
   const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
     .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
@@ -129,10 +139,11 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
-      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" opacity="0.55" className={reduced ? "" : "is-ripple"} />
+      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" opacity={flush ? 0.3 : 0.55} className={reduced ? "" : "is-ripple"} />
 
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
+        {flush && <FlushSurf art={art} k={k} seed={seed} reduced={reduced} />}
         {chimney && <Smoke x={chimney.x} y={chimney.y} reduced={reduced} delay={seed * 4} />}
         {!found && Array.from({ length: kind === "me" ? 2 : seed > 0.45 ? 1 : 0 }, (_, i) => (
           <Butterfly key={i} x={(i ? -1 : 1) * r * (0.3 + seed * 0.2)} y={-r * SQUASH * (0.1 + i * 0.25)} color={["#f6c6cf", "#fff1c9", "#d9c2ec"][(i + Math.floor(seed * 3)) % 3]} delay={seed * 9 + i * 3} reduced={reduced} />
@@ -145,7 +156,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
         {children}
       </g>
-      <Surf r={r} base={base} seed={seed} reduced={reduced} />
+      {!flush && <Surf r={r} base={base} seed={seed} reduced={reduced} />}
     </g>
   );
 }
@@ -170,6 +181,26 @@ function Surf({ r, base, seed, reduced }: { r: number; base: number; seed: numbe
       {!reduced && (
         <g className="is-surge" style={{ animationDelay: `${-(d + 1.6)}s` }} opacity="0.75">
           <image href={surfCollarImg.src} x={x} y={y} width={w} height={h} transform={`scale(-1 1)`} style={{ transformOrigin: "0 0" }} />
+        </g>
+      )}
+    </g>
+  );
+}
+
+/**
+ * Lab "surf" v1: foam painted to the exact foot of each cliff (one image per island sprite), so the
+ * water meets the rock with no gap. It rides with the island; a second copy surges up the rock and
+ * falls back, so the waves break against the cliff itself.
+ */
+function FlushSurf({ art, k, seed, reduced }: { art: (typeof SPRITES)[keyof typeof SPRITES]; k: number; seed: number; reduced: boolean }) {
+  const [a, b] = art.surf;
+  const x = -(art.cx + art.surfPad) * k, y = -art.cy * k, w = a.width * k, h = a.height * k;
+  return (
+    <g aria-hidden="true">
+      <image href={a.src} x={x} y={y} width={w} height={h} opacity="0.92" />
+      {!reduced && (
+        <g className="is-splash" style={{ animationDelay: `${-seed * 3}s` }}>
+          <image href={b.src} x={x} y={y} width={w} height={h} />
         </g>
       )}
     </g>
@@ -388,6 +419,8 @@ export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
 .is-surge { animation: is-surge 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.is-splash { animation: is-splash 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+@keyframes is-splash { 0%,100% { transform: translateY(.9%) scaleY(.97); opacity: .25; } 42% { transform: translateY(-.7%) scaleY(1.02); opacity: .85; } 62% { transform: translateY(-.2%); opacity: .6; } }
 .is-ripple { animation: is-ripple 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-flow { animation: is-flow 1.4s linear infinite; }

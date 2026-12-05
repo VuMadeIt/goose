@@ -3,6 +3,24 @@
 import { routeLabel, type RunView, type IslandState } from "@/features/discovery/state";
 import { JourneyGraph } from "@/features/network/JourneyGraph";
 import seaStill from "@/assets/world/sea-still.webp";
+import isleMe from "@/assets/world/islands/me.webp";
+import isle1 from "@/assets/world/islands/friend-1.webp";
+import isle2 from "@/assets/world/islands/friend-2.webp";
+import isle3 from "@/assets/world/islands/friend-4.webp";
+
+const ISLES = [isle1, isle2, isle3];
+
+/** A painted island standing on the water at (x, y), w wide, with a line of foam at its base. */
+function Isle({ img, x, y, w, dim = false }: { img: { src: string; width: number; height: number }; x: number; y: number; w: number; dim?: boolean }) {
+  const h = w * (img.height / img.width);
+  return (
+    <g style={dim ? { filter: "saturate(.35) brightness(1.08)" } : undefined}>
+      <image href={img.src} x={x - w / 2} y={y - h * 0.97} width={w} height={h} opacity="0.25" transform={`translate(0 ${2 * y}) scale(1 -1)`} />
+      <image href={img.src} x={x - w / 2} y={y - h * 0.97} width={w} height={h} />
+      <ellipse cx={x} cy={y} rx={w * 0.48} ry="2.4" fill="#fbfdf9" opacity="0.6" />
+    </g>
+  );
+}
 
 export interface DesignProps {
   view: RunView;
@@ -15,30 +33,39 @@ const phaseText = (i: IslandState) =>
 export function IslandsDesign({ view }: DesignProps) {
   const slots = [0, 1, 2] as const;
   const pos = [
-    { x: 110, y: 120 },
-    { x: 280, y: 80 },
-    { x: 450, y: 120 },
+    { x: 105, y: 150 },
+    { x: 280, y: 112 },
+    { x: 455, y: 150 },
   ];
   return (
     <div className="space-y-3">
       <svg viewBox="0 0 560 300" className="w-full rounded-2xl" role="img" aria-label="Research islands">
         <image href={seaStill.src} width="560" height="300" preserveAspectRatio="xMidYMid slice" />
-        <ellipse cx="280" cy="270" rx="70" ry="16" fill="#a3b99a" />
-        <text x="280" y="296" textAnchor="middle" className="scene-text fill-white text-[12px]">your dock</text>
         {slots.map((slot) => {
           const i = view.islands.find((x) => x.slot === slot);
           const p = pos[slot]!;
-          const fill = !i ? "#f7f4ec" : i.phase === "failed" ? "#dda7a9" : i.phase === "completed" ? "#718b70" : "#a3b99a";
+          return <path key={slot} d={`M280,262 Q${(280 + p.x) / 2},${(262 + p.y) / 2 + 40} ${p.x},${p.y + 6}`} fill="none" stroke="#fff3dd" strokeOpacity={i ? 0.9 : 0.4} strokeDasharray="1 9" strokeLinecap="round" strokeWidth={3} />;
+        })}
+        <Isle img={isleMe} x={280} y={268} w={150} />
+        {slots.map((slot) => {
+          const i = view.islands.find((x) => x.slot === slot);
+          const p = pos[slot]!;
+          const ring = !i ? "#f7f4ec" : i.phase === "failed" ? "#c98a8c" : i.phase === "completed" ? "#718b70" : "#e5a05e";
           const progress = !i ? 0 : i.phase === "completed" || i.phase === "failed" ? 1 : Math.min(0.9, (i.candidatesFound + (i.profilesScanned ? 1 : 0)) / Math.max(4, i.profilesScanned + 1));
+          const label = i?.label ?? "…";
+          const lw = Math.max(64, label.length * 6.6 + 22);
           return (
-            <g key={slot} opacity={i ? 1 : 0.35}>
-              <path d={`M280,262 Q${(280 + p.x) / 2},${(262 + p.y) / 2 + 40} ${p.x},${p.y + 24}`} fill="none" stroke="#f7f4ec" strokeOpacity={0.7} strokeDasharray="4 6" strokeWidth={2} />
-              <ellipse cx={p.x} cy={p.y + 18} rx="58" ry="14" fill="#527c8d" opacity={0.25} />
-              <ellipse cx={p.x} cy={p.y} rx="52" ry="20" fill={fill} className={i?.phase === "running" ? "animate-pulse motion-reduce:animate-none" : ""} />
-              <circle cx={p.x} cy={p.y - 34} r="12" fill="none" stroke="#f7f4ec" strokeOpacity={0.5} strokeWidth={3} />
-              <circle cx={p.x} cy={p.y - 34} r="12" fill="none" stroke="#e5a05e" strokeWidth={3} strokeDasharray={`${progress * 75} 75`} transform={`rotate(-90 ${p.x} ${p.y - 34})`} />
-              <text x={p.x} y={p.y + 50} textAnchor="middle" className="fill-ui-ink text-[13px] font-medium">{i?.label ?? "…"}</text>
-              <text x={p.x} y={p.y + 66} textAnchor="middle" className="fill-ui-ink/70 text-[11px]">{i ? phaseText(i) : ""}</text>
+            <g key={slot} opacity={i ? 1 : 0.45}>
+              {i?.phase === "running" && <ellipse cx={p.x} cy={p.y - 24} rx="78" ry="44" fill="#fff3d6" opacity="0.5" className="animate-pulse motion-reduce:animate-none" style={{ filter: "blur(10px)" }} />}
+              <Isle img={ISLES[slot]!} x={p.x} y={p.y} w={120} dim={!i || i.phase === "failed"} />
+              <circle cx={p.x + 52} cy={p.y - 58} r="11" fill="#fffaf0" stroke="#d8c09a" strokeWidth="1" />
+              <circle cx={p.x + 52} cy={p.y - 58} r="7" fill="none" stroke={ring} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${progress * 44} 44`} transform={`rotate(-90 ${p.x + 52} ${p.y - 58})`} />
+              <g transform={`translate(${p.x} ${p.y + 20})`}>
+                <rect x={-lw / 2} y="-9" width={lw} height="20" rx="4" fill="#6e4a33" />
+                <rect x={-lw / 2} y="-11" width={lw} height="20" rx="4" fill="#d3a171" stroke="#7d5438" strokeWidth="1" />
+                <text y="3.5" textAnchor="middle" className="font-display text-[12px]" fill="#3f2a1c">{label}</text>
+              </g>
+              <text x={p.x} y={p.y + 44} textAnchor="middle" className="scene-text fill-white text-[11px] font-medium">{i ? phaseText(i) : ""}</text>
             </g>
           );
         })}

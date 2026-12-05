@@ -71,12 +71,16 @@ function AnchorSwarm({ a, reduced }: { a: SwarmAnchor; reduced: boolean }) {
         </>
       )}
 
-      <g transform={`translate(${a.x.toFixed(1)} ${(a.y - a.r * 0.95 - 34).toFixed(1)})`}>
-        <rect x={-tag.length * 3.9 - 14} y="-15" width={tag.length * 7.8 + 28} height="30" rx="15" fill="#fffaf2" opacity="0.92" stroke={a.status === "failed" ? "#d9b6b6" : "#e8cfae"} strokeWidth="1.5" />
-        <text y="5" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--ui-ink)">
-          {tag}
-        </text>
-      </g>
+      {/* a small hanging board over the friend's roof; once results are in, the found islands speak for themselves */}
+      {!(a.status === "done" && a.kept > 0) && (
+        <g transform={`translate(${a.x.toFixed(1)} ${(a.y - a.r * 1.1 - 30).toFixed(1)})`}>
+          <rect x={-tag.length * 3.7 - 14} y="-12.5" width={tag.length * 7.4 + 28} height="28" rx="5" fill="#6e4a33" />
+          <rect x={-tag.length * 3.7 - 14} y="-15" width={tag.length * 7.4 + 28} height="28" rx="5" fill={a.status === "failed" ? "#d9c3bd" : "url(#is-wood)"} stroke="#7d5438" strokeWidth="1.2" />
+          <text y="4" textAnchor="middle" fontSize="14" className="font-display" fill="#3f2a1c">
+            {tag}
+          </text>
+        </g>
+      )}
     </g>
   );
 }

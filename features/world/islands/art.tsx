@@ -98,7 +98,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const lantern = art.lantern && at(art.lantern);
   const img = { href: art.img.src, x: -art.cx * k, y: -H + sink, width: art.img.width * k, height: art.img.height * k };
   // Every interest is a carved plank on one signpost standing in the shallows (max two), so labels never overlap.
-  const signs = spot.interests.slice(0, 2);
+  const signs = spot.interests.slice(0, found ? 1 : 2);
 
   return (
     <g opacity={faint ? 0.72 : 1}>

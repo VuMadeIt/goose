@@ -4,7 +4,11 @@
  * hazy research islands, teal water with a reflection strip, a grassy shore, dock and reeds.
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
-import farIsland from "@/assets/world/islands/found.webp";
+import far1 from "@/assets/world/islands/friend-2.webp";
+import far2 from "@/assets/world/islands/friend-1.webp";
+import far3 from "@/assets/world/islands/friend-4.webp";
+
+const FAR_ISLANDS = [far1, far2, far3];
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
@@ -275,10 +279,17 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       <g aria-hidden="true">
         {/* the far islands, painted like the islands view and softened by distance */}
         {ISLAND_SPOTS.map((spot, i) => {
-          const w = spot.w * 1.3;
-          const h = w * (farIsland.height / farIsland.width);
+          const img = FAR_ISLANDS[i % FAR_ISLANDS.length]!;
+          const w = spot.w * 1.25;
+          const h = w * (img.height / img.width);
+          const y = spot.y + 8 - h * 0.97;
           return (
-            <image key={i} href={farIsland.src} x={spot.x - w / 2} y={spot.y + 10 - h * 0.86} width={w} height={h} opacity="0.92" style={{ filter: "saturate(.6) brightness(1.06) contrast(.85)" }} aria-hidden="true" />
+            <g key={i} style={{ filter: "saturate(.55) brightness(1.05) contrast(.8) hue-rotate(-8deg)" }}>
+              {/* a soft reflection, then the island, then a line of foam where it meets the water */}
+              <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.28" transform={`translate(0 ${2 * (spot.y + 8)}) scale(1 -1)`} style={{ filter: "blur(1.5px)" }} />
+              <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.9" />
+              <ellipse cx={spot.x} cy={spot.y + 8} rx={w * 0.47} ry="2.2" fill="#f6efe6" opacity="0.5" />
+            </g>
           );
         })}
         <rect x="0" y="440" width="1600" height="60" fill="url(#lk-far-haze)" pointerEvents="none" />

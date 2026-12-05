@@ -53,7 +53,7 @@ export function seedOf(s: string): number {
 const RING_SQUASH = 0.42;
 
 /** Size factor for distance: things further back (smaller y) are drawn smaller. */
-export const persp = (y: number) => Math.min(1.05, Math.max(0.5, 1 - (CENTER.y - y) / 900));
+export const persp = (y: number) => Math.min(1.05, Math.max(0.6, 1 - (CENTER.y - y) / 900));
 const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * RING_SQUASH });
 
 /** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
@@ -84,7 +84,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
   });
 
   // Found people: grouped behind the friend they come through; others share free outer slots.
-  const R2 = R1 + 340;
+  const R2 = R1 + 440;
   const perFriend = new Map<string, number>();
   let loose = 0;
   for (const c of found) {
@@ -100,7 +100,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     }
     const key = `c:${c.candidateRowId}`;
     islands.push({
-      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120), r: 96, label: c.displayLabel, interests: foundInterests(c),
+      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120), r: 112, label: c.displayLabel, interests: foundInterests(c),
       seed: seedOf(c.candidateRowId), strong: c.isStrong && c.evidence.length > 0, via: viaId ? `p:${viaId}` : undefined,
       explanation: c.explanation, forwarded: c.deliveryChannel === "forwarded",
     });

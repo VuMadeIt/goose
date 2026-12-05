@@ -1,0 +1,33 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { ForwardRequestView } from "@/shared/contracts";
+import { AccountGate } from "@/features/onboarding/AccountGate";
+import { api, ApiError, type SessionInfo } from "@/features/onboarding/api";
+import { ForwardCard } from "./ForwardCard";
+import { LakeScene } from "./LakeScene";
+
+function Loaded({ token, session }: { token: string; session: SessionInfo }) {
+  const [view, setView] = useState<ForwardRequestView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<ForwardRequestView>("/api/forward/view", { body: { token } }).then(setView).catch((e) => setError(e instanceof ApiError ? e.message : "Couldn't open this request"));
+  }, [token]);
+  if (error) return <p className="rounded-xl bg-white/85 p-4 text-sm">{error.charAt(0).toUpperCase() + error.slice(1)}.</p>;
+  if (!view) return <p className="text-sm text-ui-muted">Loading…</p>;
+  return <ForwardCard view={view} fref={{ token }} forwarderFirstName={session.profile?.displayName.split(/\s+/)[0] ?? "a friend"} />;
+}
+
+/** /forward/[token]: the link a sender gives an intermediary who isn't on Goose yet. */
+export function ForwardPage({ token }: { token: string }) {
+  return (
+    <main className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden p-4">
+      <LakeScene />
+      <div className="relative z-10 w-full max-w-lg space-y-3 rounded-2xl bg-ui-background/90 p-5 shadow-xl backdrop-blur">
+        <p className="text-xs uppercase tracking-wider text-ui-muted">Goose · a friend needs a hand</p>
+        <AccountGate reason="A friend asked you to pass a message on to someone you know. Passing it on needs a quick Goose account, because you're vouching that you really know them.">
+          {(s) => <Loaded token={token} session={s} />}
+        </AccountGate>
+      </div>
+    </main>
+  );
+}

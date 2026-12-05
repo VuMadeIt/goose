@@ -18,7 +18,7 @@ const g = globalThis as unknown as { __gooseImports?: MemoryImportStore };
 function importStore(): ImportStore {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (process.env.GOOSE_DISCOVERY_BACKEND === "supabase" && url && key) return new SupabaseImportStore(createClient(url, key, { auth: { persistSession: false } }));
+  if (process.env.GOOSE_STORAGE !== "memory" && url && key) return new SupabaseImportStore(createClient(url, key, { auth: { persistSession: false } }));
   return (g.__gooseImports ??= new MemoryImportStore());
 }
 

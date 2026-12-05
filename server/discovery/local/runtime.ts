@@ -37,7 +37,7 @@ interface Backing {
 }
 
 /**
- * Goose tables, opt-in with `GOOSE_DISCOVERY_BACKEND=supabase` plus the service-role env. Research
+ * Goose tables whenever the service-role env is set (J1's storage mode). Research
  * then uses live HikerAPI when `HIKERAPI_ACCESS_KEY` is set and is otherwise reported unavailable;
  * it never mixes the fixture network into real data. Outside production `is_fixture` rows are read
  * too, so `pnpm db:seed:fixtures` works.
@@ -45,7 +45,8 @@ interface Backing {
 function supabaseBacking(): Backing | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (process.env.GOOSE_DISCOVERY_BACKEND !== "supabase" || !url || !key) return null;
+  // Same storage mode as J1/J2/W2: Postgres whenever the service-role env is set (GOOSE_STORAGE=memory opts out in dev).
+  if (process.env.GOOSE_STORAGE === "memory" || !url || !key) return null;
   const db = createClient(url, key, { auth: { persistSession: false } });
   return {
     graph: supabaseDiscoveryGraph(db, { includeFixtures: process.env.NODE_ENV !== "production" }),

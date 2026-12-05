@@ -38,7 +38,8 @@ const ISLAND_SPOTS = [
 export function FarIslands() {
   return (
     <>
-      {ISLAND_SPOTS.map((spot, i) => {
+      {/* the third far island stays the plate's hazy one: a sprite there would sit on top of the nearer trees */}
+      {ISLAND_SPOTS.slice(0, 2).map((spot, i) => {
         const img = FAR_ISLANDS[i % FAR_ISLANDS.length]!;
         const w = spot.w * 1.25;
         const h = w * (img.height / img.width);

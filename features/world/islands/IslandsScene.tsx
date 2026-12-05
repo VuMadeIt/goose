@@ -19,7 +19,6 @@ import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel } from "./MatchResearchPanel";
 import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
-import bridgeImg from "@/assets/world/islands/bridge.webp";
 
 type IslandsData = { me: Person; friends: Person[] };
 
@@ -246,13 +245,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       <div className="pointer-events-auto absolute bottom-24 right-4 paper flex flex-col overflow-hidden rounded-2xl">
         <button type="button" onClick={() => zoomBy(1.15)} className="px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
         <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
-      </div>
-
-      {/* legend: a painted wooden board */}
-      <div className={`pointer-events-none absolute left-4 top-14 ${sel ? "hidden" : "hidden sm:block"} wood-board px-7 pb-4 pt-3 font-display text-[15px]`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <p className="flex items-center gap-2.5"><img src={bridgeImg.src} alt="" className="h-4 w-9 object-cover object-left" /> A bridge means you&apos;re friends</p>
-        <p className="mt-2 flex items-center gap-2.5"><span className="inline-block w-9 text-center text-base leading-none">·&nbsp;·&nbsp;·</span> No bridge yet: someone Goose found</p>
       </div>
 
       {/* accessible list + details for the selected island */}

@@ -12,7 +12,6 @@ import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
 import spriteFound from "@/assets/world/islands/found.webp";
 import bridgeImg from "@/assets/world/islands/bridge.webp";
-import boardImg from "@/assets/world/islands/board.webp";
 import plankImg from "@/assets/world/islands/plank.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
@@ -208,14 +207,16 @@ function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandS
   const short = label.length > 30 ? `${label.slice(0, 29)}…` : label;
   const text = kind === "me" ? `${short} (you)` : short;
   const fs = kind === "me" ? 21 : kind === "found" ? 18 : 19;
-  const w = Math.max(92, text.length * fs * 0.5 + 44);
-  const h = fs * 1.9;
-  // A painted wooden board; found people get a cooler, paler one.
+  const w = Math.max(86, text.length * fs * 0.5 + 36);
+  const fill = kind === "found" ? "#f4eef8" : "#fffaf0";
+  // A cut-paper tag: a darker sheet offset below, then the cream tag with a thin edge.
   return (
     <g transform={`translate(0 ${y})`}>
-      <image href={boardImg.src} x={-w / 2} y={-h / 2} width={w} height={h} preserveAspectRatio="none" style={kind === "found" ? { filter: "saturate(.35) brightness(1.12) hue-rotate(200deg)" } : undefined} />
-      <text y={fs * 0.34 + 0.9} textAnchor="middle" fontSize={fs} className="font-display" fill="#fbe6c4" opacity="0.6">{text}</text>
-      <text y={fs * 0.34} textAnchor="middle" fontSize={fs} className="font-display" fill="#3f2a1c" style={{ letterSpacing: 0.2 }}>{text}</text>
+      <rect x={-w / 2 + 1.5} y={-fs * 0.85 + 3} width={w} height={fs * 1.7} rx={fs * 0.6} fill={kind === "found" ? "#a99cc4" : "#8f6a4a"} opacity="0.45" />
+      <rect x={-w / 2} y={-fs * 0.85} width={w} height={fs * 1.7} rx={fs * 0.6} fill={fill} stroke={kind === "found" ? "#cbbfe0" : "#d8c09a"} strokeWidth="1.3" />
+      <text y={fs * 0.34} textAnchor="middle" fontSize={fs} className="font-display" fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
+        {text}
+      </text>
     </g>
   );
 }

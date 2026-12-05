@@ -269,7 +269,7 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
   const kindLine =
-    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : spot.kind === "mutual" ? "You know them off Goose" : null;
+    spot.kind === "me" ? "Your island" : spot.kind === "mutual" ? "You know them off Goose" : null;
   return (
     <section
       aria-label={found ? "Why Goose found them" : "Island details"}
@@ -297,9 +297,9 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
           {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
         </>
       ) : spot.interests.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5">
+        <ul className="mt-2.5 flex flex-wrap gap-1.5">
           {spot.interests.map((t) => (
-            <li key={t} className="paper-chip px-2.5 py-0.5 text-xs">{t}</li>
+            <li key={t} className="wood-board px-3.5 py-0.5 text-[11px] font-semibold [filter:drop-shadow(0_1px_1px_rgb(40_30_20/0.25))]">{t}</li>
           ))}
         </ul>
       ) : (

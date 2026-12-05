@@ -25,7 +25,6 @@ import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
 import spriteFound from "@/assets/world/islands/found.webp";
 import bridgeImg from "@/assets/world/islands/bridge.webp";
-import plankImg from "@/assets/world/islands/plank.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
 export function rng(seed: number) {
@@ -52,7 +51,6 @@ export function blob(r: number, seed: number, points = 12, wobble = 0.09): strin
   return `${d} Z`;
 }
 
-
 type IslandProps = {
   spot: IslandSpot;
   selected: boolean;
@@ -76,7 +74,7 @@ function spriteFor(spot: IslandSpot) {
   return spot.seed < 0.5 ? SPRITES["friend-a"] : SPRITES["friend-b"];
 }
 
-/** One island, drawn around its own origin: painted island, props, signpost, name plate. */
+/** One island, drawn around its own origin: painted island, interest props, name plate. */
 export function Island({ spot, selected, researching, reduced, children }: IslandProps) {
   const { r, seed, kind } = spot;
   const found = kind === "found";
@@ -92,10 +90,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   // Interests with a drawn prop show as objects; the rest share one signpost with stacked planks,
   // so labels never overlap each other or the neighbouring props.
   // Every interest is a one-word carved plank on one signpost (max two), so labels never overlap.
-  const signs = [...new Set(spot.interests.map(signWord).filter((w): w is string => !!w))].slice(0, 2);
   const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
     .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
-    .slice(0, 2);
+    .slice(0, 3);
 
   return (
     <g opacity={faint ? 0.72 : 1}>
@@ -130,122 +127,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
           return <Prop key={p.kind} kind={p.kind} label={p.label} x={px * r} y={py * r * SQUASH} size={r * 0.58} />;
         })}
 
-        {signs.length > 0 && <Signpost x={kind === "me" ? -r * 0.42 : r * 0.22} y={r * SQUASH * 0.42} labels={signs} />}
-
         {children}
       </g>
       <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
-    </g>
-  );
-}
-
-const SIGN_MAX = 11;
-/** Interests that read best as one particular word on a sign. */
-const SIGN_WORDS: Array<[RegExp, string]> = [
-  [/basket/, "basketball"],
-  [/film|photo/, "film"],
-  [/software|coding|programm/, "software"],
-  [/hackathon/, "hackathons"],
-  [/pitch/, "pitching"],
-  [/content|youtube|tiktok|vlog/, "content"],
-  [/game design/, "design"],
-  [/game/, "games"],
-  [/build|tinker|maker/, "building"],
-  [/startup|founder/, "startups"],
-  [/run/, "running"],
-  [/climb|boulder/, "climbing"],
-  [/music|band|song/, "music"],
-];
-const FILLER = new Set(["club", "clubs", "pickup", "projects", "project", "creation", "competitions", "competition", "weird", "things", "stuff", "the", "and", "of", "a", "little"]);
-
-/** One short word for a sign; null when the interest has no short form (it is left off the sign). */
-export function signWord(label: string): string | null {
-  const t = label.trim().toLowerCase();
-  if (!t) return null;
-  const mapped = SIGN_WORDS.find(([re]) => re.test(t))?.[1];
-  if (mapped) return mapped;
-  if (t.length <= SIGN_MAX) return t;
-  const words = t.split(/\s+/).filter((w) => !FILLER.has(w));
-  const pick = words.at(-1);
-  return pick && pick.length <= SIGN_MAX ? pick : null;
-}
-
-/** Splits a label into at most two short lines (word-wrapped, ellipsis if it still doesn't fit). */
-function wrap(label: string, max = 15): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of label.split(/\s+/)) {
-    if (!line) line = word;
-    else if ((line + " " + word).length <= max) line += " " + word;
-    else {
-      lines.push(line);
-      line = word;
-    }
-  }
-  if (line) lines.push(line);
-  const two = lines.slice(0, 2).map((l) => (l.length > max ? `${l.slice(0, max - 1)}…` : l));
-  if (lines.length > 2) two[1] = `${two[1].slice(0, max - 1)}…`;
-  return two;
-}
-
-/** Small symbols carved into a sign plank, picked by keyword. Paths fit a 10×10 box centred on 0,0. */
-const GLYPHS: Array<[RegExp, string]> = [
-  [/basket|soccer|football|sport|intramural|volley|tennis|hockey|ball/, "M -4.5 0 A 4.5 4.5 0 1 0 4.5 0 A 4.5 4.5 0 1 0 -4.5 0 M -4.5 0 H 4.5 M 0 -4.5 V 4.5 M -3 -3.4 Q 0 0 -3 3.4 M 3 -3.4 Q 0 0 3 3.4"],
-  [/compet|tournament|contest|pitch|award|win/, "M -3.5 -4.5 H 3.5 V -1.5 A 3.5 3.5 0 0 1 -3.5 -1.5 Z M -3.5 -3.5 H -5 V -2 Q -5 0 -3 0 M 3.5 -3.5 H 5 V -2 Q 5 0 3 0 M 0 1.8 V 3.5 M -2.5 4.5 H 2.5"],
-  [/entrepren|startup|founder|business|idea|innovat|venture/, "M -2 3 H 2 M -1.5 4.6 H 1.5 M -2 3 Q -2 1 -3.2 -0.4 A 3.8 3.8 0 1 1 3.2 -0.4 Q 2 1 2 3"],
-  [/content|video|photo|film|youtube|tiktok|creat|vlog|stream/, "M -5 -2.5 H 2 V 3.5 H -5 Z M 2 -0.5 L 5 -2.5 V 3.5 L 2 1.5 M -3.5 -4.5 A 1.2 1.2 0 1 0 -1.1 -4.5 A 1.2 1.2 0 1 0 -3.5 -4.5"],
-  [/hack|tech|\bai\b|data|software|code|coding|program|robot/, "M -4 -3.5 H 4 V 2 H -4 Z M -5.5 3.8 H 5.5 M -1.5 -1.8 L -3 -0.7 L -1.5 0.4 M 1.5 -1.8 L 3 -0.7 L 1.5 0.4"],
-  [/music|band|\bdj\b|sing|song|guitar|piano|jazz/, "M -1 3 A 1.8 1.4 0 1 1 -1 2.9 V -4.5 L 4 -5.5 V 1.8 A 1.8 1.4 0 1 1 4 1.7 M -1 -2.5 L 4 -3.5"],
-  [/book|read|writ|poe|study|research|journal/, "M 0 -3.5 Q -2.5 -5 -5 -4 V 4 Q -2.5 3 0 4.5 Q 2.5 3 5 4 V -4 Q 2.5 -5 0 -3.5 V 4.5"],
-  [/volunteer|community|charity|dating|relationship|friend|mentor/, "M 0 4.5 L -4.2 0 A 2.4 2.4 0 1 1 0 -3.2 A 2.4 2.4 0 1 1 4.2 0 Z"],
-  [/hik|climb|boulder|outdoor|camp|ski|snowboard|nature/, "M -5.5 4.5 L -1.5 -3 L 1 1 L 2.5 -1 L 5.5 4.5 Z M -2.8 -0.6 L -1.5 0.4 L -0.3 -0.8"],
-  [/food|coffee|cook|bak|restaurant|tea|eat/, "M -4 -1 H 3 V 2 A 3 3 0 0 1 0 5 H -1 A 3 3 0 0 1 -4 2 Z M 3 0 H 4 A 1.4 1.4 0 0 1 4 2.8 H 3 M -2.5 -2.8 Q -1.5 -4 -2.5 -5.2 M 0.5 -2.8 Q 1.5 -4 0.5 -5.2"],
-  [/art|design|draw|paint|illustrat|fashion|craft|knit/, "M 0 -4.8 A 4.8 4.3 0 1 0 0.5 4.4 Q 2 4.4 1.6 3 Q 1 1.6 2.6 1.4 H 3.5 Q 4.8 1.3 4.8 0 A 4.8 4.8 0 0 0 0 -4.8 M -2.5 -1.8 h 0.1 M 0.5 -2.8 h 0.1 M -2.8 1.2 h 0.1"],
-  [/gym|fitness|lift|run|yoga|marathon|swim|cycl|bike/, "M -3 0 H 3 M -3 -2.5 V 2.5 M 3 -2.5 V 2.5 M -4.6 -1.5 V 1.5 M 4.6 -1.5 V 1.5"],
-  [/language|travel|culture|international|abroad|exchange/, "M -4.8 0 A 4.8 4.8 0 1 0 4.8 0 A 4.8 4.8 0 1 0 -4.8 0 M -4.8 0 H 4.8 M 0 -4.8 Q -2.8 0 0 4.8 M 0 -4.8 Q 2.8 0 0 4.8"],
-  [/game|esport|chess|board/, "M -3 -2.5 H 3 A 2.5 2.5 0 0 1 5 1 L 4.5 3 Q 3.8 4.5 2.5 3 L 1.5 2 H -1.5 L -2.5 3 Q -3.8 4.5 -4.5 3 L -5 1 A 2.5 2.5 0 0 1 -3 -2.5 M -3 -0.8 V 0.8 M -3.8 0 H -2.2 M 2.6 -0.5 h 0.1 M 3.4 0.6 h 0.1"],
-  [/podcast|speak|debate|comedy|improv|theat|public/, "M -1.8 -2.8 A 1.8 1.8 0 0 1 1.8 -2.8 V 0.5 A 1.8 1.8 0 0 1 -1.8 0.5 Z M -3.5 0 A 3.5 3.5 0 0 0 3.5 0 M 0 3.5 V 5 M -2 5 H 2"],
-];
-const LEAF = "M -4 4 Q -4 -4 4 -4 Q 4 4 -4 4 Z M -4 4 L 1.5 -1.5";
-
-function glyphFor(label: string): string {
-  const t = label.toLowerCase();
-  return GLYPHS.find(([re]) => re.test(t))?.[1] ?? LEAF;
-}
-
-/** One post, at most two planks, each up to two lines tall, so labels stay narrow and never overlap. */
-function Signpost({ x, y, labels }: { x: number; y: number; labels: string[] }) {
-  const planks = labels.map((l) => wrap(l));
-  const heights = planks.map((lines) => Math.max(18, 8 + lines.length * 10.5));
-  const h = 14 + heights.reduce((a, b) => a + b + 3, 0);
-  const tops = heights.map((_, i) => -h + 3 + heights.slice(0, i).reduce((a, b) => a + b + 3, 0));
-  return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(1.75)`}>
-      <title>{labels.join(", ")}</title>
-      <ellipse cx="2" cy="1" rx="12" ry="4" fill="#4f7d5a" opacity="0.25" />
-      <rect x="-1.5" y={-h} width="3" height={h} rx="1" fill="#8f6a52" />
-      {planks.map((lines, i) => {
-        const w = Math.max(...lines.map((l) => l.length)) * 5.6 + 28;
-        const ph = heights[i];
-        const top = tops[i];
-        const glyph = glyphFor(labels[i]);
-        const textTop = top + ph / 2 - ((lines.length - 1) * 10.5) / 2 + 3.4;
-        return (
-          <g key={i}>
-            <image href={plankImg.src} x="0" y={top - 0.5} width={w + 6} height={ph + 1} preserveAspectRatio="none" transform={i % 2 ? `translate(${w + 6} 0) scale(-1 1)` : undefined} />
-            {/* carved symbol: dark groove with a light lower edge */}
-            <g transform={`translate(12 ${top + ph / 2}) scale(0.95)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d={glyph} stroke="#f3d3a8" strokeWidth="1.6" opacity="0.7" transform="translate(0.5 0.6)" />
-              <path d={glyph} stroke="#5e3b26" strokeWidth="1.4" />
-            </g>
-            {lines.map((l, j) => (
-              <text key={j} x="21" y={textTop + j * 10.5} fontSize="10" fontWeight="650" fill="#3f2a1c">
-                {l}
-              </text>
-            ))}
-          </g>
-        );
-      })}
     </g>
   );
 }
@@ -303,9 +187,9 @@ function Butterfly({ x, y, color, delay, reduced }: { x: number; y: number; colo
   );
 }
 
-/** Interest props sit on the open front grass, clear of the signpost (and the goose on your island). */
-const PROP_SPOTS: Array<[number, number]> = [[-0.46, 0.34], [-0.12, 0.72]];
-const PROP_SPOTS_ME: Array<[number, number]> = [[0.02, 0.66], [-0.72, 0.02]];
+/** Interest props sit on the open front grass, clear of the house (and the goose on your island). */
+const PROP_SPOTS: Array<[number, number]> = [[-0.44, 0.36], [0.4, 0.4], [-0.02, 0.74]];
+const PROP_SPOTS_ME: Array<[number, number]> = [[-0.46, 0.42], [0.02, 0.7], [-0.74, 0.0]];
 
 const PROP_IMG: Record<PropKind, StaticImageData> = {
   code: propCode, art: propArt, music: propMusic, books: propBooks, sport: propSport, film: propFilm,

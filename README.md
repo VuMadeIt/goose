@@ -70,4 +70,4 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 - `GET /api/discovery/[id]/events` streams those events over SSE and replays after `Last-Event-ID`.
 - `/dev/discovery` has 5 design options (`?design=islands|ledger|constellation|tides|quiet`) and the journey graph. The "Linked Instagram" world links `demo_sender` to a labeled demo network, so research runs across 3 circles.
 - Optional research tools: `get_interest_signals` (public bios of up to one page of accounts a shortlisted candidate follows; weak evidence, never new candidates; 5 pages per run) and `research_link` (summary of the page a profile itself links to; 5 reads per run). `research_link` is off unless `GOOSE_RESEARCH_LINKS=1`: it allows public HTTPS on port 443 only, re-checks every redirect, rejects private addresses and caps size and time, but DNS rebinding between the check and the fetch is not prevented.
-- The journey graph is plain SVG, not React Flow.
+- The journey graph (Constellation design) uses React Flow; nodes cannot be dragged, connected or deleted.

@@ -80,7 +80,8 @@ export function composeReducer(s: ComposeState, a: ComposeAction): ComposeState 
     case "toggle_candidate": {
       if (s.selected.includes(a.id)) return { ...s, selected: s.selected.filter((x) => x !== a.id) };
       if (s.selected.length >= MAX_RECIPIENTS) return s;
-      if (!s.result?.candidates.some((c) => c.candidateRowId === a.id)) return s;
+      // Release refuses candidates without evidence, so they can't be picked.
+      if (!s.result?.candidates.some((c) => c.candidateRowId === a.id && c.evidence.length > 0)) return s;
       return { ...s, selected: [...s.selected, a.id] };
     }
     case "set_expiry":

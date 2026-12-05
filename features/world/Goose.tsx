@@ -17,12 +17,40 @@ const BILL = "var(--goose-bill)";
 const INK = "var(--ui-ink)";
 const SHADOW = "var(--lavender-haze)";
 
+/** Texture treatments for the vector rig (lab "goose-look"). Same shapes and motion; only paint changes. */
+type Look = {
+  filter: string;
+  body: string;
+  wing: string;
+  outline?: string;
+  feathers?: string;
+  hatch?: boolean;
+  rim?: boolean;
+};
+const LOOKS: Record<string, Look> = {
+  v0: { filter: "goose-watercolor", body: CREAM, wing: SHADE },
+  v2: { filter: "gz-gouache", body: "url(#gz-body)", wing: "url(#gz-wing)", feathers: "#cdbfc3", rim: true },
+  v3: { filter: "gz-wash", body: CREAM, wing: SHADE, feathers: "#d6c9cc" },
+  v4: { filter: "gz-ink", body: CREAM, wing: SHADE, outline: "#7a5236", feathers: "#9a7458", hatch: true },
+  v5: { filter: "gz-riso", body: CREAM, wing: "#e9d7d2", hatch: true, rim: true },
+  v6: { filter: "gz-paper", body: "url(#gz-body)", wing: "#ece2df", feathers: "#d2c4c6" },
+};
+
 export function Goose(props: Props) {
-  const painted = useLab("goose-look") === "v1";
-  return painted ? <GoosePainted {...props} /> : <GooseVector {...props} />;
+  const look = useLab("goose-look");
+  if (look === "v1") return <GoosePainted {...props} />;
+  return <GooseVector {...props} look={LOOKS[look] ?? LOOKS.v0!} />;
 }
 
-function GooseVector({ mode, standing, carrying, moving, reduced, glow = false }: Props) {
+const BODY_D = "M -64 -52 Q -84 -76 -54 -66 Q -22 -90 30 -80 Q 66 -70 62 -42 Q 58 -12 10 -8 Q -42 -6 -60 -30 Q -66 -40 -64 -52 Z";
+const BELLY_D = "M -58 -30 Q -40 -8 10 -8 Q 50 -10 60 -34 Q 40 -20 0 -20 Q -36 -20 -58 -30 Z";
+const WING_D = "M -46 -58 Q -10 -76 30 -60 Q 18 -36 -22 -34 Q -46 -36 -56 -48 Z";
+const NECK_D = "M 32 -64 C 50 -92 28 -112 50 -136";
+/** Scalloped covert-feather rows across the wing. */
+const FEATHERS_D = "M -38 -46 q 6 5 12 0 q 6 5 12 0 q 6 5 12 0 M -30 -40 q 6 5 12 0 q 6 5 12 0 M -46 -52 q 5 4 10 0";
+
+function GooseVector({ mode, standing, carrying, moving, reduced, glow = false, look }: Props & { look: Look }) {
+  const line = look.outline ? { stroke: look.outline, strokeWidth: 2.2, strokeLinejoin: "round" as const } : {};
   const loop = (duration: number) => (reduced ? { duration: 0 } : { duration, repeat: Infinity, ease: "easeInOut" as const });
 
   // Head: idle glances, listening tilt, delivering looks down at the letter.
@@ -37,11 +65,11 @@ function GooseVector({ mode, standing, carrying, moving, reduced, glow = false }
 
   return (
     <motion.g
-      filter="url(#goose-watercolor)"
+      filter={`url(#${look.filter})`}
       animate={celebrate ? { y: [0, -18, 0, -8, 0] } : standing ? { y: 0 } : { y: reduced ? 0 : [0, -2.5, 0] }}
       transition={celebrate ? { duration: 1.1 } : standing ? { duration: 0.3 } : loop(2.6)}
     >
-      <WatercolorFilter />
+      {look.filter === "goose-watercolor" ? <WatercolorFilter /> : <TextureDefs look={look} />}
       {/* contact shadow / water ring */}
       {standing ? (
         <ellipse cx="4" cy="2" rx="52" ry="8" fill={SHADOW} opacity="0.45" />
@@ -69,30 +97,38 @@ function GooseVector({ mode, standing, carrying, moving, reduced, glow = false }
       <g transform={standing ? "translate(0 -16)" : "translate(0 6)"}>
         {/* body, breathing */}
         <motion.g animate={mode === "idle" && !reduced ? { scaleY: [1, 1.025, 1] } : { scaleY: 1 }} transition={loop(3.4)} style={{ originX: "0px", originY: "-10px" }}>
-          <path
-            d="M -64 -52 Q -84 -76 -54 -66 Q -22 -90 30 -80 Q 66 -70 62 -42 Q 58 -12 10 -8 Q -42 -6 -60 -30 Q -66 -40 -64 -52 Z"
-            fill={CREAM}
-          />
+          <path d={BODY_D} fill={look.body} {...line} />
           {/* lavender shadow underside */}
-          <path d="M -58 -30 Q -40 -8 10 -8 Q 50 -10 60 -34 Q 40 -20 0 -20 Q -36 -20 -58 -30 Z" fill={SHADOW} opacity="0.4" />
+          <path d={BELLY_D} fill={SHADOW} opacity="0.4" />
+          {look.hatch && <path d={BELLY_D} fill="url(#gz-hatch)" opacity="0.7" />}
+          {look.rim && <path d="M 4 -83 Q 46 -80 61 -50" stroke="#f4c7a4" strokeWidth="3.2" fill="none" strokeLinecap="round" opacity="0.85" />}
           {/* wing */}
           <motion.path
-            d="M -46 -58 Q -10 -76 30 -60 Q 18 -36 -22 -34 Q -46 -36 -56 -48 Z"
-            fill={SHADE}
+            d={WING_D}
+            fill={look.wing}
+            {...line}
             animate={celebrate ? { rotate: [0, -16, 0, -10, 0] } : { rotate: 0 }}
             transition={{ duration: 1.1 }}
             style={{ originX: "30px", originY: "-60px" }}
           />
-          <path d="M -40 -50 Q -14 -60 14 -52" stroke="#d8ccc8" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path d="M -40 -50 Q -14 -60 14 -52" stroke={look.outline ?? "#d8ccc8"} strokeWidth="1.6" fill="none" strokeLinecap="round" opacity={look.outline ? 0.6 : 1} />
+          {look.feathers && <path d={FEATHERS_D} stroke={look.feathers} strokeWidth="1.3" fill="none" strokeLinecap="round" opacity="0.85" />}
         </motion.g>
 
         {/* neck + head */}
         <motion.g animate={head} transition={{ duration: 0.5 }} style={{ originX: "34px", originY: "-66px" }}>
-          <path d="M 32 -64 C 50 -92 28 -112 50 -136" stroke={CREAM} strokeWidth="23" fill="none" strokeLinecap="round" />
-          <circle cx="54" cy="-140" r="16" fill={CREAM} />
+          {look.outline && (
+            <g clipPath="url(#gz-neck-clip)">
+              <path d={NECK_D} stroke={look.outline} strokeWidth="27.4" fill="none" strokeLinecap="round" />
+              <circle cx="54" cy="-140" r="18.2" fill={look.outline} />
+            </g>
+          )}
+          <path d={NECK_D} stroke={look.body === CREAM ? CREAM : "url(#gz-neck)"} strokeWidth="23" fill="none" strokeLinecap="round" />
+          <circle cx="54" cy="-140" r="16" fill={look.body === CREAM ? CREAM : "url(#gz-head)"} />
+          {look.rim && <path d="M 47 -96 C 56 -108 48 -120 60 -128 M 62 -153 Q 69 -149 70 -141" stroke="#f4c7a4" strokeWidth="2.6" fill="none" strokeLinecap="round" opacity="0.8" />}
           <circle cx="60" cy="-144" r="2.8" fill={INK} />
           <circle cx="60.8" cy="-145" r="0.9" fill="#fff" />
-          <path d="M 66 -143 Q 82 -142 92 -136 Q 80 -131 66 -131 Z" fill={BILL} />
+          <path d="M 66 -143 Q 82 -142 92 -136 Q 80 -131 66 -131 Z" fill={BILL} {...(look.outline ? { stroke: "#a0582c", strokeWidth: 1.4, strokeLinejoin: "round" as const } : {})} />
           <path d="M 67 -136 Q 80 -136 90 -136" stroke="#c9833f" strokeWidth="1.2" fill="none" opacity="0.7" />
 
           {/* envelope in beak */}
@@ -131,6 +167,93 @@ function WatercolorFilter() {
           <feMergeNode in="edgeDark" />
         </feMerge>
       </filter>
+    </defs>
+  );
+}
+
+/** Gradients, patterns and filters for the textured looks. Same shared-watercolor idea, different pigment. */
+function TextureDefs({ look }: { look: Look }) {
+  return (
+    <defs>
+      <radialGradient id="gz-body" cx="68%" cy="18%" r="95%">
+        <stop offset="0" stopColor="#fffbf2" />
+        <stop offset="0.5" stopColor="#f6efe2" />
+        <stop offset="1" stopColor="#e6dade" />
+      </radialGradient>
+      <linearGradient id="gz-wing" x1="0" y1="0" x2="0.4" y2="1">
+        <stop offset="0" stopColor="#efe5e3" />
+        <stop offset="1" stopColor="#d9cbd2" />
+      </linearGradient>
+      <linearGradient id="gz-neck" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="translate(26 0) scale(34 1)">
+        <stop offset="0" stopColor="#ebe1e2" />
+        <stop offset="0.6" stopColor="#f8f2e7" />
+        <stop offset="1" stopColor="#fffaf1" />
+      </linearGradient>
+      <radialGradient id="gz-head" cx="65%" cy="30%" r="80%">
+        <stop offset="0" stopColor="#fffbf3" />
+        <stop offset="1" stopColor="#ece2e0" />
+      </radialGradient>
+      <pattern id="gz-hatch" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+        <line x1="0" y1="0" x2="0" y2="4.5" stroke={look.outline ?? "#a8949f"} strokeWidth="1" opacity="0.55" />
+      </pattern>
+      <clipPath id="gz-neck-clip">
+        <rect x="0" y="-200" width="140" height="122" />
+      </clipPath>
+      {look.filter === "gz-gouache" && (
+        <filter id="gz-gouache" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="warp" />
+          <feDisplacementMap in="SourceGraphic" in2="warp" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="wob" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="11" result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.47  0 0 0 0 0.5  0 0 0 0.12 0" result="tint" />
+          <feComposite in="tint" in2="wob" operator="in" result="grainIn" />
+          <feMerge><feMergeNode in="wob" /><feMergeNode in="grainIn" /></feMerge>
+        </filter>
+      )}
+      {look.filter === "gz-wash" && (
+        <filter id="gz-wash" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="5" result="warp" />
+          <feDisplacementMap in="SourceGraphic" in2="warp" scale="8" xChannelSelector="R" yChannelSelector="G" result="wob" />
+          <feGaussianBlur in="wob" stdDeviation="2.4" result="bleed" />
+          <feColorMatrix in="bleed" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.45 0" result="bleedSoft" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="3" seed="9" result="bloom" />
+          <feColorMatrix in="bloom" type="matrix" values="0 0 0 0 0.62  0 0 0 0 0.55  0 0 0 0 0.66  0 0 0 0.3 -0.05" result="bloomTint" />
+          <feComposite in="bloomTint" in2="wob" operator="in" result="bloomIn" />
+          <feMorphology in="wob" operator="erode" radius="2.4" result="inner" />
+          <feComposite in="wob" in2="inner" operator="out" result="edge" />
+          <feColorMatrix in="edge" type="matrix" values="0.7 0 0 0 0  0 0.66 0 0 0  0 0 0.8 0 0  0 0 0 0.45 0" result="edgeDark" />
+          <feMerge><feMergeNode in="bleedSoft" /><feMergeNode in="wob" /><feMergeNode in="bloomIn" /><feMergeNode in="edgeDark" /></feMerge>
+        </filter>
+      )}
+      {look.filter === "gz-ink" && (
+        <filter id="gz-ink" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4" result="warp" />
+          <feDisplacementMap in="SourceGraphic" in2="warp" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="wob" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="8" result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.38  0 0 0 0 0.3  0 0 0 0.14 0" result="tint" />
+          <feComposite in="tint" in2="wob" operator="in" result="grainIn" />
+          <feMerge><feMergeNode in="wob" /><feMergeNode in="grainIn" /></feMerge>
+        </filter>
+      )}
+      {look.filter === "gz-riso" && (
+        <filter id="gz-riso" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feOffset in="SourceAlpha" dx="2.2" dy="1.4" result="shift" />
+          <feFlood floodColor="#f2a98a" floodOpacity="0.55" />
+          <feComposite in2="shift" operator="in" result="pink" />
+          <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="1" seed="2" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.42  0 0 0 0 0.48  0 0 0 9 -6.4" result="speck" />
+          <feComposite in="speck" in2="SourceGraphic" operator="in" result="speckIn" />
+          <feMerge><feMergeNode in="pink" /><feMergeNode in="SourceGraphic" /><feMergeNode in="speckIn" /></feMerge>
+        </filter>
+      )}
+      {look.filter === "gz-paper" && (
+        <filter id="gz-paper" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.02 0.7" numOctaves="3" seed="6" result="fib" />
+          <feColorMatrix in="fib" type="matrix" values="0 0 0 0 0.6  0 0 0 0 0.54  0 0 0 0 0.56  0 0 0 0.22 0" result="fibTint" />
+          <feComposite in="fibTint" in2="SourceGraphic" operator="in" result="fibIn" />
+          <feDropShadow in="SourceGraphic" dx="2.5" dy="3.5" stdDeviation="1.2" floodColor="#8a7c93" floodOpacity="0.45" result="lift" />
+          <feMerge><feMergeNode in="lift" /><feMergeNode in="fibIn" /></feMerge>
+        </filter>
+      )}
     </defs>
   );
 }

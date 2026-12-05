@@ -25,6 +25,11 @@ export const EXPERIMENTS: Experiment[] = [
     versions: [
       { id: "v0", label: "Current: vector reeds" },
       { id: "v1", label: "Painted watercolor reeds and cattails" },
+      { id: "v2", label: "Painted irises and rushes" },
+      { id: "v3", label: "Painted wildflower meadow and loosestrife" },
+      { id: "v4", label: "Painted ferns and golden plumes" },
+      { id: "v5", label: "Painted mixed marsh (all of the above)" },
+      { id: "v6", label: "Vector: watercolor leaf blades and cattails" },
     ],
   },
   {
@@ -34,6 +39,11 @@ export const EXPERIMENTS: Experiment[] = [
     versions: [
       { id: "v0", label: "Current: vector goose" },
       { id: "v1", label: "Painted goose (long neck, tuft, brown outline)" },
+      { id: "v2", label: "Vector: gouache (soft shading, feather rows, sun rim)" },
+      { id: "v3", label: "Vector: watercolor wash (bleed, blooms, pooled edge)" },
+      { id: "v4", label: "Vector: ink outline + wash (brown line, hatched belly)" },
+      { id: "v5", label: "Vector: risograph (peach offset, grain speckle)" },
+      { id: "v6", label: "Vector: cut paper (fibres, lifted shadow)" },
     ],
   },
   {

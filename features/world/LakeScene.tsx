@@ -18,6 +18,12 @@ import reedTall from "@/assets/world/reeds/reed-tall.webp";
 import reedCattailMid from "@/assets/world/reeds/cattail-mid.webp";
 import reedGrass from "@/assets/world/reeds/grass.webp";
 import reedMid from "@/assets/world/reeds/reed-mid.webp";
+import reedIris from "@/assets/world/reeds/iris.webp";
+import reedRush from "@/assets/world/reeds/rush.webp";
+import reedMeadow from "@/assets/world/reeds/meadow.webp";
+import reedLoosestrife from "@/assets/world/reeds/loosestrife.webp";
+import reedFern from "@/assets/world/reeds/fern.webp";
+import reedPlume from "@/assets/world/reeds/plume.webp";
 import type { Island, SceneState } from "./sceneMachine";
 
 type Props = {
@@ -97,7 +103,7 @@ const HONKS = ["Honk!", "Honk honk!", "Hm?", "Honk."];
 export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const viewBox = useViewBox(svgRef);
-  const paintedReeds = useLab("reeds") === "v1";
+  const reedLook = useLab("reeds");
   const gooseRef = useRef<SVGGElement>(null);
   const pos = useRef<Spot>(SPOTS.dock);
   const [facing, setFacing] = useState<1 | -1>(1);
@@ -340,7 +346,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         </g>
       )}
       {/* foreground reeds */}
-      {paintedReeds ? <PaintedReeds reduced={reduced} /> : (
+      {REED_SETS[reedLook] ? <PaintedReeds reduced={reduced} set={REED_SETS[reedLook]!} /> : reedLook === "v6" ? <VectorReeds reduced={reduced} /> : (
       <g aria-hidden="true">
         {[[60, 900, 120], [86, 900, 150], [110, 900, 110], [1490, 900, 130], [1520, 900, 160], [1548, 900, 120], [1572, 900, 140]].map(([x, y, h], i) => (
           <g key={i} className={`lk-sway ${i % 2 ? "lk-d2" : ""}`} style={{ transformOrigin: `${x}px ${y}px` }}>
@@ -354,33 +360,84 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
   );
 }
 
-/** Painted watercolor reeds (lab "reeds" v1): each sprite is centred on its root, so it sways from the base. */
-const REEDS = [
-  { img: reedCattailTall, x: 150 },
-  { img: reedTall, x: 180 },
-  { img: reedGrass, x: 206 },
-  { img: reedCattailMid, x: 230 },
-  { img: reedMid, x: 1318 },
-  { img: reedCattailTall, x: 1346 },
-  { img: reedGrass, x: 1372 },
-  { img: reedCattailMid, x: 1396 },
-  { img: reedTall, x: 1424 },
-];
+/** Painted watercolor reeds (lab "reeds" v1–v5): each sprite is centred on its root, so it sways from the base. */
+type Reed = { img: { src: string; width: number; height: number }; x: number; s?: number };
+const LEFT = [150, 180, 206, 230];
+const RIGHT = [1318, 1346, 1372, 1396, 1424];
+const SHEET2 = new Set([reedIris, reedRush, reedMeadow, reedLoosestrife, reedFern, reedPlume]);
+const at = (imgs: Reed["img"][], xs: number[]): Reed[] => imgs.map((img, i) => ({ img, x: xs[i]!, s: SHEET2.has(img) ? 0.42 : undefined }));
+const REED_SETS: Record<string, Reed[]> = {
+  v1: [...at([reedCattailTall, reedTall, reedGrass, reedCattailMid], LEFT), ...at([reedMid, reedCattailTall, reedGrass, reedCattailMid, reedTall], RIGHT)],
+  v2: [...at([reedRush, reedIris, reedCattailMid, reedRush], LEFT), ...at([reedIris, reedRush, reedIris, reedCattailTall, reedRush], RIGHT)],
+  v3: [...at([reedLoosestrife, reedMeadow, reedGrass, reedMeadow], LEFT), ...at([reedMeadow, reedLoosestrife, reedMeadow, reedGrass, reedLoosestrife], RIGHT)],
+  v4: [...at([reedPlume, reedFern, reedTall, reedFern], LEFT), ...at([reedFern, reedPlume, reedFern, reedMid, reedPlume], RIGHT)],
+  v5: [...at([reedCattailTall, reedIris, reedMeadow, reedLoosestrife], LEFT), ...at([reedRush, reedPlume, reedIris, reedFern, reedCattailMid], RIGHT)],
+};
 const REED_SCALE = 0.26;
 
-function PaintedReeds({ reduced }: { reduced: boolean }) {
+function PaintedReeds({ reduced, set }: { reduced: boolean; set: Reed[] }) {
   const base = 906;
   return (
     <g aria-hidden="true" pointerEvents="none">
-      {REEDS.map(({ img, x }, i) => {
-        const w = img.width * REED_SCALE;
-        const h = img.height * REED_SCALE;
+      {set.map(({ img, x, s = REED_SCALE }, i) => {
+        const w = img.width * s;
+        const h = img.height * s;
         return (
           <g key={i} className={reduced ? "" : `lk-sway ${["", "lk-d2", "lk-d3"][i % 3]}`} style={{ transformOrigin: `${x}px ${base}px` }}>
             <image href={img.src} x={x - w / 2} y={base - h} width={w} height={h} />
           </g>
         );
       })}
+    </g>
+  );
+}
+
+/** Lab "reeds" v6: vector leaf blades and cattails, painted with a watercolor filter (no flat sticks). */
+const BLADES: Array<[number, number, number, number]> = [
+  // x, height, lean, width
+  [136, 70, -16, 9], [146, 96, -6, 10], [156, 110, 4, 11], [166, 84, 14, 9], [176, 104, -4, 10], [188, 76, 18, 9], [198, 98, 2, 10], [210, 66, 14, 8], [222, 88, -8, 9], [234, 60, 12, 8],
+  [1306, 64, -14, 8], [1318, 92, -4, 10], [1330, 108, 6, 11], [1342, 80, -16, 9], [1354, 100, 4, 10], [1366, 72, 16, 9], [1378, 96, -6, 10], [1392, 84, 12, 9], [1406, 104, 2, 10], [1420, 70, 16, 8], [1432, 58, -10, 8],
+];
+const CATTAILS: Array<[number, number, number]> = [[160, 118, 3], [202, 104, -5], [1336, 122, 5], [1398, 110, -4]];
+
+function VectorReeds({ reduced }: { reduced: boolean }) {
+  const base = 906;
+  return (
+    <g aria-hidden="true" pointerEvents="none" filter="url(#rd-wc)">
+      <defs>
+        <filter id="rd-wc" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" result="warp" />
+          <feDisplacementMap in="SourceGraphic" in2="warp" scale="4" xChannelSelector="R" yChannelSelector="G" result="wob" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="2" result="grain" />
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.2  0 0 0 0 0.28  0 0 0 0 0.18  0 0 0 0.22 0" result="tint" />
+          <feComposite in="tint" in2="wob" operator="in" result="grainIn" />
+          <feMorphology in="wob" operator="erode" radius="1.2" result="inner" />
+          <feComposite in="wob" in2="inner" operator="out" result="edge" />
+          <feColorMatrix in="edge" type="matrix" values="0.7 0 0 0 0  0 0.75 0 0 0  0 0 0.7 0 0  0 0 0 0.5 0" result="edgeDark" />
+          <feMerge><feMergeNode in="wob" /><feMergeNode in="grainIn" /><feMergeNode in="edgeDark" /></feMerge>
+        </filter>
+        <linearGradient id="rd-blade" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#5f7a52" />
+          <stop offset="1" stopColor="#a7b886" />
+        </linearGradient>
+      </defs>
+      {BLADES.map(([x, h, lean, w], i) => (
+        <g key={i} className={reduced ? "" : `lk-sway ${["", "lk-d2", "lk-d3"][i % 3]}`} style={{ transformOrigin: `${x}px ${base}px` }}>
+          <path
+            d={`M ${x - w / 2} ${base} Q ${x - w / 2 + lean * 0.3} ${base - h * 0.55} ${x + lean} ${base - h} Q ${x + w / 2 + lean * 0.35} ${base - h * 0.5} ${x + w / 2} ${base} Z`}
+            fill={i % 2 ? "url(#rd-blade)" : "#7f9566"}
+            opacity={i % 3 === 2 ? 0.8 : 1}
+          />
+        </g>
+      ))}
+      {CATTAILS.map(([x, h, lean], i) => (
+        <g key={`c${i}`} className={reduced ? "" : `lk-sway ${i % 2 ? "lk-d3" : "lk-d2"}`} style={{ transformOrigin: `${x}px ${base}px` }}>
+          <path d={`M ${x} ${base} Q ${x + lean * 0.4} ${base - h / 2} ${x + lean} ${base - h}`} stroke="#6b7f55" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <rect x={x + lean - 4.5} y={base - h - 22} width="9" height="26" rx="4.5" fill="#7d5a42" />
+          <rect x={x + lean - 2} y={base - h - 19} width="2.5" height="18" rx="1.25" fill="#a98266" opacity="0.8" />
+          <path d={`M ${x + lean} ${base - h - 22} l 0.5 -9`} stroke="#6b7f55" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      ))}
     </g>
   );
 }

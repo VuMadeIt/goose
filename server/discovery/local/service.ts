@@ -224,15 +224,16 @@ export class GooseDiscoveryService implements DiscoveryService {
     if (!candidates.length) limitations.push("No reachable people matched yet. A friend could pass your message on by hand.");
     usage.elapsedMs = Date.now() - started;
     const status = run.cancelledByUser ? "cancelled" : !candidates.length ? "empty" : partial ? "partial" : "completed";
-    run.result = { runId, status, source, candidates, strongMatchCount, fallbackUsed, limitations: [...new Set(limitations)], usage };
+    let result: DiscoveryResult = { runId, status, source, candidates, strongMatchCount, fallbackUsed, limitations: [...new Set(limitations)], usage };
     if (this.deps.store) {
       const explored = Object.keys(run.routeLabels).filter((k) => !(k in local.routeLabels));
       try {
-        run.result = await this.deps.store.finish(senderId, run.result, explored);
+        result = await this.deps.store.finish(senderId, result, explored);
       } catch {
-        run.result = { ...run.result, limitations: [...run.result.limitations, "Results could not be saved; they stay visible on this page only."] };
+        result = { ...result, limitations: [...result.limitations, "Results could not be saved; they stay visible on this page only."] };
       }
     }
+    run.result = result;
     if (run.cancelledByUser) this.emit(run, { type: "discovery.cancelled", payload: { reason: "user" } });
     else this.emit(run, { type: "discovery.completed", payload: { strongMatchCount, source } });
   }

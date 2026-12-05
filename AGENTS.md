@@ -42,6 +42,9 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then the demo network (below). **Changed 2026-12-05 (Wajeeh): the hosted demo runs on the labeled demo network.** With `GOOSE_DEMO_NETWORK=1` production reads `is_fixture` rows and researches the demo Instagram side with the fixture provider (never HikerAPI). **Decided 2026-12-05 (Wajeeh): with the flag on, results show no "demo data" label** (the rows stay `is_fixture` in the database). Load it with `pnpm db:seed:hosted-demo --apply` (README "Hosted demo network"). Without the flag production still ignores `is_fixture` rows.
 
 **Lucas (L1/L2)**
+
+Discovery now keeps hosted runs in progress until Supabase assigns durable candidate IDs, so research and release receive the same IDs that were saved.
+
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
 2. A live HikerAPI run on the demo network, within the swarm caps, with a labeled cached fallback for a bad network on demo day (spec §12).
 3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell.

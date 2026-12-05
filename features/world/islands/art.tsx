@@ -27,6 +27,7 @@ import spriteFound from "@/assets/world/islands/found.webp";
 import bridgeImg from "@/assets/world/islands/bridge.webp";
 import postImg from "@/assets/world/islands/post.webp";
 import foamImg from "@/assets/world/islands/foam.webp";
+import surfCollarImg from "@/assets/world/islands/surf-collar.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
 export function rng(seed: number) {
@@ -89,10 +90,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const ry = r * SQUASH * 1.1;
   const depth = base - ry;
   // The painted ring's open centre spans ~84% of its width and ends ~74% down; fit that hole to the cliff foot.
-  const foamW = r * 2.32;
+  const foamW = r * 2.24;
   const foamH = foamW * 0.33;
   const foamY = base - r * 0.02 - foamH * 0.74;
-  const foamClip = `foam-${spot.key.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const chimney = art.smoke && at(art.smoke);
   // Up to three painted props, one per distinct interest kind.
   const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
@@ -112,7 +112,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
-      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" className={reduced ? "" : "is-ripple"} />
+      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" opacity="0.55" className={reduced ? "" : "is-ripple"} />
 
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
@@ -128,10 +128,34 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
         {children}
       </g>
-      {/* the front of the foam laps over the foot of the cliff */}
-      <clipPath id={foamClip}><rect x={-foamW} y={base - r * 0.05} width={foamW * 2} height={foamH} /></clipPath>
-      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" clipPath={`url(#${foamClip})`} opacity="0.9" className={reduced ? "" : "is-ripple"} />
+      <Surf r={r} base={base} seed={seed} reduced={reduced} />
       <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
+    </g>
+  );
+}
+
+/**
+ * Surf breaking against the front of the cliff: a painted collar pre-curved to the cliff foot. Two
+ * copies surge up the wall and fall back out of step, so the water keeps hitting the rock.
+ */
+// collar.webp is 1000px wide; its arc has rx 490px and the arc top sits 105px from the image top.
+const COLLAR = { w: 1000, rx: 490, top: 105 };
+function Surf({ r, base, seed, reduced }: { r: number; base: number; seed: number; reduced: boolean }) {
+  const rx = r * 0.99, ry = r * 0.47;
+  const k = rx / COLLAR.rx;
+  const w = COLLAR.w * k, h = surfCollarImg.height * k;
+  const x = -w / 2, y = base - ry - COLLAR.top * k;
+  const d = seed * 3;
+  return (
+    <g aria-hidden="true">
+      <g className={reduced ? "" : "is-surge"} style={{ animationDelay: `${-d}s` }}>
+        <image href={surfCollarImg.src} x={x} y={y} width={w} height={h} />
+      </g>
+      {!reduced && (
+        <g className="is-surge" style={{ animationDelay: `${-(d + 1.6)}s` }} opacity="0.75">
+          <image href={surfCollarImg.src} x={x} y={y} width={w} height={h} transform={`scale(-1 1)`} style={{ transformOrigin: "0 0" }} />
+        </g>
+      )}
     </g>
   );
 }
@@ -307,6 +331,7 @@ export function IslandDefs() {
 export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
+.is-surge { animation: is-surge 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 .is-ripple { animation: is-ripple 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-flow { animation: is-flow 1.4s linear infinite; }
@@ -325,6 +350,7 @@ export const ISLAND_CSS = `
 .is-paused *, .is-paused { animation-play-state: paused !important; }
 @keyframes is-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
 @keyframes is-ripple { 0%,100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
+@keyframes is-surge { 0%,100% { transform: translateY(3%) scale(1.01,.9); opacity: .55; } 40% { transform: translateY(-4%) scale(1,1.06); opacity: 1; } 70% { transform: translateY(1%) scale(1.015,.95); opacity: .8; } }
 @keyframes is-foam { 0%,100% { opacity: .25; } 50% { opacity: .6; } }
 @keyframes is-pulse { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
 @keyframes is-flow { to { stroke-dashoffset: -22; } }

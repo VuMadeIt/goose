@@ -50,10 +50,18 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
 
   const onRippleDone = useCallback((bottleId: string) => dispatch({ type: "ripple.done", bottleId }), [dispatch]);
   const delivering = scene.mode === "delivering";
+  // Taps are decoration: a sound if sound is on, nothing else.
+  const onPoke = useCallback(
+    (what: "goose" | "water" | "flock" | "cloud") => {
+      if (what === "goose" || what === "flock") audio?.play("listen");
+      else if (what === "water") audio?.play("research");
+    },
+    [audio],
+  );
 
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} />
+      <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
 
       <p className="sr-only" role="status" aria-live="polite">
         {MODE_TEXT[scene.mode]}

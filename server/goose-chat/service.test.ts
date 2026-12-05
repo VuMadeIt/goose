@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_CLARIFYING_QUESTION, extractTags, fallbackTurn, inferIntent } from "./fallback";
+import { DEFAULT_CLARIFYING_QUESTION, extractTags, fallbackTurn, inferIntent, INTEREST_QUESTION } from "./fallback";
 import { GooseChatTurn, type GooseChatModelOutput } from "./schema";
 import { gooseChat, normalizeTurn, toMessages } from "./service";
 
@@ -21,21 +21,39 @@ const modelOut = (over: Partial<GooseChatModelOutput> = {}): GooseChatModelOutpu
 });
 
 describe("fallback goose chat", () => {
-  it("asks exactly one clarifying question, then drafts from the sender's words", () => {
-    const first = fallbackTurn([{ role: "user", text: GOAL }], false);
-    expect(first.clarifyingQuestion).toBe(DEFAULT_CLARIFYING_QUESTION);
-    expect(first.draftMessage).toBeNull();
-    expect(first.clarifyingOptions).toHaveLength(2);
+  it("drafts straight away when the interest and intent are clear", () => {
+    const t = fallbackTurn([{ role: "user", text: "I want a group of friends who enjoy bowling" }], false);
+    expect(t.clarifyingQuestion).toBeNull();
+    expect(t.audienceTags).toEqual(["bowling"]);
+    expect(t.intent).toBe("meet");
+    expect(t.draftMessage).toMatch(/^Hi! I'm looking for a few people who enjoy bowling/);
+    expect(GooseChatTurn.parse(t)).toBeTruthy();
+  });
 
-    const second = fallbackTurn(
-      [{ role: "user", text: GOAL }, { role: "goose", text: DEFAULT_CLARIFYING_QUESTION }, { role: "user", text: "Someone who understands" }],
-      true,
-    );
-    expect(second.clarifyingQuestion).toBeNull();
-    expect(second.draftMessage).toBe(GOAL);
-    expect(second.intent).toBe("understand");
-    expect(second.audienceTags).toContain("building weird things");
-    expect(GooseChatTurn.parse(second)).toBeTruthy();
+  it("asks what they want to do when only the interest is known, then drafts", () => {
+    const first = fallbackTurn([{ role: "user", text: "someone into chess" }], false);
+    expect(first.clarifyingQuestion).toBe(DEFAULT_CLARIFYING_QUESTION);
+    expect(first.clarifyingOptions).toHaveLength(3);
+    expect(first.draftMessage).toBeNull();
+    const second = fallbackTurn([{ role: "user", text: "someone into chess" }, { role: "goose", text: DEFAULT_CLARIFYING_QUESTION }, { role: "user", text: "Learn from someone" }], true);
+    expect(second.intent).toBe("learn_from");
+    expect(second.audienceTags).toEqual(["chess"]);
+    expect(second.draftMessage).toContain("chess");
+  });
+
+  it("asks for an interest when there is none and uses the answer as tags", () => {
+    const first = fallbackTurn([{ role: "user", text: "I want to meet people" }], false);
+    expect(first.clarifyingQuestion).toBe(INTEREST_QUESTION);
+    expect(first.clarifyingOptions).toEqual([]);
+    const second = fallbackTurn([{ role: "user", text: "I want to meet people" }, { role: "goose", text: INTEREST_QUESTION }, { role: "user", text: "film photography" }], true);
+    expect(second.audienceTags).toEqual(["film photography"]);
+    expect(second.draftMessage).toContain("film photography");
+  });
+
+  it("keeps known tags from longer goals", () => {
+    const t = fallbackTurn([{ role: "user", text: GOAL }], false);
+    expect(t.audienceTags).toContain("building weird things");
+    expect(t.draftMessage).toContain("building weird things");
   });
 
   it("never asks twice even if the sender keeps talking", () => {
@@ -60,6 +78,8 @@ describe("fallback goose chat", () => {
 
   it("extracts tags and intent from plain language", () => {
     expect(extractTags("I make indie games and side projects")).toEqual(["indie games", "software projects"]);
+    expect(extractTags("friends who enjoy bowling")).toEqual(["bowling"]);
+    expect(extractTags("someone interested in film photography near me")).toEqual(["film photography"]);
     expect(inferIntent("someone to build with")).toBe("build_with");
     expect(inferIntent("a mentor I can learn from")).toBe("learn_from");
     expect(inferIntent("hello")).toBeNull();

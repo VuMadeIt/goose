@@ -62,29 +62,96 @@ export function foundInterests(c: Candidate): string[] {
   return [...new Set([...tags, ...(fromExplanation ? [fromExplanation] : [])])].slice(0, 3);
 }
 
-export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
+/** Lab options (design lab branch): alternative layouts for crowded or tall views. */
+export type LayoutOpts = { many?: string; page?: number; portrait?: boolean };
+export const PAGE_SIZE = 6;
+export const MORE_KEY = "g:more";
+
+/** Which friends get islands: everyone, or (lab) the first page / the six closest plus a harbour. */
+export function shownFriends(friends: Person[], found: Candidate[], opts: LayoutOpts = {}): { shown: Person[]; hidden: Person[] } {
+  const n = friends.length;
+  if (n <= PAGE_SIZE || (opts.many !== "v2" && opts.many !== "v3")) return { shown: friends, hidden: [] };
+  // Friends that results go through come first: they're the ones the view is about.
+  const via = new Set(found.flatMap((c) => c.paths.map((p) => (p.intermediary.kind === "profile" ? p.intermediary.profileId : ""))));
+  const ordered = [...friends.filter((f) => via.has(f.id)), ...friends.filter((f) => !via.has(f.id))];
+  if (opts.many === "v2") return { shown: ordered.slice(0, PAGE_SIZE - 1), hidden: ordered.slice(PAGE_SIZE - 1) };
+  const pages = Math.ceil(n / PAGE_SIZE);
+  const page = ((opts.page ?? 0) % pages + pages) % pages;
+  const shown = ordered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  return { shown, hidden: ordered.filter((f) => !shown.includes(f)) };
+}
+
+export function layoutIslands(me: Person, friends: Person[], found: Candidate[], opts: LayoutOpts = {}): { islands: IslandSpot[]; bridges: Bridge[] } {
   const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 205, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
   const bridges: Bridge[] = [];
 
-  const n = friends.length;
-  // A full ring (more than five friends) is flattened so it stays wide and low on the water.
-  const full = n > 5;
-  const R1 = full ? Math.max(700, 85 * n) : Math.max(540, 104 * n);
-  const squash = full ? 0.38 : RING_SQUASH;
-  // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
-  // more than that and they ring you all the way round.
+  const { shown, hidden } = shownFriends(friends, found, opts);
+  const slots: (Person | { id: string; displayName: string; interests: string[]; more: true })[] = [...shown];
+  if (hidden.length && opts.many === "v2") slots.push({ id: MORE_KEY, displayName: `+${hidden.length} more`, interests: [], more: true });
+  const n = slots.length;
+
+  // Each friend gets an angle and a distance; `place` turns them into a spot on the water.
   const angleOf = new Map<string, number>();
-  const ARC_FROM = (-170 * Math.PI) / 180, ARC_SPAN = (160 * Math.PI) / 180;
-  friends.forEach((f, i) => {
-    const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    angleOf.set(f.id, a);
-    const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1, squash), r: n > 6 ? 112 : 142, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+  const radiusOf = new Map<string, number>();
+  let squash = RING_SQUASH;
+  let xScale = 1;
+  let r = n > 6 ? 112 : 142;
+  const deg = (d: number) => (d * Math.PI) / 180;
+
+  if (opts.portrait) {
+    // Tall screens: a narrow fan of rows rising behind you, so it fits a phone without cropping.
+    const ANG = [-160, -20, -118, -62, -90, -142, -38, -104, -76, -150, -30, -128, -52];
+    xScale = 0.62;
+    r = 132;
+    slots.forEach((f, i) => {
+      const row = i < 2 ? 0 : i < 4 ? 1 : i < 5 ? 2 : 3 + Math.floor((i - 5) / 4);
+      angleOf.set(f.id, deg(ANG[i % ANG.length]!));
+      radiusOf.set(f.id, 440 + row * 270);
+    });
+  } else if (opts.many === "v1" && n > 6) {
+    // Two staggered rows behind you: the outer row's bridges pass between the inner row's islands.
+    const inner = Math.ceil(n / 2), outer = n - inner;
+    const FROM = -192, SPAN = 204;
+    r = 118;
+    slots.forEach((f, i) => {
+      if (i < inner) {
+        angleOf.set(f.id, deg(FROM + ((i + 0.5) * SPAN) / inner));
+        radiusOf.set(f.id, 560);
+      } else {
+        const k = i - inner;
+        // between inner islands k and k+1
+        angleOf.set(f.id, deg(FROM + ((k + 1 + (inner - outer - 1) / 2 + 0.5) * SPAN) / inner));
+        radiusOf.set(f.id, 900);
+      }
+    });
+  } else {
+    // A full ring (more than five friends) is flattened so it stays wide and low on the water.
+    const full = n > 5 && !(opts.many === "v2" || opts.many === "v3");
+    const R1 = full ? Math.max(700, 85 * n) : Math.max(540, 104 * n);
+    squash = full ? 0.38 : RING_SQUASH;
+    if (!full && n > 5) r = 128;
+    // Up to five friends (six or seven with the lab layouts) fan out in an arc behind you;
+    // more than that and they ring you all the way round.
+    const arc = !full;
+    const ARC_FROM = deg(n > 5 ? -186 : -170), ARC_SPAN = deg(n > 5 ? 192 : 160);
+    slots.forEach((f, i) => {
+      angleOf.set(f.id, arc ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n);
+      radiusOf.set(f.id, R1);
+    });
+  }
+  const place = (a: number, R: number) => {
+    const p = ring(a, R, squash);
+    return { x: CENTER.x + (p.x - CENTER.x) * xScale, y: p.y };
+  };
+
+  slots.forEach((f) => {
+    const key = "more" in f ? MORE_KEY : `p:${f.id}`;
+    islands.push({ key, kind: "friend", ...place(angleOf.get(f.id)!, radiusOf.get(f.id)!), r: "more" in f ? Math.round(r * 0.8) : r, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
   // Found people: grouped behind the friend they come through; others share free outer slots.
-  const R2 = R1 + 340;
+  const R1 = Math.max(...radiusOf.values(), 540);
   const perFriend = new Map<string, number>();
   let loose = 0;
   for (const c of found) {
@@ -100,7 +167,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     }
     const key = `c:${c.candidateRowId}`;
     islands.push({
-      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120, squash), r: 96, label: c.displayLabel, interests: foundInterests(c),
+      key, kind: "found", ...place(a, viaId ? radiusOf.get(viaId)! + 340 : R1 + 120), r: 96, label: c.displayLabel, interests: foundInterests(c),
       seed: seedOf(c.candidateRowId), strong: c.isStrong && c.evidence.length > 0, via: viaId ? `p:${viaId}` : undefined,
       explanation: c.explanation, forwarded: c.deliveryChannel === "forwarded",
     });

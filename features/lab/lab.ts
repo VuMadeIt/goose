@@ -1,0 +1,157 @@
+"use client";
+/**
+ * Design lab (lab branch only, never shipped): each experiment is one thing the audit found odd,
+ * with the current design as v0 and redesigns after it. The chosen version per experiment lives in
+ * localStorage (and `?lab=id:v,id:v` in the URL, for sharing a combination).
+ */
+import { useSyncExternalStore } from "react";
+
+export type Experiment = { id: string; title: string; issue: string; versions: { id: string; label: string }[] };
+
+export const EXPERIMENTS: Experiment[] = [
+  {
+    id: "many-friends",
+    title: "Islands: more than 6 friends",
+    issue: "Long thin bridges radiate like a sun; islands shrink and labels get unreadable.",
+    versions: [
+      { id: "v0", label: "Current: one flat ring" },
+      { id: "v1", label: "Two staggered rings" },
+      { id: "v2", label: "6 closest + '+N more' harbour" },
+      { id: "v3", label: "Page through 6 at a time" },
+    ],
+  },
+  {
+    id: "portrait-islands",
+    title: "Islands on a phone",
+    issue: "On a tall screen the arc is wider than the view: outer friends are cut off at the edges.",
+    versions: [
+      { id: "v0", label: "Current: wide arc, cropped" },
+      { id: "v1", label: "Zoom out to fit the width" },
+      { id: "v2", label: "Tall zig-zag layout for phones" },
+    ],
+  },
+  {
+    id: "topbar",
+    title: "Phone top bar",
+    issue: "'Your islands' wraps onto 2 lines and 'Back to the lake' onto 3.",
+    versions: [
+      { id: "v0", label: "Current" },
+      { id: "v1", label: "Short labels: Islands / Lake" },
+      { id: "v2", label: "Icon-only round buttons" },
+    ],
+  },
+  {
+    id: "headline",
+    title: "Lake headline on a phone",
+    issue: "The forced line break leaves 'closer' alone on its own line.",
+    versions: [
+      { id: "v0", label: "Current" },
+      { id: "v1", label: "Balanced wrap" },
+      { id: "v2", label: "Smaller, two even lines" },
+    ],
+  },
+  {
+    id: "release-sheet",
+    title: "Message card on a phone",
+    issue: "The card covers most of the screen, so you can't see the islands your message goes to.",
+    versions: [
+      { id: "v0", label: "Current: full card" },
+      { id: "v1", label: "Compact: message + names, details on tap" },
+      { id: "v2", label: "Peek sheet: pull up to review" },
+    ],
+  },
+  {
+    id: "meta-icons",
+    title: "Card icons",
+    issue: "👥 and ⏱ are system emoji: off-style, and blank boxes where the emoji font is missing.",
+    versions: [
+      { id: "v0", label: "Current: emoji" },
+      { id: "v1", label: "Inked line icons" },
+    ],
+  },
+  {
+    id: "empty-states",
+    title: "Empty Inbox and Sent",
+    issue: "One grey sentence in a big empty panel; no next step.",
+    versions: [
+      { id: "v0", label: "Current" },
+      { id: "v1", label: "Painted goose + one action" },
+    ],
+  },
+  {
+    id: "flock-list",
+    title: "Flock list",
+    issue: "Friends are a bare list of names.",
+    versions: [
+      { id: "v0", label: "Current" },
+      { id: "v1", label: "Goose avatars on paper rows" },
+    ],
+  },
+  {
+    id: "zoom-ctl",
+    title: "Zoom buttons on a phone",
+    issue: "The +/− stack sits on top of the islands right above the composer.",
+    versions: [
+      { id: "v0", label: "Current" },
+      { id: "v1", label: "Small pill under the top bar" },
+    ],
+  },
+];
+
+const KEY = "goose-lab";
+const EVT = "goose-lab-change";
+type Choice = Record<string, string>;
+
+function read(): Choice {
+  if (typeof window === "undefined") return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Choice;
+    const q = new URLSearchParams(location.search).get("lab");
+    if (q) for (const pair of q.split(",")) { const [id, v] = pair.split(":"); if (id && v) saved[id] = v; }
+    return saved;
+  } catch {
+    return {};
+  }
+}
+
+let cache: Choice | null = null;
+let cacheStr = "";
+function snapshot(): string {
+  const c = read();
+  const s = JSON.stringify(c);
+  if (s !== cacheStr) { cache = c; cacheStr = s; }
+  return cacheStr;
+}
+
+export function setLab(id: string, v: string) {
+  const c = read();
+  c[id] = v;
+  localStorage.setItem(KEY, JSON.stringify(c));
+  const u = new URL(location.href);
+  if (u.searchParams.has("lab")) { u.searchParams.delete("lab"); history.replaceState(null, "", u); }
+  window.dispatchEvent(new Event(EVT));
+}
+
+export function setAllLab(pick: (e: Experiment) => string) {
+  const c: Choice = {};
+  for (const e of EXPERIMENTS) c[e.id] = pick(e);
+  localStorage.setItem(KEY, JSON.stringify(c));
+  window.dispatchEvent(new Event(EVT));
+}
+
+function subscribe(cb: () => void) {
+  window.addEventListener(EVT, cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(EVT, cb); window.removeEventListener("storage", cb); };
+}
+
+export function useLabAll(): Choice {
+  const s = useSyncExternalStore(subscribe, snapshot, () => "{}");
+  void s;
+  return cache ?? {};
+}
+
+/** The version picked for an experiment ("v0" = the current design). */
+export function useLab(id: string): string {
+  return useLabAll()[id] ?? "v0";
+}

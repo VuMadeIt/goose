@@ -13,6 +13,7 @@ import { IslandsScene } from "./islands/IslandsScene";
 import islandsIcon from "@/assets/world/icons/islands.webp";
 import lakeIcon from "@/assets/world/icons/lake.webp";
 import { LakeScene } from "./LakeScene";
+import { useLab } from "@/features/lab/lab";
 import { ReplyReveal, type RevealData } from "./ReplyReveal";
 import { useSceneController } from "./useSceneController";
 
@@ -40,6 +41,7 @@ export type WorldView = "lake" | "islands";
 
 export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends, storageKey, loadReveal, research = false }: Props) {
   const reduced = !!useReducedMotion();
+  const headline = useLab("headline");
   const audio = useAudio();
   // The envelope opens into the reveal (when the host can load it), then the chat.
   const [reveal, setReveal] = useState<{ conversationId: string; data: RevealData | null } | null>(null);
@@ -133,10 +135,10 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
-            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_1px_2px_rgba(52,40,64,0.6),0_3px_10px_rgba(70,45,80,0.45),0_6px_32px_rgba(70,45,80,0.5)]"
+            className={`pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_1px_2px_rgba(52,40,64,0.6),0_3px_10px_rgba(70,45,80,0.45),0_6px_32px_rgba(70,45,80,0.5)] ${headline === "v1" ? "[text-wrap:balance]" : headline === "v2" ? "max-md:top-[11%] max-md:text-[1.75rem] max-md:leading-[1.12]" : ""}`}
           >
-            Good people are closer
-            <br />
+            Good people are closer{" "}
+            <br className={headline === "v1" ? "max-md:hidden" : undefined} />
             than you think.
           </motion.h1>
         )}
@@ -238,18 +240,31 @@ function zoom(which: WorldView, reduced: boolean) {
 }
 
 function PeekButton({ onClick, label, icon }: { onClick: () => void; label: string; icon: WorldView }) {
+  const lab = useLab("topbar");
+  const short = icon === "islands" ? "Islands" : "Lake";
   return (
     <button
       type="button"
       onClick={onClick}
-      className="scene-ctl pointer-events-auto px-3 font-medium transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water"
+      aria-label={label}
+      title={label}
+      className={`scene-ctl pointer-events-auto font-medium whitespace-nowrap ${lab === "v2" ? "px-3 max-md:size-11 max-md:justify-center max-md:rounded-full max-md:px-0" : "px-3"} transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water`}
     >
       <span
         aria-hidden
         className="h-6 w-7 shrink-0 bg-contain bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${(icon === "islands" ? islandsIcon : lakeIcon).src})` }}
       />
-      {label}
+      {lab === "v1" ? (
+        <>
+          <span className="md:hidden">{short}</span>
+          <span className="max-md:hidden">{label}</span>
+        </>
+      ) : lab === "v2" ? (
+        <span className="max-md:sr-only">{label}</span>
+      ) : (
+        label
+      )}
     </button>
   );
 }

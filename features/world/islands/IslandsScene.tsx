@@ -18,7 +18,8 @@ import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
-import { bounds, CENTER, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
+import { bounds, CENTER, layoutIslands, MORE_KEY, mutualSpots, PAGE_SIZE, scoutSpots, shownFriends, SQUASH, type IslandSpot, type LayoutOpts, type Person } from "./layout";
+import { useLab } from "@/features/lab/lab";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
 type IslandsData = { me: Person; friends: Person[] };
@@ -59,6 +60,19 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const [pannable, setPannable] = useState(false);
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const dragged = useRef(false);
+  const many = useLab("many-friends");
+  const portraitLab = useLab("portrait-islands");
+  const zoomLab = useLab("zoom-ctl");
+  const sheetLab = useLab("release-sheet");
+  const [page, setPage] = useState(0);
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const check = () => { const el = svgRef.current; setTall(!!el && el.clientHeight > el.clientWidth * 1.1); };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+  const opts: LayoutOpts = { many, page, portrait: portraitLab === "v2" && tall };
 
   useEffect(() => {
     let live = true;
@@ -88,7 +102,9 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const active = research.filter((r) => r.status !== "dim" && !!r.label);
   const mutualKey = active.filter((r) => !friendKeyFor(r.label)).map((r) => `${r.slot}:${r.label}`).join("|");
 
-  const { islands, bridges } = buildArchipelago(data, found, mutualKey);
+  const { islands, bridges } = buildArchipelago(data, found, mutualKey, opts);
+  const pages = data ? Math.ceil(data.friends.length / PAGE_SIZE) : 1;
+  const hiddenFriends = data ? shownFriends(data.friends, found, opts).hidden : [];
   const byKey = new Map(islands.map((i) => [i.key, i]));
   const anchorKey = (r: ResearchIsland) => friendKeyFor(r.label) ?? `m:${r.slot}`;
 
@@ -121,7 +137,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   // Fit the camera whenever the set of islands changes.
   // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
   const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
-  const fitKey = islands.map((i) => i.key).join("|") + "#" + anchorFit + (rightPanel ? "#panel" : "");
+  const fitKey = islands.map((i) => `${i.key}@${Math.round(i.x)}`).join("|") + "#" + anchorFit + (rightPanel ? "#panel" : "") + `#${portraitLab}${sheetLab}${tall}`;
   useEffect(() => {
     if (!islands.length) return;
     const scouts = anchors.flatMap((a) => scoutSpots(a, 10)).map((p) => ({ ...p, key: "", kind: "found" as const, label: "", interests: [], seed: 0 }));
@@ -136,11 +152,11 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     // Narrow screens put the card along the bottom (at most 60% of the screen): fit the islands above it.
     const sheet = rightPanel && !!el && el.clientWidth < 768 && el.clientHeight > 0;
     const top = 240;
-    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 190;
+    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, (sheetLab === "v1" ? 330 : sheetLab === "v2" ? 230 : 500) / el!.clientHeight))) : VIEW.h - 190;
     const room = panel ? vw * 0.5 : vw - 70;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
     // Always fit the height, so no island ever sits above the horizon; too wide at a readable size pans sideways.
-    const z = Math.min(1.45, (bottom - top) / (b.maxY - b.minY + 70), Math.max(sheet ? 0.25 : 0.42, room / (b.maxX - b.minX)));
+    const z = Math.min(1.45, (bottom - top) / (b.maxY - b.minY + 70), Math.max(portraitLab === "v1" && tall ? 0.12 : opts.portrait ? 0.2 : sheet ? 0.25 : 0.42, room / (b.maxX - b.minX)));
     const midY = (top + bottom) / 2;
     frame.current = { b, left: midX - room / 2, right: midX + room / 2, top, bottom };
     const t = setTimeout(() => {
@@ -261,13 +277,22 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </svg>
 
       {/* camera controls */}
-      <div className="scene-ctl pointer-events-auto absolute bottom-24 right-4 h-auto flex-col gap-0 overflow-hidden">
-        <button type="button" onClick={() => zoomBy(1.15)} className="grid size-9 place-items-center text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="grid size-9 place-items-center border-t border-ui-muted/15 text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
+      <div className={`scene-ctl pointer-events-auto absolute bottom-24 right-4 h-auto flex-col gap-0 overflow-hidden ${zoomLab === "v1" ? "max-md:bottom-auto max-md:right-3 max-md:top-[7.2rem] max-md:flex-row" : ""}`}>
+        <button type="button" onClick={() => zoomBy(1.15)} className={`grid size-9 place-items-center text-lg leading-none hover:bg-[#fffaf1] ${zoomLab === "v1" ? "max-md:size-8" : ""}`} aria-label="Zoom in">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.15)} className={`grid size-9 place-items-center border-t border-ui-muted/15 text-lg leading-none hover:bg-[#fffaf1] ${zoomLab === "v1" ? "max-md:size-8 max-md:border-l max-md:border-t-0" : ""}`} aria-label="Zoom out">−</button>
       </div>
 
+      {/* lab: page through friends six at a time */}
+      {many === "v3" && pages > 1 && (
+        <div className="scene-ctl pointer-events-auto absolute bottom-24 left-1/2 -translate-x-1/2 gap-0 px-1 max-md:bottom-[5.5rem]">
+          <button type="button" onClick={() => setPage((p) => p - 1)} className="grid size-8 place-items-center rounded-full text-lg hover:bg-[#fffaf1]" aria-label="Previous friends">‹</button>
+          <span className="px-2 text-xs font-medium tabular-nums">Friends {((page % pages + pages) % pages) * PAGE_SIZE + 1}–{Math.min(data!.friends.length, (((page % pages + pages) % pages) + 1) * PAGE_SIZE)} of {data!.friends.length}</span>
+          <button type="button" onClick={() => setPage((p) => p + 1)} className="grid size-8 place-items-center rounded-full text-lg hover:bg-[#fffaf1]" aria-label="Next friends">›</button>
+        </div>
+      )}
+
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} hiddenFriends={hiddenFriends} onOpenFriends={onOpenFriends} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 paper rounded-2xl px-4 py-3 text-center text-sm text-ui-ink">
           <p className="font-display text-lg">Your island is a little lonely.</p>
@@ -293,9 +318,9 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   );
 }
 
-function buildArchipelago(data: IslandsData | null, found: Candidate[], mutualKey: string) {
+function buildArchipelago(data: IslandsData | null, found: Candidate[], mutualKey: string, opts: LayoutOpts) {
   if (!data) return { islands: [] as IslandSpot[], bridges: [] as ReturnType<typeof layoutIslands>["bridges"] };
-  const base = layoutIslands(data.me, data.friends, found);
+  const base = layoutIslands(data.me, data.friends, found, opts);
   const mutuals = mutualKey ? mutualKey.split("|").map((k) => ({ slot: Number(k.split(":")[0]), label: k.slice(k.indexOf(":") + 1) })) : [];
   const m = mutualSpots(`p:${data.me.id}`, mutuals, data.friends.length);
   return { islands: [...base.islands, ...m.islands], bridges: [...m.bridges, ...base.bridges] };
@@ -319,7 +344,7 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
+function IslandCard({ spot, hiddenFriends = [], onOpenFriends, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; hiddenFriends?: Person[]; onOpenFriends?: () => void; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
@@ -340,7 +365,16 @@ function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: {
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-ui-muted hover:text-ui-ink">×</button>
       </div>
-      {found ? (
+      {spot.key === MORE_KEY ? (
+        <>
+          <ul className="mt-2 space-y-1 text-sm">
+            {hiddenFriends.map((f) => (
+              <li key={f.id} className="paper-flat rounded-lg px-2.5 py-1.5">{f.displayName}</li>
+            ))}
+          </ul>
+          {onOpenFriends && <button type="button" onClick={onOpenFriends} className="paper-btn paper-btn-cream mt-2.5 px-3 py-1 text-xs">Open your flock</button>}
+        </>
+      ) : found ? (
         <>
           {runId ? (
             <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} onUseOpener={onUseOpener} />

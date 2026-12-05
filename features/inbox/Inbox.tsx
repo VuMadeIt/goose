@@ -1,4 +1,6 @@
 "use client";
+import { useLab } from "@/features/lab/lab";
+import { EmptyState } from "@/features/lab/EmptyState";
 import { useEffect, useMemo, useState } from "react";
 import type { ForwardRequestView } from "@/shared/contracts";
 import { api, ApiError, type SessionInfo } from "@/features/onboarding/api";
@@ -25,6 +27,7 @@ export function Inbox({ session, onArrival, openRequest }: {
   const [pinned, setPinned] = useState<Record<string, ForwardRequestView>>({});
   const [letters, setLetters] = useState<IncomingLetter[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
+  const emptyLab = useLab("empty-states");
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +101,7 @@ export function Inbox({ session, onArrival, openRequest }: {
       <section aria-label="Conversations" className="space-y-1">
         <h3 className="font-display text-base">Conversations</h3>
         {!conversations && <p className="text-ui-muted">Loading…</p>}
-        {conversations?.length === 0 && <p className="text-ui-muted">No conversations yet. When someone replies to your goose, it shows up here.</p>}
+        {conversations?.length === 0 && (emptyLab === "v1" && letters.length === 0 ? <EmptyState title="No replies yet" line="When someone answers your goose, your conversation with them lands here." action="Send a goose" /> : <p className="text-ui-muted">No conversations yet. When someone replies to your goose, it shows up here.</p>)}
         <ul className="space-y-2">
           {conversations?.map((c, i) => (
             <li key={c.id} className="rise-in" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>

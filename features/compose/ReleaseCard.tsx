@@ -37,9 +37,10 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
   return (
     <section
       aria-label="Your message is ready"
-      className="pointer-events-auto mx-auto w-full max-w-md overflow-hidden rounded-[1.75rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto mx-auto flex max-h-[60dvh] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] md:max-h-none border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
     >
-      <div className="px-5 pt-4">
+      {/* On phones the card is capped so the islands stay in view; the details scroll, the button doesn't. */}
+      <div className="min-h-0 overflow-y-auto px-5 pt-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">{empty ? "No one to carry this to yet" : "Your message is ready"}</h2>
           {isFixture && <span className="rounded-full bg-lavender-haze/40 px-2 py-0.5 text-[10px] text-ui-ink">demo data</span>}
@@ -102,7 +103,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-1.5 px-5 pb-4">
+      <div className="mt-3 flex shrink-0 flex-col gap-1.5 px-5 pb-4">
         {!empty && (
           <button
             type="button"

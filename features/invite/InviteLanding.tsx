@@ -45,7 +45,8 @@ export function InviteLanding({ token }: { token: string }) {
           setStage("chat");
         }
       })
-      .catch((e) => live && setError(e instanceof ApiError && e.code === "not_found" ? "missing" : "failed"));
+      // A cut-off or mistyped link fails validation ("invalid"); treat it like an unknown one.
+      .catch((e) => live && setError(e instanceof ApiError && (e.code === "not_found" || e.code === "invalid") ? "missing" : "failed"));
     return () => {
       live = false;
     };

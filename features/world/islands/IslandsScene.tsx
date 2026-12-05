@@ -119,10 +119,10 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     const vw = Math.min(VIEW.w, VIEW.h * aspect);
     const x0 = (VIEW.w - vw) / 2;
     const panel = rightPanel && !!el && el.clientWidth >= 768;
-    // Narrow screens put the card along the bottom (~460px): fit the islands into the sky band above it.
+    // Narrow screens put the card along the bottom (at most 60% of the screen): fit the islands above it.
     const sheet = rightPanel && !!el && el.clientWidth < 768 && el.clientHeight > 0;
     const top = 240;
-    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - 470 / el!.clientHeight)) : VIEW.h - 140;
+    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 140;
     const room = panel ? vw * 0.5 : vw - 160;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
     const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.05, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));

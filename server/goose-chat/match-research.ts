@@ -5,8 +5,8 @@
  *
  * Reads: the shortlist's evidence, their public bio, up to 12 recent public captions and (when
  * GOOSE_RESEARCH_LINKS=1) the page their bio links to. Goose users: the bio and interests they
- * shared on Goose. Nothing is stored. The client gets a summary, never raw posts, usernames or
- * names: non-respondents stay anonymous until they reply (AGENTS.md).
+ * shared on Goose. Nothing is stored. The client gets a summary, never raw posts. (The sender
+ * already sees the person's name or @handle on their shortlist; the summary itself doesn't repeat it.)
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";

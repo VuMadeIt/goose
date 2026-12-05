@@ -223,7 +223,7 @@ function buildCandidate(id: string, registry: CandidateRegistry, selectedById: M
     {
       candidateRowId: candidateRowId(ref),
       ref,
-      displayLabel: s.matchedTags.length ? `Someone into ${s.matchedTags[0]}` : "Someone through a mutual",
+      displayLabel: `@${c.username}`,
       paths,
       evidence: s.evidence,
       relevance: s.relevance,

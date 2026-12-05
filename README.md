@@ -48,3 +48,7 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 - Providers (`server/providers/`): HikerAPI adapter (`HIKERAPI_ACCESS_KEY`), a labeled fixture provider, a 24h cache and an atomic budget ledger capped by `DISCOVERY_LIMITS`. `toContractProvider()` exposes either one as the shared `ProviderService`.
 - API: `POST /api/discovery`, `GET /api/discovery/[id]`, `POST /api/discovery/[id]/cancel`. Until J1's auth helper lands, these use a dev-only actor (`?as=` or `x-goose-dev-user`, default `demo_sender`) and return 401 in production.
 - Known limits: run state, events and the cache are in memory until W2's tables exist. The graph comes from `shared/fixtures` until J1's repos land. No live HikerAPI run has been made yet.
+- Research swarm (`server/discovery/swarm/`): ≤3 workers, one intermediary network each, sharing one cache, ledger and candidate registry. Claude runs the tool loop when `ANTHROPIC_API_KEY` and `GOOSE_WORKER_MODEL` are set; otherwise, or when the model fails, deterministic scoring is used. Only canonical `discovery.*` events are emitted.
+- `GET /api/discovery/[id]/events` streams those events over SSE and replays after `Last-Event-ID`.
+- `/dev/discovery` has 5 design options (`?design=islands|ledger|constellation|tides|quiet`) and the journey graph. The "Linked Instagram" world links `demo_sender` to a labeled demo network, so research runs across 3 circles.
+- Not built yet: `research_link` and interest-signal tools. The journey graph is plain SVG, not React Flow.

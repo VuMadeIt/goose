@@ -53,7 +53,7 @@ export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?
     return (
       <Conversation
         key={current.id} conversationId={current.id} title={current.title} otherProfileId={current.otherProfileId}
-        canConnect={session.actor?.kind === "profile"} closed={current.closed} onBack={() => { setOpen(null); load(); }}
+        canConnect={session.actor?.kind === "profile" && !current.connected} closed={current.closed} bottleBody={current.bottleBody} onBack={() => { setOpen(null); load(); }}
       />
     );
   }

@@ -25,15 +25,15 @@ const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typ
 function loadPersisted(key: string): PersistedScene {
   try {
     const v = JSON.parse(window.localStorage.getItem(key) ?? "{}");
-    return Array.isArray(v) ? { played: ids(v), opened: ids(v) } : { played: ids(v?.played), opened: ids(v?.opened) };
+    return Array.isArray(v) ? { played: ids(v), opened: ids(v) } : { played: ids(v?.played), opened: ids(v?.opened), sent: ids(v?.sent) };
   } catch {
-    return { played: [], opened: [] };
+    return { played: [], opened: [], sent: [] };
   }
 }
 
 function savePersisted(key: string, p: PersistedScene) {
   try {
-    window.localStorage.setItem(key, JSON.stringify({ played: p.played.slice(-200), opened: p.opened.slice(-200) }));
+    window.localStorage.setItem(key, JSON.stringify({ played: p.played.slice(-200), opened: p.opened.slice(-200), sent: (p.sent ?? []).slice(-200) }));
   } catch {
     /* storage unavailable: an arrival may replay once after reload, never more often */
   }
@@ -110,10 +110,10 @@ export function useSceneController({ stream, actor, audio, reduced, storageKey, 
   }, [scene.ripples]);
 
   // Persist opened arrivals.
-  const { played, opened } = scene;
+  const { played, opened, sent } = scene;
   useEffect(() => {
-    if (played.length || opened.length) savePersisted(key, { played, opened });
-  }, [key, played, opened]);
+    if (played.length || opened.length || sent.length) savePersisted(key, { played, opened, sent });
+  }, [key, played, opened, sent]);
 
   const openEnvelope = useCallback(() => {
     if (mode !== "delivering" || !current) return;

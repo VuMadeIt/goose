@@ -87,6 +87,9 @@ const HONKS = ["Honk!", "Honk honk!", "Hm?", "Honk."];
 export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const viewBox = useViewBox(svgRef);
+  // On narrow screens the frame follows the dock, so the sun moves in to stay on screen.
+  const [vbX, , vbW] = viewBox.split(" ").map(Number);
+  const sunX = Math.min(1080, Math.round(vbX! + vbW! * 0.78));
   const gooseRef = useRef<SVGGElement>(null);
   const pos = useRef<Spot>(SPOTS.dock);
   const [facing, setFacing] = useState<1 | -1>(1);
@@ -282,7 +285,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       <g aria-hidden="true">
         {/* sky, sun, clouds */}
         <rect width="1600" height="500" fill="url(#lk-sky)" />
-        <g transform="translate(1080 452)">
+        <g transform={`translate(${sunX} 452)`}>
           <Sun r={54} reduced={reduced} />
         </g>
         {/* far-off clouds, faded for depth */}
@@ -318,7 +321,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         {/* reflection strip under the sun */}
         <g className="lk-shimmer" pointerEvents="none">
           {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <rect key={i} x={1080 - (70 - i * 5) + ((i * 37) % 23) - 11} y={492 + i * 22} width={(140 - i * 10) * (0.7 + ((i * 13) % 5) / 10)} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
+            <rect key={i} x={sunX - (70 - i * 5) + ((i * 37) % 23) - 11} y={492 + i * 22} width={(140 - i * 10) * (0.7 + ((i * 13) % 5) / 10)} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
           ))}
         </g>
         {/* gentle ripples */}

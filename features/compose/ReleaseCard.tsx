@@ -63,7 +63,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
               />
             </label>
 
-            <fieldset className="mt-2">
+            <fieldset className="mt-2 min-w-0">
               <legend className="sr-only">Who Goose carries it to</legend>
               <ul className="space-y-1.5">
                 {result.candidates.map((c) => (

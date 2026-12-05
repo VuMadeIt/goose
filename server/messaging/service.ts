@@ -38,6 +38,8 @@ export type ConversationSummary = Conversation & {
   title: string;
   /** The other person's profile id, when they have one (for "connect"). */
   otherProfileId: string | null;
+  /** Already friends with them (accepted), so there's nothing to connect. */
+  connected: boolean;
   /** The bottle message that started it. */
   bottleBody: string | null;
   closed: boolean;
@@ -65,6 +67,11 @@ export class RealMessagingService implements MessagingService {
   private async profileIdOf(p: Participant): Promise<string | null> {
     if (p.kind === "profile") return p.id;
     return (await this.deps.guests.get(p.id))?.upgradedProfileId ?? null;
+  }
+
+  private async connected(me: Participant, other: Participant): Promise<boolean> {
+    const [a, b] = [await this.profileIdOf(me), await this.profileIdOf(other)];
+    return !!a && !!b && (await this.deps.friendships.areFriends(a, b));
   }
 
   private async blocked(c: Conversation): Promise<boolean> {
@@ -96,6 +103,7 @@ export class RealMessagingService implements MessagingService {
         lastMessage: msgs.at(-1) ?? null,
         title: await this.titleFor(other, iAmA),
         otherProfileId: await this.profileIdOf(other),
+        connected: await this.connected(me, other),
         bottleBody: (await this.deps.bottles.get(c.bottleId))?.body ?? null,
         closed: await this.blocked(c),
       });

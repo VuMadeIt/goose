@@ -159,8 +159,11 @@ describe("scene machine", () => {
     expect(reloaded.current).toBeNull();
   });
 
+  // b0 went out earlier (before this page's history), so its reply belongs to this goose.
+  const sentB0 = () => ({ ...initialSceneState(), sent: ["b0"] });
+
   it("a reply during release waits; the new bottle still departs first", () => {
-    let s = run([{ type: "ui.preparing" }, live(reply("b0"))]);
+    let s = run([{ type: "ui.preparing" }, live(reply("b0"))], sentB0());
     expect(s.mode).toBe("preparing");
     s = run([live(released("b1"))], s);
     expect(s.mode).toBe("departing");
@@ -169,8 +172,15 @@ describe("scene machine", () => {
   });
 
   it("a failed release still picks up a reply that queued meanwhile", () => {
-    const s = run([{ type: "ui.preparing" }, live(reply("b0")), { type: "ui.release_failed" }]);
+    const s = run([{ type: "ui.preparing" }, live(reply("b0")), { type: "ui.release_failed" }], sentB0());
     expect(s.mode).toBe("returning");
+  });
+
+  it("the recipient's goose stays put: replies only come home for bottles this actor sent", () => {
+    const s = run([live(reply("someone-elses-bottle"))]);
+    expect(s.mode).toBe("idle");
+    expect(s.queue).toEqual([]);
+    expect(s.current).toBeNull();
   });
 });
 

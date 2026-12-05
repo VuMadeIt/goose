@@ -12,7 +12,8 @@ import { PgDeliveryStore } from "./pg-store";
 import { RealDeliveryService } from "./service";
 import { InMemoryBottleReader, InMemoryDeliveryStore, type BottleReader, type DeliveryStore } from "./store";
 
-export const appUrl = () => process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+/** Links in invite text. Without NEXT_PUBLIC_APP_URL, the port this server listens on (`next dev -p` sets PORT). */
+export const appUrl = () => process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || 3000}`;
 
 export function createDeliveryContext(auth: AuthContext, opts: { appUrl?: () => string; bottles?: BottleReader; store?: DeliveryStore } = {}) {
   const store: DeliveryStore = opts.store ?? (auth.rpc ? new PgDeliveryStore(auth.rpc) : new InMemoryDeliveryStore());

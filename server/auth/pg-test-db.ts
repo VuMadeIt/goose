@@ -10,7 +10,7 @@ import type { Rpc } from "./pg";
 
 const root = join(__dirname, "..", "..");
 /** The drafts are now migrations; kept empty so callers that import it keep working. */
-export const RPC_DRAFTS: string[] = ["server/delivery/candidate-rows.draft.sql"];
+export const RPC_DRAFTS: string[] = [];
 
 export async function createTestDb() {
   const db = new PGlite();

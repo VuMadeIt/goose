@@ -12,8 +12,8 @@ type Pending = { nonce: string; body: string; state: "sending" | "failed" };
  * Text is rendered as plain text, never HTML.
  */
 export function Conversation({
-  conversationId, title, otherProfileId, canConnect, closed: initiallyClosed, onBack,
-}: { conversationId: string; title: string; otherProfileId?: string | null; canConnect?: boolean; closed?: boolean; onBack?: () => void }) {
+  conversationId, title, otherProfileId, canConnect, closed: initiallyClosed, onBack, bottleBody,
+}: { conversationId: string; title: string; otherProfileId?: string | null; canConnect?: boolean; closed?: boolean; onBack?: () => void; bottleBody?: string | null }) {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [mine, setMine] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -104,6 +104,13 @@ export function Conversation({
         </form>
       )}
       <ol className="flex-1 space-y-2 overflow-y-auto py-3" aria-live="polite">
+        {bottleBody && (
+          // The goose message this chat answers, so the first reply reads in context.
+          <li className="mx-auto max-w-[90%] rounded-2xl border border-dashed border-[#e3c9ab] bg-[#fff8ee] px-3 py-2 text-center">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-ui-muted">The goose message</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-ui-ink">“{bottleBody}”</p>
+          </li>
+        )}
         {!messages && <li className="text-ui-muted">Loading…</li>}
         {messages?.map((m) => {
           const me = m.sender.id === mine;

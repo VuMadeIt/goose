@@ -26,6 +26,8 @@ export type GuestRecord = GuestSession & { contactHash: string };
 export interface GuestSessionRepo {
   get(id: string): Promise<GuestRecord | null>;
   findByContactHash(hash: string): Promise<GuestRecord | null>;
+  /** Guest sessions that were upgraded to this profile (their conversations follow the profile). */
+  findUpgradedTo(profileId: string): Promise<GuestRecord[]>;
   insert(row: GuestRecord): Promise<GuestRecord>;
   update(id: string, patch: Partial<Pick<GuestRecord, "verifiedAt" | "upgradedProfileId">>): Promise<GuestRecord>;
 }
@@ -37,6 +39,9 @@ export class InMemoryGuestSessionRepo implements GuestSessionRepo {
   }
   async findByContactHash(hash: string) {
     return [...this.rows.values()].find((r) => r.contactHash === hash) ?? null;
+  }
+  async findUpgradedTo(profileId: string) {
+    return [...this.rows.values()].filter((r) => r.upgradedProfileId === profileId);
   }
   async insert(row: GuestRecord) {
     this.rows.set(row.id, row);

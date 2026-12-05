@@ -1,0 +1,133 @@
+/**
+ * Friend-islands layout (W1). Pure: who goes where, which bridges exist, which prop shows each interest.
+ *
+ * - You sit in the middle. Each accepted friend is an island on a ring around you, joined by a
+ *   wooden bridge (a real, mutual friendship).
+ * - People Goose found in your latest search float further out, behind the friend they're reached
+ *   through, joined by a rope line, not a bridge: nobody is connected until they reply.
+ *   They keep their privacy-safe label; no names, no raw usernames.
+ *
+ * Screen space is the lake's 1600×900 viewBox. The ring is a squashed circle (an isometric view of
+ * a flat circle), so islands further "up" are further away.
+ */
+import type { Candidate } from "@/shared/contracts";
+
+export type Person = { id: string; displayName: string; interests: string[] };
+
+export type IslandKind = "me" | "friend" | "found";
+
+export type IslandSpot = {
+  key: string;
+  kind: IslandKind;
+  x: number;
+  y: number;
+  /** Half-width of the island top. */
+  r: number;
+  label: string;
+  interests: string[];
+  seed: number;
+  /** For found people: strong match with evidence. */
+  strong?: boolean;
+  /** For found people: the friend's island key they're reached through, if that friend is shown. */
+  via?: string;
+  explanation?: string;
+  forwarded?: boolean;
+};
+
+export type Bridge = { key: string; from: string; to: string; kind: "built" | "possible" };
+
+export const CENTER = { x: 800, y: 500 };
+/** Vertical squash of the ground plane. */
+export const SQUASH = 0.5;
+
+/** Small stable hash so each island keeps its shape across renders. */
+export function seedOf(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * SQUASH });
+
+/** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
+export function foundInterests(c: Candidate): string[] {
+  const tags = c.evidence
+    .map((e) => e.excerptOrSummary.match(/interest(?:s)?(?: in)?:?\s*([^;.]+)/i)?.[1]?.trim().toLowerCase())
+    .filter((t): t is string => !!t && t.length <= 30);
+  const fromExplanation = c.explanation.match(/interest in ([^;.]+)/i)?.[1]?.trim().toLowerCase();
+  return [...new Set([...tags, ...(fromExplanation ? [fromExplanation] : [])])].slice(0, 3);
+}
+
+export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
+  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 150, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
+  const bridges: Bridge[] = [];
+
+  const n = friends.length;
+  const R1 = Math.max(500, 100 * n);
+  // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
+  // more than that and they ring you all the way round.
+  const angleOf = new Map<string, number>();
+  const ARC_FROM = (-170 * Math.PI) / 180, ARC_SPAN = (160 * Math.PI) / 180;
+  friends.forEach((f, i) => {
+    const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    angleOf.set(f.id, a);
+    const key = `p:${f.id}`;
+    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 92 : 110, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
+  });
+
+  // Found people: grouped behind the friend they come through; others share free outer slots.
+  const R2 = R1 + 340;
+  const perFriend = new Map<string, number>();
+  let loose = 0;
+  for (const c of found) {
+    const via = c.paths.find((p) => p.intermediary.kind === "profile" && angleOf.has(p.intermediary.profileId));
+    const viaId = via?.intermediary.kind === "profile" ? via.intermediary.profileId : null;
+    let a: number;
+    if (viaId) {
+      const k = perFriend.get(viaId) ?? 0;
+      perFriend.set(viaId, k + 1);
+      a = angleOf.get(viaId)! + (k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3);
+    } else {
+      a = Math.PI - 0.25 + loose++ * 0.4; // out to the left, away from friend islands
+    }
+    const key = `c:${c.candidateRowId}`;
+    islands.push({
+      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120), r: 96, label: c.displayLabel, interests: foundInterests(c),
+      seed: seedOf(c.candidateRowId), strong: c.isStrong && c.evidence.length > 0, via: viaId ? `p:${viaId}` : undefined,
+      explanation: c.explanation, forwarded: c.deliveryChannel === "forwarded",
+    });
+    bridges.push({ key: `r:${c.candidateRowId}`, from: viaId ? `p:${viaId}` : islands[0].key, to: key, kind: "possible" });
+  }
+  // A touch of perspective: islands further back are a little smaller.
+  for (const i of islands) i.r = Math.round(i.r * Math.min(1, Math.max(0.72, 1 - (CENTER.y - i.y) / 1400)));
+  return { islands, bridges };
+}
+
+/** Bounding box of everything, for fitting the camera. */
+export function bounds(islands: IslandSpot[]) {
+  const xs = islands.flatMap((i) => [i.x - i.r, i.x + i.r]);
+  const ys = islands.flatMap((i) => [i.y - i.r, i.y + i.r * 0.9]);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** A prop drawn on an island for an interest. Unknown interests get a little banner. */
+export type PropKind = "games" | "music" | "art" | "books" | "garden" | "bowling" | "cooking" | "code" | "climbing" | "running" | "banner";
+
+const PROP_RULES: Array<[RegExp, PropKind]> = [
+  [/bowl/, "bowling"],
+  [/game/, "games"],
+  [/music|band|song|guitar|jazz|piano|sing/, "music"],
+  [/art|draw|paint|illustrat|photo|film/, "art"],
+  [/book|read|poe|writ/, "books"],
+  [/garden|plant|flower/, "garden"],
+  [/cook|bak|food|coffee/, "cooking"],
+  [/software|code|coding|program|build|weird things|tinker|project/, "code"],
+  [/climb|boulder|hik/, "climbing"],
+  [/run|marathon|jog/, "running"],
+];
+
+export function propFor(interest: string): PropKind {
+  const t = interest.toLowerCase();
+  return PROP_RULES.find(([re]) => re.test(t))?.[1] ?? "banner";
+}

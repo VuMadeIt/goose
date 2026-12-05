@@ -4,11 +4,12 @@
  * Animation and sound are presentation only; the live region and buttons work without them.
  */
 import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect } from "react";
-import type { Actor, EventStream } from "@/shared/contracts";
+import { useCallback, useEffect, useState } from "react";
+import type { Actor, Candidate, EventStream } from "@/shared/contracts";
 import { Composer, ReleaseCard, useComposeFlow, type ComposeAdapter } from "@/features/compose";
 import { SoundToggle, useAudio } from "@/lib/audio/react";
 import { MODE_TEXT } from "./choreography";
+import { IslandsScene } from "./islands/IslandsScene";
 import { LakeScene } from "./LakeScene";
 import { useSceneController } from "./useSceneController";
 
@@ -22,9 +23,13 @@ type Props = {
   readConversationIds?: string[];
   /** Extra controls rendered top-right (dev tools, etc.). */
   corner?: React.ReactNode;
+  /** Opens the friends panel (from the islands view's empty state). */
+  onOpenFriends?: () => void;
 };
 
-export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner }: Props) {
+export type WorldView = "lake" | "islands";
+
+export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends }: Props) {
   const reduced = !!useReducedMotion();
   const audio = useAudio();
   const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, onOpenConversation });
@@ -33,6 +38,15 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
   }, [readConversationIds, markRead]);
   const compose = useComposeFlow(adapter, { onReleased });
   const { phase } = compose.state;
+  const [view, setView] = useState<WorldView>("lake");
+  // The islands keep showing who the latest search found after the release card closes.
+  const latest = compose.state.result?.candidates;
+  const [found, setFound] = useState<Candidate[]>([]);
+  useEffect(() => {
+    if (!latest) return;
+    const t = setTimeout(() => setFound(latest), 0);
+    return () => clearTimeout(t);
+  }, [latest]);
 
   // Compose phases → goose: releasing picks up the letter; a failed release puts it down.
   useEffect(() => {
@@ -61,13 +75,18 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
 
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
+      {view === "lake" ? (
+        <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
+      ) : (
+        <IslandsScene found={found} research={scene.islands} reduced={reduced} onOpenFriends={onOpenFriends} />
+      )}
 
       <p className="sr-only" role="status" aria-live="polite">
         {MODE_TEXT[scene.mode]}
       </p>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-end gap-2 p-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+        <ViewSwitch view={view} onChange={setView} />
         <div className="pointer-events-auto flex items-center gap-2">
           {corner}
           <SoundToggle />
@@ -108,6 +127,28 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           onListening={(on) => dispatch({ type: "ui.listening", on })}
         />
       </div>
+    </div>
+  );
+}
+
+/** Lake ⇄ Islands. The lake is where Goose carries letters; the islands show who you're connected to. */
+function ViewSwitch({ view, onChange }: { view: WorldView; onChange: (v: WorldView) => void }) {
+  const opt = (v: WorldView, label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={view === v}
+      onClick={() => onChange(v)}
+      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${view === v ? "bg-deep-water text-white shadow-sm" : "text-ui-ink hover:bg-white"}`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+  return (
+    <div role="radiogroup" aria-label="World view" className="pointer-events-auto flex gap-0.5 rounded-full border border-white/70 bg-white/75 p-0.5 shadow-sm backdrop-blur-sm">
+      {opt("lake", "Lake", <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M1 10q2-2 4 0t4 0 4 0 2 0M1 13q2-2 4 0t4 0 4 0 2 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>)}
+      {opt("islands", "Islands", <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>)}
     </div>
   );
 }

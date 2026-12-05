@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { getAuthContext, handle, setQuickCookie } from "@/server/auth";
 import { fail } from "@/server/auth/errors";
 import { cleanQuickName, keyMatches, newQuickProfile, quickLoginKey, quickProfileId, signQuickCookie } from "@/server/auth/quick-login";
@@ -21,5 +20,6 @@ export const GET = handle(async (req: Request) => {
   });
   const { value, expires } = signQuickCookie(id, now, key!);
   await setQuickCookie(value, expires);
-  return NextResponse.redirect(new URL("/", req.url), 303);
+  // Relative on purpose: behind a proxy (Render) req.url is the internal address, e.g. localhost:10000.
+  return new Response(null, { status: 303, headers: { location: "/" } });
 });

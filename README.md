@@ -104,6 +104,8 @@ Rehearsed 2026-12-05 on `/` with three browser sessions: sender, Maya (intermedi
 
 **Research this match** is one Claude call (`GOOSE_WORKER_MODEL`) over what Goose reads for that one person: their match evidence, their Goose profile (Goose users), or their public bio and up to 12 recent posts through the provider (the labeled demo network in dev, HikerAPI when `HIKERAPI_ACCESS_KEY` is set) and, with `GOOSE_RESEARCH_LINKS=1`, the page they link to. Each step streams to the card as it runs. Without a model it falls back to a plain summary of the evidence and says so. The result (summary only, never raw posts) is kept in server memory for that sender (up to 6 hours, while the search is still around) and shows again by itself when the card is reopened, at no cost. Fresh looks are limited per sender per hour: `GOOSE_RESEARCH_PER_HOUR`, default 60.
 
+**HikerAPI credits:** with Supabase and `HIKERAPI_ACCESS_KEY` set, searches read live Instagram, and each provider request is one credit. A search stops at `GOOSE_PROVIDER_REQUESTS_PER_RUN` requests (default 20, hard cap 500) and shows what it verified so far. Research this match uses 2 per person outside Goose (profile and one page of posts) and nothing for a saved look. Without Supabase, dev never calls HikerAPI.
+
 **Demo timing:** `GOOSE_DISCOVERY_DEADLINE_MS=25000` makes a search that needs the research swarm stop after 25 s and show what it verified so far. It can only lower the 60 s cap.
 
 ## Bottles and goose chat (W2)

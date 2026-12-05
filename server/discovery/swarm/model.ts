@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { claudeClientFromEnv, usesGateway } from "@/server/llm/anthropic";
 
 export type ModelBlock = { type: "text"; text: string } | { type: "tool_use"; id: string; name: string; input: unknown };
 export type ToolResultBlock = { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
@@ -36,8 +37,11 @@ export interface ModelClient {
 
 export class AnthropicModelClient implements ModelClient {
   private readonly client: Anthropic;
-  constructor(apiKey: string) {
-    this.client = new Anthropic({ apiKey, maxRetries: 1, timeout: 30_000 });
+  /** Gateways like OpenRouter reject a forced tool_choice; there we let the model pick (one tool offered). */
+  private readonly forceTool: boolean;
+  constructor(client: Anthropic | string, opts: { forceTool?: boolean } = {}) {
+    this.client = typeof client === "string" ? new Anthropic({ apiKey: client, maxRetries: 1, timeout: 30_000 }) : client;
+    this.forceTool = opts.forceTool ?? true;
   }
 
   async create(req: ModelRequest): Promise<ModelResponse> {
@@ -48,7 +52,7 @@ export class AnthropicModelClient implements ModelClient {
         max_tokens: req.maxTokens,
         messages: req.messages as Anthropic.MessageParam[],
         ...(req.tools ? { tools: req.tools as Anthropic.Tool[] } : {}),
-        ...(req.toolChoice ? { tool_choice: { type: "tool" as const, name: req.toolChoice } } : {}),
+        ...(req.toolChoice && this.forceTool ? { tool_choice: { type: "tool" as const, name: req.toolChoice } } : {}),
       },
       { signal: req.signal },
     );
@@ -91,9 +95,9 @@ export interface ModelConfig {
  * MVP setup. Returns null (deterministic scoring only) when unconfigured.
  */
 export function modelConfigFromEnv(env: Record<string, string | undefined> = process.env): ModelConfig | null {
-  const key = env.ANTHROPIC_API_KEY;
+  const client = claudeClientFromEnv({ timeout: 30_000 }, env);
   const orchestratorModel = env.GOOSE_ORCHESTRATOR_MODEL || env.GOOSE_WORKER_MODEL;
   const workerModel = env.GOOSE_WORKER_MODEL || env.GOOSE_ORCHESTRATOR_MODEL;
-  if (!key || !orchestratorModel || !workerModel) return null;
-  return { client: new AnthropicModelClient(key), orchestratorModel, workerModel };
+  if (!client || !orchestratorModel || !workerModel) return null;
+  return { client: new AnthropicModelClient(client, { forceTool: !usesGateway(env) }), orchestratorModel, workerModel };
 }

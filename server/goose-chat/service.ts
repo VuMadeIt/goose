@@ -6,11 +6,12 @@
  * Import only from route handlers (app/api/goose); never from client components.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { claudeClientFromEnv, usesGateway } from "@/server/llm/anthropic";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { fallbackTurn } from "./fallback";
 import { GooseChatModelOutput, GooseChatRequest, GooseChatTurn, type ChatLine } from "./schema";
 
-export const DEFAULT_GOOSE_MODEL = "claude-opus-5-5";
+export const DEFAULT_GOOSE_MODEL = "claude-haiku-5-5";
 /** Models that accept server-side refusal fallbacks (`fallbacks: "default"`). */
 const FALLBACK_CAPABLE = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"]);
 
@@ -29,8 +30,8 @@ Rules:
 export type GooseChatDeps = { client?: Anthropic | null; model?: string };
 
 function defaultClient(): Anthropic | null {
-  // Fixtures-first: without an explicit key the app uses the deterministic fallback.
-  return process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 20_000, maxRetries: 1 }) : null;
+  // Fixtures-first: without a key (or gateway token) the app uses the deterministic fallback.
+  return claudeClientFromEnv({ timeout: 20_000 });
 }
 
 /** Goose lines become assistant turns; the API needs the conversation to start with the sender. */
@@ -81,7 +82,7 @@ export async function gooseChat(raw: unknown, deps: GooseChatDeps = {}): Promise
       system: systemFor(req.clarificationAsked),
       messages: toMessages(req.messages),
       output_config: { effort: "low", format: betaZodOutputFormat(GooseChatModelOutput) },
-      ...(FALLBACK_CAPABLE.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+      ...(FALLBACK_CAPABLE.has(model) && !usesGateway() ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     });
     if (response.stop_reason === "refusal" || !response.parsed_output) return fallbackTurn(req.messages, req.clarificationAsked);
     return normalizeTurn(response.parsed_output, req.clarificationAsked) ?? fallbackTurn(req.messages, req.clarificationAsked);

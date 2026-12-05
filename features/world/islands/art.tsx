@@ -107,7 +107,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       ))}
 
       {kind === "me" && <Cottage x={-8} y={-r * 0.12} />}
-      {kind === "friend" && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} />}
+      {(kind === "friend" || kind === "mutual") && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} />}
       {found && <Lantern x={-r * 0.05} y={-r * 0.1} lit={!!spot.strong} reduced={reduced} />}
 
       {props.map((p, i) => {
@@ -133,7 +133,7 @@ function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandS
   const text = label.length > 30 ? `${label.slice(0, 29)}…` : label;
   const fs = kind === "found" ? 15 : 14;
   const w = Math.max(70, text.length * fs * 0.56 + 28);
-  const fill = kind === "me" ? "#fff6e8" : kind === "friend" ? "#fbefe2" : "#f1eaf6";
+  const fill = kind === "me" ? "#fff6e8" : kind === "friend" || kind === "mutual" ? "#fbefe2" : "#f1eaf6";
   return (
     <g transform={`translate(0 ${y})`}>
       <rect x={-w / 2} y="-14" width={w} height="28" rx="14" fill={fill} stroke={kind === "found" ? "#c9bedb" : "#d9b99c"} strokeWidth="1.5" />
@@ -338,8 +338,11 @@ const PROPS: Record<PropKind, (label: string) => ReactNode> = {
   },
 };
 
-/** A wooden plank bridge (built friendship) or a glowing rope line (someone found, not connected). */
-export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible"; reduced: boolean; active: boolean }) {
+/**
+ * A wooden plank bridge (built friendship), a narrow footbridge (someone you know elsewhere, e.g. an
+ * Instagram mutual) or a glowing rope line (someone found, not connected).
+ */
+export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; reduced: boolean; active: boolean }) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len, ny = dx / len; // perpendicular
@@ -365,6 +368,21 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
               <circle cx={p.x - 4} cy={p.y + 1} r="2.5" fill="#f6c6cf" />
             </g>
           );
+        })}
+      </g>
+    );
+  }
+
+  if (kind === "mutual") {
+    const steps = Math.max(5, Math.floor(len / 22));
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    return (
+      <g>
+        <path d={curve(3, 8)} stroke="#2f5f6a" strokeWidth="10" fill="none" opacity="0.14" strokeLinecap="round" />
+        <path d={curve(0, 3)} stroke="#a98a72" strokeWidth="2.5" fill="none" />
+        {Array.from({ length: steps }, (_, i) => {
+          const p = at((i + 0.5) / steps);
+          return <rect key={i} x={p.x - 4} y={p.y - 7} width="8" height="14" rx="2" fill={active ? "#efd2ad" : "#e2c3a0"} stroke="#b9946f" strokeWidth="1" transform={`rotate(${angle} ${p.x} ${p.y})`} />;
         })}
       </g>
     );

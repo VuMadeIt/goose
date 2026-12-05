@@ -20,7 +20,15 @@ export type Arrival = {
   tripPlayed?: boolean;
 };
 export type IslandStatus = "dim" | "lit" | "done" | "failed";
-export type Island = { slot: 0 | 1 | 2; status: IslandStatus; label: string | null };
+export type Island = {
+  slot: 0 | 1 | 2;
+  status: IslandStatus;
+  label: string | null;
+  workerId: string | null;
+  /** From the worker's own progress events: people it looked at in this friend's network, and how many it kept. */
+  scanned: number;
+  kept: number;
+};
 
 export type SceneState = {
   mode: GooseMode;
@@ -58,7 +66,7 @@ export type SceneInput =
   | { type: "ripple.done"; bottleId: string }
   | { type: "event"; event: GooseEvent; replay?: boolean };
 
-const darkIslands = (): Island[] => [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, status: "dim", label: null }));
+const darkIslands = (): Island[] => [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, status: "dim", label: null, workerId: null, scanned: 0, kept: 0 }));
 
 export type PersistedScene = { played: string[]; opened: string[] };
 
@@ -148,7 +156,13 @@ function applyEvent(s0: SceneState, e: GooseEvent, replay: boolean): SceneState 
     case "discovery.intermediary.selected":
       return e.runId === s.runId ? setIsland(s, e.payload.slot, { label: e.payload.intermediaryLabel }) : s;
     case "discovery.worker.started":
-      return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "lit" }) : s;
+      return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "lit", workerId: e.payload.workerId }) : s;
+    case "discovery.worker.progress": {
+      if (e.runId !== s.runId) return s;
+      const i = s.islands.find((x) => x.workerId === e.payload.workerId);
+      // `kept` is the worker's current shortlist (it can shrink as the worker re-ranks); people looked at only grow.
+      return i ? setIsland(s, i.slot, { scanned: Math.max(i.scanned, e.payload.profilesScanned), kept: e.payload.candidatesFound }) : s;
+    }
     case "discovery.worker.completed":
       return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "done" }) : s;
     case "discovery.worker.failed":
@@ -195,6 +209,6 @@ function setIsland(s: SceneState, slot: number, patch: Partial<Island>): SceneSt
 
 /** Event types the scene listens to. Everything else is ignored. */
 export const SCENE_EVENT_TYPES = [
-  "discovery.started", "discovery.intermediary.selected", "discovery.worker.started", "discovery.worker.completed", "discovery.worker.failed",
+  "discovery.started", "discovery.intermediary.selected", "discovery.worker.started", "discovery.worker.progress", "discovery.worker.completed", "discovery.worker.failed",
   "bottle.released", "bottle.expired", "bottle.withdrawn", "reply.received",
 ] as const satisfies GooseEvent["type"][];

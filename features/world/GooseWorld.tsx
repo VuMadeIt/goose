@@ -5,7 +5,7 @@
  */
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import type { Actor, Candidate, EventStream } from "@/shared/contracts";
+import type { Actor, Candidate, EventStream, GooseEvent } from "@/shared/contracts";
 import { Composer, ReleaseCard, useComposeFlow, type ComposeAdapter } from "@/features/compose";
 import { SoundToggle, useAudio } from "@/lib/audio/react";
 import { MODE_TEXT } from "./choreography";
@@ -36,7 +36,9 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
   useEffect(() => {
     for (const id of readConversationIds ?? []) markRead(id);
   }, [readConversationIds, markRead]);
-  const compose = useComposeFlow(adapter, { onReleased });
+  // The workspace's event stream carries deliveries only; the search's own events come through the adapter.
+  const onDiscoveryEvent = useCallback((event: GooseEvent) => dispatch({ type: "event", event }), [dispatch]);
+  const compose = useComposeFlow(adapter, { onReleased, onDiscoveryEvent });
   const { phase } = compose.state;
   const [view, setView] = useState<WorldView>("lake");
   // The islands keep showing who the latest search found after the release card closes.
@@ -79,7 +81,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
       {view === "lake" ? (
         <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
       ) : (
-        <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} reduced={reduced} onOpenFriends={onOpenFriends} />
+        <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} />
       )}
 
       <p className="sr-only" role="status" aria-live="polite">

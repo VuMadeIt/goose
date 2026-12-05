@@ -1,6 +1,7 @@
 export interface CacheStore {
   get(key: string): Promise<{ value: unknown; fetchedAt: number } | null>;
   set(key: string, value: unknown, fetchedAt: number): Promise<void>;
+  delete(key: string): Promise<void>;
 }
 
 /** In-memory `provider_cache` stand-in. Stores normalized records only, never raw media. */
@@ -11,6 +12,9 @@ export class MemoryCacheStore implements CacheStore {
   }
   async set(key: string, value: unknown, fetchedAt: number) {
     this.map.set(key, { value: structuredClone(value), fetchedAt });
+  }
+  async delete(key: string) {
+    this.map.delete(key);
   }
   get size() {
     return this.map.size;
@@ -40,6 +44,11 @@ export class ProviderCache {
 
   async put(key: string, value: unknown): Promise<void> {
     await this.store.set(key, value, this.clock());
+  }
+
+  async delete(key: string): Promise<void> {
+    this.inflight.delete(key);
+    await this.store.delete(key);
   }
 
   /** `fetcher` runs at most once per key at a time. `onHit` fires when no fetch was needed. */

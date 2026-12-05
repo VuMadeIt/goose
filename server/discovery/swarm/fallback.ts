@@ -45,7 +45,11 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
       signal: input.signal,
       now: deps.now ?? (() => new Date()),
       fetchLink: deps.fetchLink ?? null,
-    }).finally(() => deps.recordLedger?.(input.runId, ledger.snapshot()).catch((e) => console.warn("provider ledger not saved", e)));
+    }).finally(async () => {
+      // Nothing about people who didn't match outlives the search (the results keep the matches).
+      await providers.forgetRun();
+      await deps.recordLedger?.(input.runId, ledger.snapshot()).catch((e) => console.warn("provider ledger not saved", e));
+    });
     const limitations = out.limitations.map((l) => l.message);
     if (deps.provider.isFixture) limitations.push("Fixture data: not real people.");
     return {

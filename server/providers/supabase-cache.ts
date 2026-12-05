@@ -37,4 +37,9 @@ export class SupabaseCacheStore implements CacheStore {
     const row = { ...SupabaseCacheStore.parse(key), payload_summary: value, fetched_at: new Date(fetchedAt).toISOString(), expires_at: new Date(fetchedAt + this.ttlMs).toISOString() };
     await this.db.from("provider_cache").upsert(row, { onConflict: "platform,account_id,data_type,cursor" });
   }
+
+  async delete(key: string) {
+    const k = SupabaseCacheStore.parse(key);
+    await this.db.from("provider_cache").delete().eq("platform", k.platform).eq("account_id", k.account_id).eq("data_type", k.data_type).eq("cursor", k.cursor);
+  }
 }

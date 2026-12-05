@@ -31,12 +31,30 @@ export interface ProviderServiceOptions {
  * a ledger row first; cache hits are free and logged.
  */
 export class BudgetedProvider {
+  /** Every cache key this run read or wrote, so the run can forget them when it ends. */
+  private readonly touched = new Set<string>();
+  /** Set by forgetRun: a late reply (e.g. after the deadline) is used but never cached. */
+  private closed = false;
+
   constructor(
     readonly provider: SocialProvider,
     readonly ledger: BudgetLedger,
     private readonly cache: ProviderCache,
     private readonly opts: ProviderServiceOptions = {},
   ) {}
+
+  /**
+   * Forget everything this run fetched: profiles, posts and network lists. Matches are kept in
+   * the run's own results (candidates and evidence), so nothing about people who didn't match
+   * outlives the search. Failures are ignored: the 24h TTL still applies.
+   */
+  async forgetRun(): Promise<number> {
+    this.closed = true;
+    const keys = [...this.touched];
+    this.touched.clear();
+    await Promise.all(keys.map((k) => this.cache.delete(k).catch(() => {})));
+    return keys.length;
+  }
 
   get isFixture() {
     return this.provider.isFixture;
@@ -73,6 +91,7 @@ export class BudgetedProvider {
 
   /** followers ∩ following for one account, paginated within budget. */
   async getMutuals(accountId: string, workerId: string | null = null): Promise<MutualsResult> {
+    this.touched.add(cacheKey("instagram", accountId, "mutuals"));
     const cached = await this.cache.getFresh<MutualsResult>(cacheKey("instagram", accountId, "mutuals"));
     if (cached) {
       this.ledger.recordCacheHit("mutuals", workerId);
@@ -95,7 +114,7 @@ export class BudgetedProvider {
       limitation: followers.limitation ?? following.limitation ?? (complete ? null : "partial_network"),
     };
     // Only cache complete lists; partial ones would hide coverage gaps on the next run.
-    if (complete) await this.cache.put(cacheKey("instagram", accountId, "mutuals"), result);
+    if (complete && !this.closed) await this.cache.put(cacheKey("instagram", accountId, "mutuals"), result);
     return result;
   }
 
@@ -146,6 +165,7 @@ export class BudgetedProvider {
     fn: () => Promise<T>,
     shouldStore?: (v: T) => boolean,
   ): Promise<T> {
+    this.touched.add(key);
     return this.cache.getOrFetch(
       key,
       async () => {
@@ -169,7 +189,7 @@ export class BudgetedProvider {
         throw last;
       },
       () => this.ledger.recordCacheHit(endpoint, workerId),
-      shouldStore,
+      (v: T) => !this.closed && (shouldStore ? shouldStore(v) : true),
     );
   }
 }

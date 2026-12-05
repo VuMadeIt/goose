@@ -1,13 +1,21 @@
 "use client";
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { GooseEvent } from "@/shared/contracts";
 import type { ComposeAdapter } from "./adapter";
 import { composeReducer, initialComposeState, releaseBlocker, type ComposeState } from "./flow";
 
 const newKey = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 /** Drives the compose flow against an adapter. Animation never decides state; this does. */
-export function useComposeFlow(adapter: ComposeAdapter, opts: { onReleased?: (bottleId: string) => void } = {}) {
+export function useComposeFlow(
+  adapter: ComposeAdapter,
+  opts: { onReleased?: (bottleId: string) => void; onDiscoveryEvent?: (e: GooseEvent) => void } = {},
+) {
   const [state, dispatch] = useReducer(composeReducer, initialComposeState);
+  const onDiscoveryEvent = useRef(opts.onDiscoveryEvent);
+  useEffect(() => {
+    onDiscoveryEvent.current = opts.onDiscoveryEvent;
+  }, [opts.onDiscoveryEvent]);
   const stateRef = useRef<ComposeState>(state);
   useEffect(() => {
     stateRef.current = state;
@@ -31,7 +39,7 @@ export function useComposeFlow(adapter: ComposeAdapter, opts: { onReleased?: (bo
             const result = await adapter.discover({
               goal: turn.draftMessage,
               audience: { description: turn.audienceDescription, tags: turn.audienceTags, intent: turn.intent, directFriendsOnly: false, ...(turn.wantedCount ? { wantedCount: turn.wantedCount } : {}) },
-            });
+            }, { onEvent: (e) => onDiscoveryEvent.current?.(e) });
             dispatch({ type: "discovered", result });
           } catch (e) {
             dispatch({ type: "failed", message: e instanceof Error ? e.message : "The search failed", backTo: "idle" });

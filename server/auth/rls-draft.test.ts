@@ -29,7 +29,7 @@ beforeAll(async () => {
   `);
   const dir = join(root, "supabase", "migrations");
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
-  await db.exec(readFileSync(join(root, "server", "auth", "rls-policies.draft.sql"), "utf8"));
+  // Policies are migration 20261205050000, applied with the rest above.
   await db.exec(`grant usage on schema public to authenticated; grant select, insert, update, delete on all tables in schema public to authenticated;`);
 
   for (const name of ["sender", "recipient", "stranger", "upgraded"]) {

@@ -1,5 +1,5 @@
 /**
- * Postgres DeliveryStore over the RPCs in server/delivery/store-rpc.draft.sql.
+ * Postgres DeliveryStore over the RPCs in supabase/migrations/20261205040000_delivery_store_rpc.sql.
  * Same interface and semantics as InMemoryDeliveryStore (contract tests in pg-store.test.ts run
  * against both). Constraints are enforced by the schema: unique deliveries per recipient and
  * candidate, one link per delivery, one conversation per delivery, one message per client nonce,

@@ -3,8 +3,8 @@
  * every read and write is one call to a server-only SQL function (RPC), so the same SQL runs
  * under Supabase (`client.rpc`) and in in-process Postgres tests (PGlite).
  *
- * The functions are drafted in server/auth/repo-rpc.draft.sql and
- * server/delivery/store-rpc.draft.sql for Wajeeh to turn into migrations.
+ * The functions are drafted in supabase/migrations/20261205030000_auth_profile_repo_rpc.sql and
+ * supabase/migrations/20261205040000_delivery_store_rpc.sql for Wajeeh to turn into migrations.
  * Server-only: build the client with the service-role key, never the anon key.
  */
 import { createClient } from "@supabase/supabase-js";

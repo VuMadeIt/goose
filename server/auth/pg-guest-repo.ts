@@ -1,4 +1,4 @@
-/** Postgres GuestSessionRepo over the RPCs in server/auth/repo-rpc.draft.sql. */
+/** Postgres GuestSessionRepo over the RPCs in supabase/migrations/20261205030000_auth_profile_repo_rpc.sql. */
 import { fail } from "./errors";
 import type { GuestRecord, GuestSessionRepo } from "./guest";
 import { first, iso, isoReq, patchOf, rows, type Rpc } from "./pg";

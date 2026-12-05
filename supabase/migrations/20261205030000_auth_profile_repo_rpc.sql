@@ -1,4 +1,5 @@
--- DRAFT for Wajeeh (J1 → migration). Not applied. Proposed name: <ts>_auth_profile_repo_rpc.sql
+-- Auth/profile repository RPCs (J1, promoted from server/auth/repo-rpc.draft.sql by Wajeeh).
+-- Owner of record: Wajeeh (migrations). Do not edit once applied; add a new migration.
 -- Server-only RPCs behind the Postgres repositories in server/profiles/pg-repo.ts and
 -- server/auth/pg-guest-repo.ts. Same pattern as 20261205020000_bottle_repo_rpc.sql:
 -- execute is revoked from anon/authenticated and granted to service_role.

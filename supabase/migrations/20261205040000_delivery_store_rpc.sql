@@ -1,6 +1,7 @@
--- DRAFT for Wajeeh (J2 → migration). Not applied. Proposed name: <ts>_delivery_store_rpc.sql
+-- Delivery/messaging store RPCs and schema additions (J2, promoted from supabase/migrations/20261205040000_delivery_store_rpc.sql by Wajeeh).
+-- Owner of record: Wajeeh (migrations). Do not edit once applied; add a new migration.
 -- Server-only RPCs behind PgDeliveryStore (server/delivery/pg-store.ts). Same conventions as
--- server/auth/repo-rpc.draft.sql: full-row jsonb inserts, whitelisted jsonb patches,
+-- supabase/migrations/20261205030000_auth_profile_repo_rpc.sql: full-row jsonb inserts, whitelisted jsonb patches,
 -- execute revoked from anon/authenticated and granted to service_role.
 
 -- ── Schema additions ───────────────────────────────────────────────────────

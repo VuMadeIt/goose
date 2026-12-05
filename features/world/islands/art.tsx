@@ -96,9 +96,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       {Array.from({ length: Math.ceil(depth / 4) + 1 }, (_, i) => {
         const y = depth - i * 4;
         const t = i / Math.ceil(depth / 4);
-        return <path key={i} d={top} transform={`translate(0 ${Math.max(0, y)})`} fill={found ? mix("#8f86a8", "#b7aecb", t) : mix("#8a6450", "#b98b6a", t)} />;
+        return <path key={i} d={top} transform={`translate(0 ${Math.max(0, y)})`} fill={found ? mix("#8f86a8", "#b7aecb", t) : mix("#a47b5a", "#dcb68b", t)} />;
       })}
-      <path d={top} transform={`translate(0 ${depth * 0.55})`} fill="none" stroke={found ? "#c9c0da" : "#c9a07c"} strokeWidth="2" opacity="0.6" />
+      <path d={top} transform={`translate(0 ${depth * 0.55})`} fill="none" stroke={found ? "#c9c0da" : "#efd3ab"} strokeWidth="2.5" opacity="0.7" />
       {/* sandy rim, grass top, sunlit highlight */}
       <path d={top} fill={found ? "#ece3ef" : "#f3dfc1"} />
       <path d={grass} transform="translate(0 -3)" fill={grassFill} />
@@ -226,11 +226,13 @@ function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandS
   const text = label.length > 30 ? `${label.slice(0, 29)}…` : label;
   const fs = kind === "found" ? 15 : 14;
   const w = Math.max(70, text.length * fs * 0.56 + 28);
-  const fill = kind === "me" ? "#fff6e8" : kind === "friend" || kind === "mutual" ? "#fbefe2" : "#f1eaf6";
+  const fill = kind === "found" ? "#f1eaf6" : "#f8f0de";
+  // A cut-paper tag: a darker sheet offset below, then the cream tag with a thin edge.
   return (
     <g transform={`translate(0 ${y})`}>
-      <rect x={-w / 2} y="-14" width={w} height="28" rx="14" fill={fill} stroke={kind === "found" ? "#c9bedb" : "#d9b99c"} strokeWidth="1.5" />
-      <text y="5" textAnchor="middle" fontSize={fs} fontWeight={kind === "found" ? 500 : 650} fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
+      <rect x={-w / 2 + 1.5} y="-11.5" width={w} height="28" rx="8" fill={kind === "found" ? "#b9acd0" : "#c9a985"} opacity="0.75" />
+      <rect x={-w / 2} y="-14" width={w} height="28" rx="8" fill={fill} stroke={kind === "found" ? "#d6cce6" : "#e4d3b6"} strokeWidth="1" />
+      <text y="5" textAnchor="middle" fontSize={fs + 1} className="font-display" fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
         {kind === "me" ? `${text} (you)` : text}
       </text>
     </g>

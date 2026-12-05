@@ -40,12 +40,12 @@ export function Goose({ mode, standing, carrying, moving, reduced }: Props) {
       {standing ? (
         <ellipse cx="4" cy="2" rx="52" ry="8" fill={SHADOW} opacity="0.45" />
       ) : (
-        <ellipse cx="0" cy="-2" rx="66" ry="9" fill="var(--deep-water)" opacity="0.25" />
+        <ellipse cx="0" cy="-2" rx="66" ry="9" fill="var(--deep-water)" opacity="0.2" style={{ filter: "blur(3px)" }} />
       )}
 
       {/* wake while swimming */}
       {!standing && moving && !reduced && (
-        <motion.g animate={{ opacity: [0.25, 0.7, 0.25] }} transition={loop(1.6)}>
+        <motion.g animate={{ opacity: [0.2, 0.5, 0.2] }} transition={loop(1.6)} style={{ filter: "blur(1.5px)" }}>
           <path d="M -70 -2 Q -130 6 -190 22" stroke="var(--goose-cream)" strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.8" />
           <path d="M -70 4 Q -125 18 -170 40" stroke="var(--goose-cream)" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.55" />
         </motion.g>

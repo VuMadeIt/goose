@@ -103,7 +103,7 @@ export const AMBIENCE_CSS = `
   100% { transform: translate(1780px, 120px) scale(.7); }
 }
 @keyframes lk-flap { from { transform: scaleY(1); } to { transform: scaleY(.35) translateY(2px); } }
-@keyframes lk-tap { 0% { transform: scale(.2); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes lk-tap { 0% { transform: scale(.3); opacity: .7; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes lk-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-22px); } 70% { transform: translateY(2px); } }
 @keyframes lk-bubble { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: translateY(0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 `;

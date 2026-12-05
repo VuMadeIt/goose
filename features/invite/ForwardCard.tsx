@@ -12,8 +12,10 @@ export type ForwardRef = { token: string } | { id: string };
  * suggestions from their own network, confirms who they actually know (or adds someone),
  * or declines at no cost. They paste the invite into their own DM; Goose never sends it.
  */
-export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed, onDismiss }: {
-  view: ForwardRequestView; fref: ForwardRef; forwarderFirstName: string;
+export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed, onDismiss, bare }: {
+  view: ForwardRequestView;
+  /** Render without its own card, inside a page that already draws the paper sheet. */
+  bare?: boolean; fref: ForwardRef; forwarderFirstName: string;
   /** Keeps issued links on this device so they can be shared again later (see ShareInvite). */
   profileId?: string;
   /** Called after accept/decline succeeds, so a parent list can keep this card visible while it refetches. */
@@ -66,12 +68,13 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
     }
   }
 
+  const shell = bare ? "space-y-3 text-sm" : "paper space-y-3 rounded-2xl p-4 text-sm";
   const dismiss = onDismiss && <button onClick={onDismiss} className="text-xs text-ui-muted underline">Done</button>;
-  if (declined) return <div className="paper space-y-2 rounded-2xl p-4 text-sm"><p>No problem. {view.senderFirstName} will just see that it wasn&apos;t passed on, with no reason.</p>{dismiss}</div>;
+  if (declined) return <div className={shell}><p>No problem. {view.senderFirstName} will just see that it wasn&apos;t passed on, with no reason.</p>{dismiss}</div>;
 
   if (invites) {
     return (
-      <div className="paper space-y-3 rounded-2xl p-4 text-sm">
+      <div className={shell}>
         <h3 className="font-display text-lg">Thanks for passing it on</h3>
         <p className="text-ui-muted">Last step: send it yourself. Copy the message into your own DM or text, or show the QR code if they&apos;re with you. Goose doesn&apos;t send anything for you.</p>
         <div role="radiogroup" aria-label="Invite wording" className="flex flex-wrap gap-1">
@@ -86,16 +89,16 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
   }
 
   return (
-    <div className="paper space-y-3 rounded-2xl p-4 text-sm">
-      <h3 className="font-display text-xl">Can you pass this on?</h3>
-      <p className="text-ui-muted">{view.senderFirstName} sent a goose looking for someone who&apos;d get this:</p>
+    <div className={shell}>
+      <h3 className={`font-display ${bare ? "text-4xl leading-tight" : "text-xl"}`}>Can you pass this on?</h3>
+      <p className={bare ? "text-base" : "text-ui-muted"}>{view.senderFirstName} sent a goose looking for someone who&apos;d get this:</p>
       <blockquote className="whitespace-pre-wrap paper-flat rounded-lg border-l-4 border-sunset-apricot px-3 py-2 italic">{view.messageBody}</blockquote>
       {view.suggestions.length > 0 && (
         <fieldset className="space-y-1.5">
-          <legend className="mb-1 font-medium">Goose thinks they might be in your circle</legend>
+          <legend className={`mb-1.5 ${bare ? "text-base" : "font-medium"}`}>Goose thinks they might be in your circle</legend>
           {view.suggestions.map((s) => (
             <label key={s.candidateRowId} className="flex items-center gap-2 paper-flat rounded-xl px-3 py-2">
-              <input type="checkbox" checked={!!known[s.candidateRowId]} onChange={(e) => setKnown((k) => ({ ...k, [s.candidateRowId]: e.target.checked }))} />
+              <input type="checkbox" className="size-4 accent-deep-water" checked={!!known[s.candidateRowId]} onChange={(e) => setKnown((k) => ({ ...k, [s.candidateRowId]: e.target.checked }))} />
               <span>I know <b>{s.label}</b></span>
             </label>
           ))}
@@ -111,11 +114,11 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
         <button onClick={() => setAddExtra(true)} className="text-xs underline">Someone else fits better</button>
       )}
       {error && <p role="alert" className="text-red-800">{error}</p>}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button disabled={busy || recipients.length === 0} onClick={accept} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-40">Pass it on</button>
+      <div className={`flex flex-wrap items-center gap-2 pt-1 ${bare ? "flex-col" : ""}`}>
+        <button disabled={busy || recipients.length === 0} onClick={accept} className={`paper-btn paper-btn-teal disabled:opacity-40 ${bare ? "px-9 py-2.5 font-display text-xl font-normal" : "px-4 py-2"}`}>Pass it on</button>
         <button disabled={busy} onClick={decline} className="rounded-lg px-3 py-2 text-ui-muted underline">Not this time</button>
       </div>
-      <p className="text-xs text-ui-muted">Only confirm people you actually know. You&apos;re the trusted link.</p>
+      <p className={`text-xs text-ui-muted ${bare ? "text-center italic" : ""}`}>Only confirm people you actually know. You&apos;re the trusted link.</p>
     </div>
   );
 }

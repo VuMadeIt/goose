@@ -91,7 +91,7 @@ export function Conversation({
     <section aria-label={`Conversation with ${title}`} className="flex h-full min-h-80 flex-col text-sm">
       <header className="flex items-center gap-2 border-b border-ui-muted/20 pb-2">
         {onBack && <button onClick={onBack} className="rounded px-1 text-ui-muted hover:text-ui-ink" aria-label="Back to inbox">←</button>}
-        <h3 className="flex-1 truncate font-display text-base">{title}</h3>
+        <h3 className="flex-1 truncate font-display text-2xl">{title}</h3>
         {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-chip px-2.5 py-0.5 text-xs">Connect</button>}
         <button onClick={() => setReporting((r) => !r)} className="text-xs text-ui-muted underline">Report</button>
         {!closed && <button onClick={() => action("block", {}, "Blocked. Neither of you can send new messages.")} className="text-xs text-ui-muted underline">Block</button>}
@@ -99,24 +99,25 @@ export function Conversation({
       {reporting && (
         <form onSubmit={(e) => { e.preventDefault(); void action("report", { reason }, "Thanks. We'll take a look."); setReporting(false); setReason(""); }} className="flex gap-2 py-2">
           <label className="sr-only" htmlFor={`report-${conversationId}`}>What happened?</label>
-          <input id={`report-${conversationId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What happened?" className="min-w-0 flex-1 rounded border border-ui-muted/30 bg-white px-2 py-1" />
+          <input id={`report-${conversationId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What happened?" className="min-w-0 flex-1 paper-field rounded-xl px-2 py-1" />
           <button disabled={!reason.trim()} className="paper-btn paper-btn-cream px-2.5 py-1 disabled:opacity-40">Send report</button>
         </form>
       )}
       <ol className="flex-1 space-y-2 overflow-y-auto py-3" aria-live="polite">
         {bottleBody && (
           // The goose message this chat answers, so the first reply reads in context.
-          <li className="mx-auto max-w-[90%] rounded-2xl border border-dashed border-[#e3c9ab] bg-[#fff8ee] px-3 py-2 text-center">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-ui-muted">The goose message</p>
-            <p className="mt-0.5 whitespace-pre-wrap break-words text-ui-ink">“{bottleBody}”</p>
+          <li className="mx-auto max-w-[92%] rounded-2xl border-2 border-dashed border-[#dcc6a4] px-4 py-3 text-center">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-ui-muted">The goose message</p>
+            <p className="mt-1 whitespace-pre-wrap break-words font-display text-lg leading-snug text-ui-ink">“{bottleBody}”</p>
           </li>
         )}
         {!messages && <li className="text-ui-muted">Loading…</li>}
         {messages?.map((m) => {
           const me = m.sender.id === mine;
           return (
-            <li key={m.id} className={`flex ${me ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${me ? "bg-deep-water text-goose-cream" : "paper-flat text-ui-ink"}`}>
+            <li key={m.id} className={`flex items-end gap-2 ${me ? "justify-end" : "justify-start"}`}>
+              {!me && <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-lavender-haze font-display text-sm text-ui-ink">{title.trim().charAt(0).toUpperCase()}</span>}
+              <div className={`max-w-[78%] rounded-2xl px-3 py-2 ${me ? "rounded-br-md bg-deep-water text-goose-cream" : "paper-flat rounded-bl-md text-ui-ink"}`}>
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                 <p className={`mt-0.5 text-[10px] ${me ? "text-white/70" : "text-ui-muted"}`}><time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>
               </div>
@@ -125,7 +126,7 @@ export function Conversation({
         })}
         {pending.map((p) => (
           <li key={p.nonce} className="flex justify-end">
-            <div className="max-w-[80%] rounded-2xl bg-deep-water/60 px-3 py-2 text-white">
+            <div className="max-w-[78%] rounded-2xl rounded-br-md bg-deep-water/60 px-3 py-2 text-goose-cream">
               <p className="whitespace-pre-wrap break-words">{p.body}</p>
               <p className="mt-0.5 text-[10px] text-white/80">
                 {p.state === "sending" ? "Sending…" : <>Not sent. <button onClick={() => deliver(p)} className="underline">Retry</button></>}

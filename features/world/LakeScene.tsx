@@ -275,18 +275,13 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         {/* water */}
         <rect y="480" width="1600" height="420" fill="transparent" onClick={tapWater} className="cursor-pointer" />
         {/* ripples where the water was tapped */}
-        <g fill="none" stroke="#f4f7f5" strokeWidth="2.5" pointerEvents="none">
+        <g fill="none" stroke="#fdf6ec" strokeOpacity="0.6" strokeWidth="3" strokeLinecap="round" pointerEvents="none" style={{ filter: "blur(1.2px)" }}>
           {taps.map((t) => (
             <g key={t.id}>
-              <ellipse className="lk-tap" cx={t.x} cy={t.y} rx="26" ry="5" />
-              <ellipse className="lk-tap" style={{ animationDelay: ".25s", opacity: 0 }} cx={t.x} cy={t.y} rx="18" ry="3.5" />
+              <ellipse className="lk-tap" cx={t.x} cy={t.y} rx="30" ry="4.5" />
+              <ellipse className="lk-tap" style={{ animationDelay: ".35s", opacity: 0 }} cx={t.x} cy={t.y} rx="20" ry="3" />
             </g>
           ))}
-        </g>
-        <g fill="none" stroke="#e9f0ee" strokeWidth="2" pointerEvents="none">
-          <ellipse className="lk-ripple" cx="860" cy="700" rx="40" ry="6" />
-          <ellipse className="lk-ripple lk-d2" cx="1240" cy="790" rx="50" ry="7" />
-          <ellipse className="lk-ripple lk-d3" cx="560" cy="840" rx="46" ry="6" />
         </g>
 
       </g>
@@ -352,14 +347,15 @@ function ResearchIsland({ island, x, y, w, reduced }: { island: Island; x: numbe
       {(lit || done) && (
         <ellipse className={lit && !reduced ? "lk-pulse" : ""} cx={x} cy={y - 8} rx={w * 0.75} ry={34} fill="url(#lk-glow)" opacity={done ? 0.75 : 1} />
       )}
-      <path
-        d={`M ${x - w / 2} ${y + 4} Q ${x - w / 4} ${y - 22} ${x} ${y - 24} Q ${x + w / 3} ${y - 22} ${x + w / 2} ${y + 4} Z`}
-        fill={failed ? "#a9a3b6" : lit || done ? "#a8b39a" : "#a9a6bd"}
-        opacity={failed ? 0.55 : lit || done ? 0.95 : 0.7}
-        style={{ transition: "fill 1.2s ease, opacity 1.2s ease" }}
-      />
-      <circle cx={x - w / 8} cy={y - 26} r={9} fill={lit || done ? "#93a089" : "#a29fb6"} opacity="0.8" style={{ transition: "fill 1.2s ease" }} />
-      <path d={`M ${x - w / 2 + 6} ${y + 2} Q ${x} ${y + 8} ${x + w / 2 - 6} ${y + 2}`} stroke="#f2e7de" strokeWidth="2" fill="none" opacity="0.6" />
+      {/* The plate already paints the far islands; research only tints them with a soft wash. */}
+      {(lit || done || failed) && (
+        <ellipse
+          cx={x} cy={y - 8} rx={w * 0.55} ry={16}
+          fill={failed ? "#8f8aa3" : "#a3b99a"}
+          opacity={failed ? 0.35 : 0.55}
+          style={{ filter: "blur(5px)", mixBlendMode: "multiply", transition: "fill 1.2s ease, opacity 1.2s ease" }}
+        />
+      )}
     </g>
   );
 }

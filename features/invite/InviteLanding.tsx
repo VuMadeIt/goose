@@ -131,19 +131,22 @@ export function InviteLanding({ token }: { token: string }) {
     body = (
       <div className="relative z-10 w-full max-w-lg space-y-4">
         <Envelope open>
-          <p className="text-xs uppercase tracking-wider text-ui-muted">{view.senderLabel}</p>
-          <p className="mt-1 text-sm font-medium text-moss-accent">Reached you through {view.forwarderFirstName}</p>
-          <p className="mt-4 whitespace-pre-wrap text-lg leading-relaxed">{view.messageBody}</p>
-          <p className="mt-4 text-xs text-ui-muted">Open for replies until {new Date(view.expiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}.</p>
-        </Envelope>
-        <div className="paper rounded-2xl p-4">
+          <p className="text-xs uppercase tracking-[0.14em] text-ui-muted">{view.senderLabel}</p>
+          <p className="mt-1 font-display text-2xl text-moss-accent">Reached you through {view.forwarderFirstName}</p>
+          <hr className="mx-auto my-4 w-2/3 border-[#e3d3b8]" />
+          <p className="whitespace-pre-wrap font-display text-lg italic leading-relaxed">{view.messageBody}</p>
           {stage === "revealed" && (view.canReply ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <button disabled={busy} onClick={startReply} className="paper-btn paper-btn-teal px-5 py-2">Reply</button>
+            <div className="mt-5 flex items-center justify-center gap-5">
+              <button disabled={busy} onClick={startReply} className="paper-btn px-7 py-2 text-base">Reply</button>
               <button onClick={() => setStage("passed")} className="text-sm text-ui-muted underline">Pass</button>
-              <button onClick={() => setShowHow((s) => !s)} className="ml-auto text-xs text-ui-muted underline">How this works</button>
             </div>
-          ) : <p className="text-sm text-ui-muted">Replies are closed for this message.</p>)}
+          ) : <p className="mt-4 text-sm text-ui-muted">Replies are closed for this message.</p>)}
+          <p className="mt-4 text-xs text-ui-muted">
+            Open for replies until {new Date(view.expiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}.
+            {stage === "revealed" && <> <button onClick={() => setShowHow((s) => !s)} className="underline">How this works</button></>}
+          </p>
+        </Envelope>
+        {(stage !== "revealed" || line || showHow) && <div className="paper rounded-2xl p-4">
           {stage === "verify" && <GuestVerify onVerified={() => void redeemThenCompose()} />}
           {stage === "compose" && (
             <form onSubmit={sendReply} className="space-y-2">
@@ -168,7 +171,7 @@ export function InviteLanding({ token }: { token: string }) {
           )}
           {line && <p role="alert" className="mt-2 text-sm text-red-800">{line}</p>}
           {showHow && <div className="mt-3"><HowItWorks forwarder={view.forwarderFirstName} /></div>}
-        </div>
+        </div>}
       </div>
     );
   }

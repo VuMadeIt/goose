@@ -28,7 +28,7 @@ export function Envelope({ open, children }: { open: boolean; children: React.Re
           initial={still ? false : { opacity: 0, y: 30, rotateX: -12 }}
           animate={{ opacity: 1, y: 0, rotateX: 0 }}
           transition={{ duration: still ? 0 : 0.7, ease: "easeOut" }}
-          className="paper rounded-2xl p-6 text-left"
+          className="paper-torn px-8 py-7 text-center"
         >
           {children}
         </motion.div>

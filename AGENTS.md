@@ -119,8 +119,8 @@ Every screen uses the same look: a **watercolor world** behind **cut-paper UI**.
 - Headings and the goose's lines: Alice (`font-display`). Body and UI: Funnel Sans (`font-sans`).
 - Text over the scene uses `.scene-text` (white with the soft drop shadow from the home headline).
 
-**Island signs**
-- Interests without a drawn prop share one signpost per island: at most 2 planks, each up to 2 left-aligned lines, with a carved topic symbol (`GLYPHS` in `features/world/islands/art.tsx`). Add a symbol there for a new topic instead of making signs wider.
+**Islands**
+- Island paintings are raster sprites in `assets/world/islands/`. Interests show as up to 3 painted props per island (`assets/world/islands/props/`), no signs. Bridges are drawn only for real connections and run grass to grass.
 
 **Accessibility**
 - Keep visible focus rings (`focus-visible:outline-deep-water`), 4.5:1 text contrast on paper, and `prefers-reduced-motion` stills.

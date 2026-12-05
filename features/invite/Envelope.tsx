@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 export function Envelope({ open, children }: { open: boolean; children: React.ReactNode }) {
   const still = useReducedMotion();
   return (
-    <div className="relative mx-auto w-full max-w-md" style={{ perspective: 800 }}>
+    <div className="relative mx-auto w-full max-w-lg" style={{ perspective: 800 }}>
       <AnimatePresence initial={false}>
         {!open && (
           <motion.div

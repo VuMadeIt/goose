@@ -89,12 +89,16 @@ export function Conversation({
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return (
     <section aria-label={`Conversation with ${title}`} className="flex h-full min-h-80 flex-col text-sm">
-      <header className="flex items-center gap-2 border-b border-ui-muted/20 pb-2">
-        {onBack && <button onClick={onBack} className="rounded px-1 text-ui-muted hover:text-ui-ink" aria-label="Back to inbox">←</button>}
-        <h3 className="flex-1 truncate font-display text-2xl">{title}</h3>
-        {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-chip px-2.5 py-0.5 text-xs">Connect</button>}
-        <button onClick={() => setReporting((r) => !r)} className="text-xs text-ui-muted underline">Report</button>
-        {!closed && <button onClick={() => action("block", {}, "Blocked. Neither of you can send new messages.")} className="text-xs text-ui-muted underline">Block</button>}
+      <header className="border-b border-ui-muted/20 pb-3">
+        <div className="flex items-center gap-2">
+          {onBack && <button onClick={onBack} className="rounded px-1 text-lg text-ui-muted hover:text-ui-ink" aria-label="Back to inbox">←</button>}
+          <h3 className="flex-1 truncate font-display text-3xl">{title}</h3>
+          {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-chip px-3 py-1 text-xs">Connect</button>}
+        </div>
+        <div className={`mt-1 flex gap-4 text-sm text-ui-muted ${onBack ? "pl-7" : ""}`}>
+          <button onClick={() => setReporting((r) => !r)} className="underline hover:text-ui-ink">Report</button>
+          {!closed && <button onClick={() => action("block", {}, "Blocked. Neither of you can send new messages.")} className="underline hover:text-ui-ink">Block</button>}
+        </div>
       </header>
       {reporting && (
         <form onSubmit={(e) => { e.preventDefault(); void action("report", { reason }, "Thanks. We'll take a look."); setReporting(false); setReason(""); }} className="flex gap-2 py-2">
@@ -103,7 +107,7 @@ export function Conversation({
           <button disabled={!reason.trim()} className="paper-btn paper-btn-cream px-2.5 py-1 disabled:opacity-40">Send report</button>
         </form>
       )}
-      <ol className="flex-1 space-y-2 overflow-y-auto py-3" aria-live="polite">
+      <ol className="flex-1 space-y-3 overflow-y-auto py-4" aria-live="polite">
         {bottleBody && (
           // The goose message this chat answers, so the first reply reads in context.
           <li className="mx-auto max-w-[92%] rounded-2xl border-2 border-dashed border-[#dcc6a4] px-4 py-3 text-center">
@@ -116,9 +120,9 @@ export function Conversation({
           const me = m.sender.id === mine;
           return (
             <li key={m.id} className={`flex items-end gap-2 ${me ? "justify-end" : "justify-start"}`}>
-              {!me && <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-lavender-haze font-display text-sm text-ui-ink">{title.trim().charAt(0).toUpperCase()}</span>}
-              <div className={`max-w-[78%] rounded-2xl px-3 py-2 ${me ? "rounded-br-md bg-deep-water text-goose-cream" : "paper-flat rounded-bl-md text-ui-ink"}`}>
-                <p className="whitespace-pre-wrap break-words">{m.body}</p>
+              {!me && <GooseAvatar />}
+              <div className={`max-w-[78%] rounded-[1.25rem] px-4 py-2.5 ${me ? "rounded-br-sm bg-[#3e7176] text-goose-cream" : "paper-flat rounded-bl-sm text-ui-ink"}`}>
+                <p className="whitespace-pre-wrap break-words font-display text-base leading-snug">{m.body}</p>
                 <p className={`mt-0.5 text-[10px] ${me ? "text-white/70" : "text-ui-muted"}`}><time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>
               </div>
             </li>
@@ -126,8 +130,8 @@ export function Conversation({
         })}
         {pending.map((p) => (
           <li key={p.nonce} className="flex justify-end">
-            <div className="max-w-[78%] rounded-2xl rounded-br-md bg-deep-water/60 px-3 py-2 text-goose-cream">
-              <p className="whitespace-pre-wrap break-words">{p.body}</p>
+            <div className="max-w-[78%] rounded-[1.25rem] rounded-br-sm bg-deep-water/60 px-4 py-2.5 text-goose-cream">
+              <p className="whitespace-pre-wrap break-words font-display text-[15px] leading-snug">{p.body}</p>
               <p className="mt-0.5 text-[10px] text-white/80">
                 {p.state === "sending" ? "Sending…" : <>Not sent. <button onClick={() => deliver(p)} className="underline">Retry</button></>}
               </p>
@@ -145,11 +149,24 @@ export function Conversation({
           <textarea
             id={`compose-${conversationId}`} rows={1} maxLength={4000} value={draft} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(e); } }}
-            placeholder="Write a message" className="min-w-0 flex-1 resize-none paper-field rounded-2xl px-3 py-2"
+            placeholder="Write a message…" className="min-w-0 flex-1 resize-none paper-field rounded-2xl px-4 py-2.5 font-display text-[15px]"
           />
-          <button disabled={!draft.trim()} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-40">Send</button>
+          <button disabled={!draft.trim()} className="paper-btn paper-btn-teal px-5 py-2.5 font-display text-base font-normal disabled:opacity-40">Send</button>
         </form>
       )}
     </section>
+  );
+}
+
+/** The goose that carried this conversation, as a small painted avatar. */
+function GooseAvatar() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 40 40" className="size-10 shrink-0 rounded-full ring-2 ring-[#fbf6ec]">
+      <circle cx="20" cy="20" r="20" fill="#a9c1d9" />
+      <path d="M 12 40 Q 10 26 17 18 Q 18 9 24 9 Q 29 9 29 15 Q 29 21 24 26 Q 22 31 26 40 Z" fill="#fbf7f0" />
+      <path d="M 28 13.5 L 34 15 L 28 17 Z" fill="#e5a05e" />
+      <circle cx="25.2" cy="13.6" r="1.3" fill="#34464a" />
+      <path d="M 14 34 Q 17 30 22 31" stroke="#d6cce6" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
   );
 }

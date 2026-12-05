@@ -129,16 +129,17 @@ export function InviteLanding({ token }: { token: string }) {
     );
   } else {
     body = (
-      <div className="relative z-10 w-full max-w-lg space-y-4">
+      <div className="relative z-10 w-full max-w-3xl space-y-5">
+        <h1 className="scene-text text-center font-display text-4xl sm:text-5xl">A stray goose has come to find you.</h1>
         <Envelope open>
           <p className="text-xs uppercase tracking-[0.14em] text-ui-muted">{view.senderLabel}</p>
-          <p className="mt-1 font-display text-2xl text-moss-accent">Reached you through {view.forwarderFirstName}</p>
+          <p className="mt-1 font-display text-3xl text-moss-accent">Reached you through {view.forwarderFirstName}</p>
           <hr className="mx-auto my-4 w-2/3 border-[#e3d3b8]" />
-          <p className="whitespace-pre-wrap font-display text-lg italic leading-relaxed">{view.messageBody}</p>
+          <p className="whitespace-pre-wrap font-display text-xl italic leading-relaxed">{view.messageBody}</p>
           {stage === "revealed" && (view.canReply ? (
             <div className="mt-5 flex items-center justify-center gap-5">
-              <button disabled={busy} onClick={startReply} className="paper-btn px-7 py-2 text-base">Reply</button>
-              <button onClick={() => setStage("passed")} className="text-sm text-ui-muted underline">Pass</button>
+              <button disabled={busy} onClick={startReply} className="paper-btn bg-sunset-apricot px-10 py-2.5 font-display text-xl font-normal text-ui-ink hover:bg-[#eeab88]">Reply</button>
+              <button onClick={() => setStage("passed")} className="font-display text-lg text-ui-muted underline">Pass</button>
             </div>
           ) : <p className="mt-4 text-sm text-ui-muted">Replies are closed for this message.</p>)}
           <p className="mt-4 text-xs text-ui-muted">

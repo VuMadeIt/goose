@@ -19,7 +19,7 @@
   --ui-muted: #637471;
 
   --activity-rail-width: 56px;
-  --workspace-panel-width: 340px;
+  --workspace-panel-width: clamp(340px, 32vw, 460px);
 }
 
 @theme inline {
@@ -157,11 +157,11 @@ body {
   .paper-stack::after {
     content: "";
     position: absolute;
-    inset: 7px -7px -9px 7px;
+    inset: 9px -9px -12px 9px;
     z-index: -2;
-    background-color: #ece0c8;
+    background-color: #e9dcc2;
     background-image: var(--paper-grain);
-    transform: rotate(1.1deg);
+    transform: rotate(1.4deg);
     -webkit-mask: var(--torn-mask-2) center / 100% 100% no-repeat;
     mask: var(--torn-mask-2) center / 100% 100% no-repeat;
   }

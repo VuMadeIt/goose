@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
-import { AMBIENCE_CSS, Clouds } from "../Ambience";
+import { AMBIENCE_CSS, Clouds, Flock } from "../Ambience";
 import { NATURE_CSS, NatureDefs } from "../art/nature";
 import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
@@ -122,11 +122,11 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     const panel = rightPanel && !!el && el.clientWidth >= 768;
     // Narrow screens put the card along the bottom (at most 60% of the screen): fit the islands above it.
     const sheet = rightPanel && !!el && el.clientWidth < 768 && el.clientHeight > 0;
-    const top = 240;
-    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 140;
-    const room = panel ? vw * 0.5 : vw - 160;
+    const top = 236;
+    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 175;
+    const room = panel ? vw * 0.5 : vw - 70;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
-    const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.05, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));
+    const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.15, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));
     const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
     const midY = sheet ? (top + bottom) / 2 : 525;
     const t = setTimeout(() => setCam({ x: midX - cx * z, y: midY - cy * z, z }), 0);
@@ -202,6 +202,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             </clipPath>
             <g clipPath="url(#is-skyclip)">
               <Clouds />
+              <Flock />
             </g>
           </g>
           <Sea reduced={reduced} />
@@ -229,7 +230,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             >
               <Island spot={s} selected={selected === s.key} researching={researching(s)} reduced={reduced}>
                 {s.kind === "me" && (
-                  <g transform={`translate(${s.r * 0.42} ${s.r * SQUASH * 0.15}) scale(0.4)`}>
+                  <g transform={`translate(${s.r * 0.42} ${s.r * SQUASH * 0.15}) scale(0.5)`}>
                     <Goose mode={anyResearch ? "listening" : "idle"} standing carrying={false} moving={false} reduced={reduced} />
                   </g>
                 )}
@@ -247,7 +248,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </div>
 
       {/* legend */}
-      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} paper-flat px-3 py-2 text-xs text-ui-ink`}>
+      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} paper-flat px-3.5 py-2.5 font-display text-sm text-ui-ink`}>
         <p className="flex items-center gap-2"><span className="inline-block h-1.5 w-6 rounded bg-[#c69a78]" /> Bridge: you&apos;re friends</p>
         {islands.some((i) => i.kind === "mutual") && (
           <p className="mt-1 flex items-center gap-2"><span className="inline-block h-1 w-6 rounded bg-[#e2c3a0]" /> Footbridge: someone you know off Goose</p>

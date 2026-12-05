@@ -68,7 +68,7 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
     }
   }
 
-  const shell = bare ? "space-y-3 text-sm" : "paper space-y-3 rounded-2xl p-4 text-sm";
+  const shell = bare ? "space-y-4 font-display text-lg" : "paper space-y-3 rounded-2xl p-4 text-sm";
   const dismiss = onDismiss && <button onClick={onDismiss} className="text-xs text-ui-muted underline">Done</button>;
   if (declined) return <div className={shell}><p>No problem. {view.senderFirstName} will just see that it wasn&apos;t passed on, with no reason.</p>{dismiss}</div>;
 
@@ -90,16 +90,16 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
 
   return (
     <div className={shell}>
-      <h3 className={`font-display ${bare ? "text-4xl leading-tight" : "text-xl"}`}>Can you pass this on?</h3>
+      <h3 className={`font-display ${bare ? "text-center text-5xl leading-tight" : "text-xl"}`}>Can you pass this on?</h3>
       <p className={bare ? "text-base" : "text-ui-muted"}>{view.senderFirstName} sent a goose looking for someone who&apos;d get this:</p>
-      <blockquote className="whitespace-pre-wrap paper-flat rounded-lg border-l-4 border-sunset-apricot px-3 py-2 italic">{view.messageBody}</blockquote>
+      <blockquote className={`whitespace-pre-wrap paper-flat border-l-4 border-sunset-apricot italic ${bare ? "rounded-xl px-5 py-4 text-xl shadow-[0_2px_6px_rgb(120_90_60/0.12)]" : "rounded-lg px-3 py-2"}`}>{bare ? `“${view.messageBody}”` : view.messageBody}</blockquote>
       {view.suggestions.length > 0 && (
         <fieldset className="space-y-1.5">
           <legend className={`mb-1.5 ${bare ? "text-base" : "font-medium"}`}>Goose thinks they might be in your circle</legend>
           {view.suggestions.map((s) => (
-            <label key={s.candidateRowId} className="flex items-center gap-2 paper-flat rounded-xl px-3 py-2">
-              <input type="checkbox" className="size-4 accent-deep-water" checked={!!known[s.candidateRowId]} onChange={(e) => setKnown((k) => ({ ...k, [s.candidateRowId]: e.target.checked }))} />
-              <span>I know <b>{s.label}</b></span>
+            <label key={s.candidateRowId} className={`flex items-center paper-flat ${bare ? "gap-3 rounded-2xl px-4 py-3 text-xl" : "gap-2 rounded-xl px-3 py-2"}`}>
+              <input type="checkbox" className={`${bare ? "size-5" : "size-4"} accent-deep-water`} checked={!!known[s.candidateRowId]} onChange={(e) => setKnown((k) => ({ ...k, [s.candidateRowId]: e.target.checked }))} />
+              {bare ? <span><span className="sr-only">I know </span>{s.label}</span> : <span>I know <b>{s.label}</b></span>}
             </label>
           ))}
         </fieldset>
@@ -111,14 +111,14 @@ export function ForwardCard({ view, fref, forwarderFirstName, profileId, onActed
           <span className="text-xs text-ui-muted">Only you see this note.</span>
         </label>
       ) : (
-        <button onClick={() => setAddExtra(true)} className="text-xs underline">Someone else fits better</button>
+        <button onClick={() => setAddExtra(true)} className={`${bare ? "text-base" : "text-xs"} underline`}>Someone else fits better</button>
       )}
       {error && <p role="alert" className="text-red-800">{error}</p>}
       <div className={`flex flex-wrap items-center gap-2 pt-1 ${bare ? "flex-col" : ""}`}>
-        <button disabled={busy || recipients.length === 0} onClick={accept} className={`paper-btn paper-btn-teal disabled:opacity-40 ${bare ? "px-9 py-2.5 font-display text-xl font-normal" : "px-4 py-2"}`}>Pass it on</button>
-        <button disabled={busy} onClick={decline} className="rounded-lg px-3 py-2 text-ui-muted underline">Not this time</button>
+        <button disabled={busy || recipients.length === 0} onClick={accept} className={`paper-btn paper-btn-teal ${bare ? "px-12 py-3 font-display text-2xl font-normal disabled:opacity-70" : "px-4 py-2 disabled:opacity-40"}`}>Pass it on</button>
+        <button disabled={busy} onClick={decline} className={`rounded-lg px-3 py-2 text-ui-muted underline ${bare ? "text-lg" : ""}`}>Not this time</button>
       </div>
-      <p className={`text-xs text-ui-muted ${bare ? "text-center italic" : ""}`}>Only confirm people you actually know. You&apos;re the trusted link.</p>
+      <p className={`text-ui-muted ${bare ? "text-center text-sm italic" : "text-xs"}`}>Only confirm people you actually know. You&apos;re the trusted link.</p>
     </div>
   );
 }

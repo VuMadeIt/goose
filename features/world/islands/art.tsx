@@ -33,7 +33,7 @@ export function blob(r: number, seed: number, points = 12, wobble = 0.09): strin
   return `${d} Z`;
 }
 
-const HUT_COLORS = ["#c7a3c9", "#f2b99a", "#9fbf9a", "#e7a3a6", "#a9c1d9"];
+const HUT_COLORS = ["#eadccb", "#e3d3c4", "#e6dde8", "#dde3ea", "#efdcc5"];
 
 type IslandProps = {
   spot: IslandSpot;
@@ -67,6 +67,22 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
     const k = 0.3 + rand() * 0.45;
     return { x: Math.cos(a) * r * k, y: Math.sin(a) * r * k * SQUASH, c: ["#f6c6cf", "#fff4dc", "#f2b99a", "#d9c2ec"][Math.floor(rand() * 4)] };
   });
+  const ry = r * SQUASH * 1.1;
+  const crackCount = Math.max(5, Math.round(r / 18));
+  const cracks = Array.from({ length: crackCount }, (_, i) => {
+    const a = Math.PI * (0.1 + (0.8 * (i + 0.5)) / crackCount);
+    const rim = Math.sin(a) * ry;
+    return { x: Math.cos(a) * r * 0.97, y0: rim + depth * (0.12 + rand() * 0.12), y1: rim + depth * (0.5 + rand() * 0.35), j: (rand() - 0.5) * 6 };
+  });
+  const tufts = Array.from({ length: 16 }, (_, i) => {
+    const a = Math.PI * (0.04 + (0.92 * i) / 15);
+    return { x: Math.cos(a) * r * 0.84, y: Math.sin(a) * r * 0.84 * SQUASH * 1.1 - 2, r: 3 + r * 0.03 + rand() * 2 };
+  });
+  const blades = Array.from({ length: Math.round(r / 12) }, () => {
+    const a = rand() * Math.PI * 2;
+    const k = 0.2 + rand() * 0.55;
+    return { x: Math.cos(a) * r * k, y: Math.sin(a) * r * k * SQUASH };
+  });
   // Interests with a drawn prop show as objects; the rest share one signpost with stacked planks,
   // so labels never overlap each other or the neighbouring props.
   const shown = spot.interests.slice(0, found ? 2 : 3);
@@ -92,16 +108,31 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       {/* water shadow and foam */}
       <ellipse cx="4" cy={depth + 10} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" />
       <path d={blob(r * 1.1, seed + 0.07)} transform={`translate(0 ${depth + 2})`} fill="none" stroke="#f7fbf8" strokeWidth="2.5" opacity="0.5" className={reduced ? "" : "is-foam"} />
-      {/* cliff: the top shape extruded down, darker with depth */}
+      {/* cliff: the top shape extruded down, sandstone darkening with depth */}
       {Array.from({ length: Math.ceil(depth / 4) + 1 }, (_, i) => {
         const y = depth - i * 4;
         const t = i / Math.ceil(depth / 4);
-        return <path key={i} d={top} transform={`translate(0 ${Math.max(0, y)})`} fill={found ? mix("#8f86a8", "#b7aecb", t) : mix("#a47b5a", "#dcb68b", t)} />;
+        return <path key={i} d={top} transform={`translate(0 ${Math.max(0, y)})`} fill={found ? mix("#8a81a3", "#b9b0cc", t) : mix("#b58459", "#efd09f", t)} />;
       })}
-      <path d={top} transform={`translate(0 ${depth * 0.55})`} fill="none" stroke={found ? "#c9c0da" : "#efd3ab"} strokeWidth="2.5" opacity="0.7" />
+      {/* the sun is to the right: the left of the cliff falls into soft shade */}
+      <path d={top} transform={`translate(0 ${depth})`} fill="url(#is-cliff-shade)" />
+      <path d={top} transform={`translate(0 ${depth * 0.5})`} fill="url(#is-cliff-shade)" opacity="0.7" />
+      {/* rock strata and cracks on the front face */}
+      {[0.32, 0.58, 0.84].map((k, i) => (
+        <path key={k} d={top} transform={`translate(0 ${(depth * k).toFixed(1)}) scale(0.985)`} fill="none" stroke={found ? "#7d7496" : "#9b6d48"} strokeWidth={1.8 - i * 0.3} strokeDasharray={`${22 + i * 9} 8 ${10 + i * 4} 5`} strokeLinecap="round" opacity="0.32" />
+      ))}
+      {cracks.map((c, i) => (
+        <path key={i} d={`M ${c.x.toFixed(1)} ${c.y0.toFixed(1)} q ${c.j.toFixed(1)} ${((c.y1 - c.y0) / 2).toFixed(1)} 0 ${(c.y1 - c.y0).toFixed(1)}`} stroke={found ? "#766d90" : "#8f6342"} strokeWidth="1.4" fill="none" strokeLinecap="round" opacity="0.42" />
+      ))}
+      {cracks.filter((_, i) => i % 2).map((c, i) => (
+        <path key={i} d={`M ${(c.x + 4).toFixed(1)} ${(c.y0 + 2).toFixed(1)} q 8 -2 14 1`} stroke="#fff0d6" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.45" />
+      ))}
       {/* sandy rim, grass top, sunlit highlight */}
       <path d={top} fill={found ? "#ece3ef" : "#f3dfc1"} />
+      {/* grass tufts spill over the sandy rim */}
+      {tufts.map((t, i) => <circle key={i} cx={t.x.toFixed(1)} cy={t.y.toFixed(1)} r={t.r.toFixed(1)} fill={found ? "#9fb39c" : "#86b25c"} />)}
       <path d={grass} transform="translate(0 -3)" fill={grassFill} />
+      {blades.map((b, i) => <path key={i} d={`M ${b.x.toFixed(1)} ${b.y.toFixed(1)} l 1.6 -4.5 l 1.6 4.5 m 1.5 0 l 1.4 -3.4`} stroke={found ? "#93a98f" : "#6f9c4f"} strokeWidth="1.2" fill="none" strokeLinecap="round" opacity="0.7" />)}
       <path d={blob(r * 0.5, seed + 0.31, 10, 0.12)} transform={`translate(${-r * 0.18} ${-r * 0.12})`} fill="#fff6dc" opacity="0.22" />
       <path d={grass} transform="translate(0 -3)" fill="none" stroke="#fff3dd" strokeWidth="2" opacity="0.35" />
 
@@ -118,8 +149,11 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
       </g>
 
-      {kind === "me" && <Cottage x={-8} y={-r * 0.12} />}
-      {(kind === "friend" || kind === "mutual") && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} />}
+      {kind === "me" && <Cottage x={-8} y={-r * 0.12}><Smoke x={26} y={-82} reduced={reduced} /></Cottage>}
+      {(kind === "friend" || kind === "mutual") && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} reduced={reduced} seed={seed} />}
+      {!found && Array.from({ length: kind === "me" ? 2 : seed > 0.45 ? 1 : 0 }, (_, i) => (
+        <Butterfly key={i} x={(i ? -1 : 1) * r * (0.3 + seed * 0.2)} y={-r * SQUASH * (0.1 + i * 0.25)} color={["#f6c6cf", "#fff1c9", "#d9c2ec"][(i + Math.floor(seed * 3)) % 3]} delay={seed * 9 + i * 3} reduced={reduced} />
+      ))}
       {found && <Lantern x={-r * 0.05} y={-r * 0.1} lit={!!spot.strong} reduced={reduced} />}
 
       {props.map((p, i) => {
@@ -131,7 +165,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       {signs.length > 0 && <Signpost x={props.length ? r * 0.3 : r * 0.05} y={r * SQUASH * 0.5} labels={signs} />}
 
       {children}
-      <NamePlate y={depth + 26} label={spot.label} kind={kind} />
+      <NamePlate y={ry + depth * 0.32} label={spot.label} kind={kind} />
     </g>
   );
 }
@@ -198,14 +232,15 @@ function Signpost({ x, y, labels }: { x: number; y: number; labels: string[] }) 
         const textTop = top + ph / 2 - ((lines.length - 1) * 8.5) / 2 + 2.6;
         return (
           <g key={i}>
-            <path d={`M 2 ${top} H ${w} L ${w + 5} ${top + ph / 2} L ${w} ${top + ph} H 2 Z`} fill={i % 2 ? "#f6dccd" : "#f2b99a"} />
+            <path d={`M 2 ${top} H ${w} L ${w + 5} ${top + ph / 2} L ${w} ${top + ph} H 2 Z`} fill={i % 2 ? "#c99463" : "#d4a172"} stroke="#8f6342" strokeWidth="0.8" />
+            <path d={`M 4 ${top + 2.5} H ${w - 2}`} stroke="#f1cfa3" strokeWidth="1" opacity="0.6" />
             {/* carved symbol: dark groove with a light lower edge */}
             <g transform={`translate(10 ${top + ph / 2}) scale(0.78)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d={glyph} stroke="#fff3e6" strokeWidth="1.6" opacity="0.7" transform="translate(0.5 0.6)" />
-              <path d={glyph} stroke="#8a5a40" strokeWidth="1.4" />
+              <path d={glyph} stroke="#f3d3a8" strokeWidth="1.6" opacity="0.7" transform="translate(0.5 0.6)" />
+              <path d={glyph} stroke="#5e3b26" strokeWidth="1.4" />
             </g>
             {lines.map((l, j) => (
-              <text key={j} x="18" y={textTop + j * 8.5} fontSize="7.5" fontWeight="650" fill="var(--ui-ink)">
+              <text key={j} x="18" y={textTop + j * 8.5} fontSize="7.5" fontWeight="650" fill="#3f2a1c">
                 {l}
               </text>
             ))}
@@ -223,17 +258,18 @@ function mix(a: string, b: string, t: number) {
 }
 
 function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandSpot["kind"] }) {
-  const text = label.length > 30 ? `${label.slice(0, 29)}…` : label;
-  const fs = kind === "found" ? 15 : 14;
-  const w = Math.max(70, text.length * fs * 0.56 + 28);
-  const fill = kind === "found" ? "#f1eaf6" : "#f8f0de";
+  const short = label.length > 30 ? `${label.slice(0, 29)}…` : label;
+  const text = kind === "me" ? `${short} (you)` : short;
+  const fs = kind === "me" ? 21 : kind === "found" ? 18 : 19;
+  const w = Math.max(86, text.length * fs * 0.5 + 36);
+  const fill = kind === "found" ? "#f4eef8" : "#fffaf0";
   // A cut-paper tag: a darker sheet offset below, then the cream tag with a thin edge.
   return (
     <g transform={`translate(0 ${y})`}>
-      <rect x={-w / 2 + 1.5} y="-11.5" width={w} height="28" rx="8" fill={kind === "found" ? "#b9acd0" : "#c9a985"} opacity="0.75" />
-      <rect x={-w / 2} y="-14" width={w} height="28" rx="8" fill={fill} stroke={kind === "found" ? "#d6cce6" : "#e4d3b6"} strokeWidth="1" />
-      <text y="5" textAnchor="middle" fontSize={fs + 1} className="font-display" fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
-        {kind === "me" ? `${text} (you)` : text}
+      <rect x={-w / 2 + 1.5} y={-fs * 0.85 + 3} width={w} height={fs * 1.7} rx={fs * 0.6} fill={kind === "found" ? "#a99cc4" : "#8f6a4a"} opacity="0.45" />
+      <rect x={-w / 2} y={-fs * 0.85} width={w} height={fs * 1.7} rx={fs * 0.6} fill={fill} stroke={kind === "found" ? "#cbbfe0" : "#d8c09a"} strokeWidth="1.3" />
+      <text y={fs * 0.34} textAnchor="middle" fontSize={fs} className="font-display" fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
+        {text}
       </text>
     </g>
   );
@@ -248,7 +284,7 @@ export function Tree({ x, y, s, fruit, reduced, delay }: { x: number; y: number;
 }
 
 /** Your home: a small cottage with a warm window. */
-function Cottage({ x, y }: { x: number; y: number }) {
+function Cottage({ x, y, children }: { x: number; y: number; children?: ReactNode }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <ellipse cx="6" cy="2" rx="50" ry="12" fill="#4f7d5a" opacity="0.25" />
@@ -260,6 +296,7 @@ function Cottage({ x, y }: { x: number; y: number }) {
       <path d="M -8 -66 L 16 -76 L 44 -46 L 20 -36 Z" fill="#d9958f" />
       <path d="M -36 -36 L -8 -66 L 20 -36" stroke="#c07f7d" strokeWidth="3" fill="none" strokeLinejoin="round" />
       <rect x="22" y="-80" width="8" height="14" rx="2" fill="#b07e66" />
+      {children}
       {/* door, window, step */}
       <rect x="-24" y="-24" width="13" height="24" rx="6" fill="#a97f62" />
       <circle cx="-14" cy="-12" r="1.4" fill="#f7d77e" />
@@ -274,16 +311,48 @@ function Cottage({ x, y }: { x: number; y: number }) {
   );
 }
 
-/** A friend's place: a round little hut in their own color. */
-function Hut({ x, y, color }: { x: number; y: number; color: string }) {
+/** A friend's place: a small white cottage with a roof in their own color. */
+function Hut({ x, y, color, reduced, seed }: { x: number; y: number; color: string; reduced: boolean; seed: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="4" cy="2" rx="34" ry="9" fill="#4f7d5a" opacity="0.25" />
-      <path d="M -26 0 Q -26 -30 0 -34 Q 26 -30 26 0 Z" fill="#fbf1e3" />
-      <path d="M -32 -22 Q 0 -66 32 -22 Q 0 -30 -32 -22 Z" fill={color} />
-      <path d="M -32 -22 Q 0 -30 32 -22" stroke="#00000022" strokeWidth="3" fill="none" />
-      <path d="M -8 0 V -14 A 8 8 0 0 1 8 -14 V 0 Z" fill="#a97f62" />
-      <circle cx="0" cy="-50" r="3" fill="#fff4dc" />
+      <ellipse cx="6" cy="2" rx="36" ry="9" fill="#4f7d5a" opacity="0.25" />
+      <path d="M 12 0 L 28 -7 L 28 -31 L 12 -25 Z" fill="#e8dccd" />
+      <rect x="-20" y="-27" width="32" height="27" rx="2" fill="#fcf5ea" />
+      <path d="M -25 -25 L -4 -48 L 17 -25 Z" fill={color} stroke="#b39a83" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M -4 -48 L 12 -54 L 33 -31 L 17 -25 Z" fill={color} />
+      <path d="M -4 -48 L 12 -54 L 33 -31 L 17 -25 Z" fill="#3a2a40" opacity="0.14" />
+      <path d="M -25 -25 L -4 -48 L 17 -25" stroke="#fff6ea" strokeWidth="1.6" fill="none" opacity="0.5" strokeLinejoin="round" />
+      <rect x="18" y="-58" width="6" height="11" rx="1.5" fill="#b07e66" />
+      <Smoke x={21} y={-60} reduced={reduced} delay={seed * 4} />
+      <path d="M -12 0 V -11 A 5.5 5.5 0 0 1 -1 -11 V 0 Z" fill="#a97f62" />
+      <rect x="3" y="-19" width="7" height="7" rx="1.5" fill="#ffd9a0" />
+    </g>
+  );
+}
+
+/** Three soft puffs drifting up from a chimney. */
+function Smoke({ x, y, reduced, delay = 0 }: { x: number; y: number; reduced: boolean; delay?: number }) {
+  if (reduced) return null;
+  return (
+    <g transform={`translate(${x} ${y})`} fill="#f7efe6">
+      {[0, 1, 2].map((i) => (
+        <circle key={i} r={4 + i} className="is-smoke" style={{ animationDelay: `${-(delay + i * 1.6)}s` }} />
+      ))}
+    </g>
+  );
+}
+
+/** A butterfly flitting around a small loop over the grass. */
+function Butterfly({ x, y, color, delay, reduced }: { x: number; y: number; color: string; delay: number; reduced: boolean }) {
+  return (
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+      <g className={reduced ? "" : "is-flit"} style={{ animationDelay: `${-delay}s` }}>
+        <g className={reduced ? "" : "is-flap"} style={{ animationDelay: `${-delay * 0.37}s` }}>
+          <path d="M 0 0 Q -6 -7 -7 -2 Q -6 2 0 0 Z M 0 0 Q -5 4 -3 6 Q 0 5 0 0 Z" fill={color} />
+          <path d="M 0 0 Q 6 -7 7 -2 Q 6 2 0 0 Z M 0 0 Q 5 4 3 6 Q 0 5 0 0 Z" fill={color} />
+        </g>
+        <path d="M 0 -3 V 4" stroke="#6b5a5a" strokeWidth="1" strokeLinecap="round" />
+      </g>
     </g>
   );
 }
@@ -442,7 +511,9 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
     return (
       <g>
         <path d={curve(0, 0)} stroke="#fff3dd" strokeWidth="10" fill="none" opacity="0.3" strokeLinecap="round" />
-        <path d={curve(0, 0)} stroke={active ? "#ffcf8a" : "#f7c39b"} strokeWidth="4" fill="none" strokeDasharray="1 12" strokeLinecap="round" className={reduced ? "" : "is-flow"} />
+        <g className={reduced ? "" : "is-reveal"}>
+          <path d={curve(0, 0)} stroke={active ? "#ffcf8a" : "#f7c39b"} strokeWidth="4" fill="none" strokeDasharray="1 12" strokeLinecap="round" className={reduced ? "" : "is-flow"} />
+        </g>
         {[0.28, 0.52, 0.76].map((t) => {
           const p = at(t);
           return (
@@ -472,29 +543,40 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
     );
   }
 
-  const planks = Math.max(6, Math.floor(len / 15));
-  const half = 13;
+  const planks = Math.max(6, Math.floor(len / 13));
+  const half = 14;
   const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const posts = [0.03, 0.27, 0.5, 0.73, 0.97];
   return (
     <g>
-      <path d={curve(4, 10)} stroke="#2f5f6a" strokeWidth={half * 1.8} fill="none" opacity="0.18" strokeLinecap="round" />
+      <path d={curve(5, 14)} stroke="#2f5f6a" strokeWidth={half * 1.9} fill="none" opacity="0.2" strokeLinecap="round" />
       {/* under-beams */}
-      <path d={curve(nx * (half - 2), ny * (half - 2) + 3)} stroke="#8a6450" strokeWidth="4" fill="none" />
-      <path d={curve(-nx * (half - 2), -ny * (half - 2) + 3)} stroke="#8a6450" strokeWidth="4" fill="none" />
+      <path d={curve(nx * (half - 2), ny * (half - 2) + 3)} stroke="#6e4a33" strokeWidth="4.5" fill="none" />
+      <path d={curve(-nx * (half - 2), -ny * (half - 2) + 3)} stroke="#6e4a33" strokeWidth="4.5" fill="none" />
       {Array.from({ length: planks }, (_, i) => {
         const p = at((i + 0.5) / planks);
-        return <rect key={i} x={p.x - 5} y={p.y - half} width="10" height={half * 2} rx="2" fill={i % 2 ? "#c69a78" : "#d2a888"} stroke="#a97f62" strokeWidth="1" transform={`rotate(${angle} ${p.x} ${p.y})`} />;
+        const tone = ["#b9835a", "#a8744e", "#c08d62"][i % 3];
+        return (
+          <g key={i} transform={`rotate(${angle} ${p.x} ${p.y})`}>
+            <rect x={p.x - 4.5} y={p.y - half + 2} width="9" height={half * 2} rx="1.5" fill="#5f3f2b" opacity="0.5" />
+            <rect x={p.x - 4.5} y={p.y - half} width="9" height={half * 2} rx="1.5" fill={tone} stroke="#7d5438" strokeWidth="0.8" />
+            <path d={`M ${p.x - 2} ${p.y - half + 4} V ${p.y + half - 4}`} stroke="#d9a77a" strokeWidth="1" opacity="0.6" />
+          </g>
+        );
       })}
-      {/* rope rails on posts */}
-      {[1, -1].map((side) => (
-        <g key={side}>
-          <path d={curve(nx * half * side, ny * half * side - 12)} stroke="#e9d2b4" strokeWidth="2" fill="none" />
-          {[0.04, 0.5, 0.96].map((t) => {
-            const p = at(t);
-            return <rect key={t} x={p.x + nx * half * side - 2} y={p.y + ny * half * side - 14} width="4" height="15" rx="2" fill="#8f6a52" />;
-          })}
-        </g>
-      ))}
+      {/* rope rails sagging between posts */}
+      {[1, -1].map((side) => {
+        const top = posts.map((t) => { const p = at(t); return { x: p.x + nx * half * side, y: p.y + ny * half * side - 15 }; });
+        return (
+          <g key={side}>
+            {top.slice(1).map((q, i) => {
+              const o = top[i]!;
+              return <path key={i} d={`M ${o.x} ${o.y} Q ${(o.x + q.x) / 2} ${(o.y + q.y) / 2 + 6} ${q.x} ${q.y}`} stroke="#e6d2b0" strokeWidth="2.4" fill="none" strokeLinecap="round" />;
+            })}
+            {top.map((q, i) => <rect key={i} x={q.x - 2.2} y={q.y - 2} width="4.4" height="19" rx="2" fill="#6e4a33" />)}
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -504,12 +586,17 @@ export function IslandDefs() {
   return (
     <defs>
       <linearGradient id="is-grass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#b5d39f" />
-        <stop offset="1" stopColor="#86b07f" />
+        <stop offset="0" stopColor="#bcd986" />
+        <stop offset="1" stopColor="#92bd68" />
       </linearGradient>
       <linearGradient id="is-grass-found" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#c9d8b8" />
         <stop offset="1" stopColor="#a6bba5" />
+      </linearGradient>
+      <linearGradient id="is-cliff-shade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#4a2f3a" stopOpacity="0.22" />
+        <stop offset="0.55" stopColor="#4a2f3a" stopOpacity="0.04" />
+        <stop offset="1" stopColor="#fff1d6" stopOpacity="0.12" />
       </linearGradient>
       <radialGradient id="is-halo">
         <stop offset="0" stopColor="#ffe2b0" stopOpacity="0.85" />
@@ -555,6 +642,14 @@ export const ISLAND_CSS = `
 .is-flow { animation: is-flow 1.4s linear infinite; }
 .is-twinkle { animation: is-twinkle 3.2s ease-in-out infinite; }
 .is-wave { animation: is-wave 7s ease-in-out infinite alternate; }
+.is-smoke { animation: is-smoke 4.8s ease-out infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes is-smoke { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 20% { opacity: .65; } 100% { transform: translate(9px, -30px) scale(1.5); opacity: 0; } }
+.is-flit { animation: is-flit 9s ease-in-out infinite; }
+@keyframes is-flit { 0%,100% { transform: translate(0, 0); } 25% { transform: translate(16px, -10px); } 50% { transform: translate(4px, -20px); } 75% { transform: translate(-14px, -8px); } }
+.is-flap { animation: is-flap .32s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes is-flap { from { transform: scaleX(1); } to { transform: scaleX(.35); } }
+.is-reveal { animation: is-reveal 1.6s ease-out 1 both; }
+@keyframes is-reveal { from { opacity: 0; } to { opacity: 1; } }
 .is-paused *, .is-paused { animation-play-state: paused !important; }
 @keyframes is-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
 @keyframes is-foam { 0%,100% { opacity: .25; } 50% { opacity: .6; } }

@@ -21,8 +21,8 @@ function Loaded({ token, session }: { token: string; session: SessionInfo }) {
 export function ForwardPage({ token }: { token: string }) {
   return (
     <main className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden p-4">
-      <LakeScene />
-      <div className="paper-torn paper-stack relative z-10 w-full max-w-lg space-y-3 px-8 py-7">
+      <LakeScene onDock />
+      <div className="paper-torn paper-stack relative z-10 w-full max-w-xl space-y-3 px-10 py-9">
         <p className="text-xs uppercase tracking-wider text-ui-muted">Goose · a friend needs a hand</p>
         <AccountGate reason="A friend asked you to pass a message on to someone you know. Passing it on needs a quick Goose account, because you're vouching that you really know them.">
           {(s) => <Loaded token={token} session={s} />}

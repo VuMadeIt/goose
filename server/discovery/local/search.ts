@@ -24,6 +24,8 @@ export interface LocalSearchResult {
   excludedExternalIds: string[];
   excludedProfileIds: Id[];
   hasRoutes: boolean;
+  /** refKey(intermediary) → label the sender already knows (friend's name or their own mutual's @handle). */
+  routeLabels: Record<string, string>;
 }
 
 interface Draft {
@@ -111,6 +113,8 @@ export async function searchLocal(input: LocalSearchInput, graph: DiscoveryGraph
     }
   }
 
+  const routeLabels: Record<string, string> = {};
+  for (const d of drafts.values()) for (const { path, label } of d.paths.values()) routeLabels[refKey(path.intermediary)] = label;
   let unknownCount = 0;
   const scored: Candidate[] = [];
   for (const d of drafts.values()) {
@@ -146,6 +150,7 @@ export async function searchLocal(input: LocalSearchInput, graph: DiscoveryGraph
     excludedExternalIds: [...firstExtSet, ...blockedExt],
     excludedProfileIds: [...excluded, ...friendIds, ...blocks],
     hasRoutes: friendIds.length > 0 || firstDegreeExternal.length > 0,
+    routeLabels,
   };
 }
 

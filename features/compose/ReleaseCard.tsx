@@ -81,20 +81,25 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
             {result.candidates.map((c) => {
               const checked = state.selected.includes(c.candidateRowId);
               const full = !checked && state.selected.length >= MAX_RECIPIENTS;
+              const noEvidence = c.evidence.length === 0;
               return (
                 <li key={c.candidateRowId}>
-                  <label className={`flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-ui-background ${full ? "opacity-50" : ""}`}>
+                  <label className={`flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-ui-background ${full || noEvidence ? "opacity-50" : ""}`}>
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={releasing || full}
+                      disabled={releasing || full || noEvidence}
                       onChange={() => dispatch({ type: "toggle_candidate", id: c.candidateRowId })}
                       className="mt-1 accent-deep-water"
                     />
                     <span className="text-sm">
                       <span className="font-medium">{c.displayLabel}</span>
                       {c.deliveryChannel === "forwarded" && <span className="ml-1.5 text-xs text-ui-muted">via a friend</span>}
-                      {!c.isStrong && <span className="ml-1.5 text-xs text-ui-muted">weak match</span>}
+                      {noEvidence ? (
+                        <span className="ml-1.5 text-xs text-ui-muted">not enough to go on yet</span>
+                      ) : (
+                        !c.isStrong && <span className="ml-1.5 text-xs text-ui-muted">weak match</span>
+                      )}
                       <span className="block text-xs text-ui-muted">{c.explanation}</span>
                     </span>
                   </label>

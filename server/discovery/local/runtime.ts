@@ -106,9 +106,15 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
   const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
-  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events, provider, fetchLink };
+  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store, deadlineMs: deadlineFromEnv() }), events, provider, fetchLink };
   g.__gooseDiscovery.set(world, rt);
   return rt;
+}
+
+/** GOOSE_DISCOVERY_DEADLINE_MS can only lower the 60 s cap (e.g. 25000 for a live demo). */
+function deadlineFromEnv(): number | undefined {
+  const ms = Number(process.env.GOOSE_DISCOVERY_DEADLINE_MS);
+  return Number.isFinite(ms) && ms >= 5_000 ? ms : undefined;
 }
 
 export const parseWorld = (req: Request): DiscoveryWorld => (new URL(req.url).searchParams.get("world") === "extended" ? "extended" : "shared");

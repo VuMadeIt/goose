@@ -55,6 +55,11 @@ export type RouteStatus = {
   status: DeliveryRecord["status"];
   /** First name of the intermediary on this route, or "a mutual" for an external one. Never the recipient. */
   via: string | null;
+  /**
+   * Who this route is for, as the sender already saw them on the release card (Goose display name
+   * or public @handle). Null when the intermediary picked someone themselves: their note stays private.
+   */
+  target: string | null;
   conversationId: string | null;
 };
 
@@ -92,9 +97,10 @@ export class RealDeliveryService implements DeliveryService {
     return b as Bottle & { expiresAt: string };
   }
 
-  private async name(profileId: string | null): Promise<string | null> {
+  private async name(profileId: string | null, full = false): Promise<string | null> {
     if (!profileId) return null;
-    return firstName((await this.deps.profiles.get(profileId))?.displayName);
+    const displayName = (await this.deps.profiles.get(profileId))?.displayName;
+    return full ? (displayName ?? null) : firstName(displayName);
   }
 
   private link(path: string) {
@@ -438,7 +444,13 @@ export class RealDeliveryService implements DeliveryService {
       const fr = d.forwardRequestId ? await this.deps.store.getForwardRequest(d.forwardRequestId) : null;
       const via = d.intermediaryProfileId ? await this.name(d.intermediaryProfileId) : fr ? (fr.intermediaryProfileId ? await this.name(fr.intermediaryProfileId) : "a mutual") : null;
       const conversation = d.status === "replied" ? await this.deps.store.findConversationByDelivery(d.id) : null;
-      out.push({ deliveryId: d.id, channel: d.channel, status: d.status, via, conversationId: conversation?.id ?? null });
+      const target =
+        d.channel === "in_app" && d.recipientProfileId
+          ? await this.name(d.recipientProfileId, true)
+          : d.candidateRowId
+            ? (fr?.suggestions.find((s) => s.candidateRowId === d.candidateRowId)?.label ?? null)
+            : null;
+      out.push({ deliveryId: d.id, channel: d.channel, status: d.status, via, target, conversationId: conversation?.id ?? null });
     }
     return out;
   }

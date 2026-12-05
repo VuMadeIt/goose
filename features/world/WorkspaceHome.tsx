@@ -6,6 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Bottle } from "@/shared/contracts";
+import type { RouteStatus } from "@/server/delivery/service";
+import type { ConversationSummary } from "@/server/messaging/service";
 import { createHttpComposeAdapter } from "@/features/compose/adapter";
 import { FriendsPanel } from "@/features/friends/FriendsPanel";
 import { Inbox } from "@/features/inbox/Inbox";
@@ -16,6 +18,7 @@ import { ProfileForm } from "@/features/onboarding/ProfileForm";
 import { AudioProvider } from "@/lib/audio/react";
 import { ensureDevDemoSession } from "./devSession";
 import { GooseWorld } from "./GooseWorld";
+import type { RevealData } from "./ReplyReveal";
 import { SentPanel } from "./SentPanel";
 import { createSseEventStream } from "./sseEventStream";
 import { WorkspaceShell, type PanelId } from "./WorkspaceShell";
@@ -80,6 +83,24 @@ function Workspace({ session }: { session: SessionInfo }) {
   const [sent, setSent] = useState<Bottle[]>([]);
   const [newReply, setNewReply] = useState(false);
   const [friendsKey, setFriendsKey] = useState(0);
+  const [routesKey, setRoutesKey] = useState(0);
+  // A conversation to open straight away (from the goose's envelope or a "replied" route).
+  const [openChat, setOpenChat] = useState<{ id: string; n: number } | null>(null);
+  const showChat = useCallback((id: string) => {
+    setNewReply(false);
+    setOpenChat((c) => ({ id, n: (c?.n ?? 0) + 1 }));
+    setPanel("inbox");
+  }, []);
+  const loadReveal = useCallback(async (conversationId: string): Promise<RevealData> => {
+    const { conversations } = await api<{ conversations: ConversationSummary[] }>("/api/conversations");
+    const c = conversations.find((x) => x.id === conversationId);
+    if (!c) throw new Error("conversation not found");
+    const routes = await api<{ routes: RouteStatus[] }>(`/api/deliveries?bottleId=${encodeURIComponent(c.bottleId)}`).then((r) => r.routes).catch(() => [] as RouteStatus[]);
+    const route = routes.find((r) => r.conversationId === conversationId);
+    const fromThem = c.lastMessage && c.lastMessage.sender.id !== c.mine.id ? c.lastMessage.body : null;
+    return { name: route?.target ?? c.title, reply: fromThem ?? c.lastMessage?.body ?? "", bottleBody: c.bottleBody, via: route?.via ?? null };
+  }, []);
+  const loadRoutes = useCallback((bottleId: string) => api<{ routes: RouteStatus[] }>(`/api/deliveries?bottleId=${encodeURIComponent(bottleId)}`).then((r) => r.routes), []);
 
   const refreshSent = useCallback(() => {
     api<{ bottles: Bottle[] }>("/api/bottles").then((r) => setSent(r.bottles)).catch(() => {});
@@ -89,6 +110,8 @@ function Workspace({ session }: { session: SessionInfo }) {
   // Keep the side panels fresh from the same scoped stream the goose uses.
   useGooseEvents((e) => {
     if (!e || e.type.startsWith("bottle.")) refreshSent();
+    // Route steps move on delivery, forward and reply events (and on the polling backstop).
+    if (!e || /^(delivery|forward|reply)\./.test(e.type)) setRoutesKey((k) => k + 1);
     if (e?.type === "reply.received" && Date.parse(e.createdAt) > Date.now() - 15_000) setNewReply(true);
     if (e?.type.startsWith("friendship.")) setFriendsKey((k) => k + 1);
   });
@@ -129,9 +152,9 @@ function Workspace({ session }: { session: SessionInfo }) {
       }}
       attention={{ inbox: newReply }}
       panels={{
-        inbox: <Inbox session={session} />,
+        inbox: <Inbox session={session} openRequest={openChat} />,
         network: <FriendsPanel refreshKey={friendsKey} />,
-        sent: <SentPanel bottles={sent} now={() => new Date()} onWithdraw={withdraw} />,
+        sent: <SentPanel bottles={sent} now={() => new Date()} onWithdraw={withdraw} loadRoutes={loadRoutes} refreshKey={routesKey} onOpenConversation={showChat} />,
         me: <ProfileForm initial={session.profile as never} submitLabel="Save" />,
       }}
     >
@@ -139,11 +162,14 @@ function Workspace({ session }: { session: SessionInfo }) {
         stream={stream}
         actor={actor}
         adapter={adapter}
-        onReleased={refreshSent}
-        onOpenConversation={() => {
-          setNewReply(false);
-          setPanel("inbox");
+        onReleased={() => {
+          refreshSent();
+          // The next step is the first thing the sender sees: where the goose went and who acts next.
+          setPanel("sent");
         }}
+        onOpenConversation={showChat}
+        loadReveal={loadReveal}
+        research
         corner={devSwitcher}
         onOpenFriends={() => setPanel("network")}
       />

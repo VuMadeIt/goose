@@ -26,10 +26,12 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 
 **Demo network 2026-12-05:** `/` in dev now runs on `shared/fixtures/demo-network.ts`: about fifty labeled demo people around five friends of the sender, three of them with demo Instagram mutuals. Most everyday requests find someone (see README "Demo accounts"). Tests still use `graph.ts`. This touched L1 (`runtime.ts` wiring) and J1 (`getAuthContext` seed); both only swap in the bigger fixture list.
 
+**Demo polish 2026-12-05 (lane/w2-demo-polish):** tested on `/` with three sessions (sender, Maya, a guest on a phone-sized screen). After release the Sent panel opens and says per route what happens next. Maya's invitation has Copy message + link, Copy link and a QR code, and stays in her inbox under "Invitations you passed on". Research this match streams its real steps and keeps its summary in memory, so reopening shows it again for free (limits and demo deadline: README "Running the demo"). The guest's reply reaches the sender live: the goose comes home, the reveal shows You → Maya → them, and the chat opens. Demo-day LAN steps are in README "Running the demo". This touched J2 files (James, please pull): `RouteStatus.target` in `server/delivery/service.ts` (the name the sender already saw; an intermediary's own pick stays private), and `features/inbox/Inbox.tsx`, `features/invite/ForwardCard.tsx`/`ForwardPage.tsx`, new `features/invite/ShareInvite.tsx`.
+
 **Wajeeh (W1/W2)**
 1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
 2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).
-3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then real accounts for the three demo sessions. Production never reads `is_fixture` rows, so a hosted demo needs real people (or a decision to show labeled demo people there).
+3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then real accounts for the three demo sessions. **Decided 2026-12-05: the hosted demo uses real accounts.** Production keeps ignoring `is_fixture` rows; the demo network stays dev-only.
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
@@ -39,7 +41,7 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 **James (J1/J2)**
 1. A guest who replies by invite shows in the sender's inbox as "Someone your goose reached". The sender already saw their public @handle when releasing. Decide with Wajeeh whether the chat title shows it (AGENTS privacy rule: the sender sees who Goose found for them).
 2. An in-app recipient's lake gives no sign a letter arrived; only the inbox badge does. Envelope reveal (spec §6): their goose should bring it.
-3. Demo accounts for the intermediary and recipient sessions, in README "Demo accounts".
+3. Real demo accounts (the hosted demo uses real accounts, not demo people) for the sender, intermediary and recipient sessions, listed in README "Demo accounts". Dev demo people are already there.
 
 ## How to work
 

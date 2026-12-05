@@ -14,7 +14,7 @@ function Loaded({ token, session }: { token: string; session: SessionInfo }) {
   }, [token]);
   if (error) return <p className="rounded-xl bg-white/85 p-4 text-sm">{error.charAt(0).toUpperCase() + error.slice(1)}.</p>;
   if (!view) return <p className="text-sm text-ui-muted">Loading…</p>;
-  return <ForwardCard view={view} fref={{ token }} forwarderFirstName={session.profile?.displayName.split(/\s+/)[0] ?? "a friend"} />;
+  return <ForwardCard view={view} fref={{ token }} forwarderFirstName={session.profile?.displayName.split(/\s+/)[0] ?? "a friend"} profileId={session.actor?.kind === "profile" ? session.actor.profileId : undefined} />;
 }
 
 /** /forward/[token]: the link a sender gives an intermediary who isn't on Goose yet. */

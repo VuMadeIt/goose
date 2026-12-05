@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ForwardRequestView } from "@/shared/contracts";
 import { api, ApiError, type SessionInfo } from "@/features/onboarding/api";
 import { ForwardCard } from "@/features/invite/ForwardCard";
+import { recallInvites, ShareInvite, type SavedInvite } from "@/features/invite/ShareInvite";
 import type { ConversationSummary } from "@/server/messaging/service";
 import type { IncomingLetter } from "@/server/delivery/service";
 import { Conversation } from "./Conversation";
@@ -12,7 +13,12 @@ import { useGooseEvents } from "./useGooseEvents";
  * Inbox panel (J2): forward requests to act on, letters waiting for a reply, and conversations.
  * Works with animation disabled; this is the accessible equivalent of the goose's envelope.
  */
-export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?: (conversationId: string) => void }) {
+export function Inbox({ session, onArrival, openRequest }: {
+  session: SessionInfo;
+  onArrival?: (conversationId: string) => void;
+  /** Open this conversation now (e.g. from the goose's envelope). `n` changes on every request. */
+  openRequest?: { id: string; n: number } | null;
+}) {
   const [forwards, setForwards] = useState<ForwardRequestView[]>([]);
   // Cards the intermediary just acted on stay visible (with their invite links) until dismissed.
   const [pinned, setPinned] = useState<Record<string, ForwardRequestView>>({});
@@ -23,6 +29,12 @@ export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?
 
   const [tick, setTick] = useState(0);
   const load = () => setTick((t) => t + 1);
+  const [lastRequest, setLastRequest] = useState(0);
+  if (openRequest && openRequest.n !== lastRequest) {
+    setLastRequest(openRequest.n);
+    setOpen(openRequest.id);
+    load();
+  }
   const isProfile = session.actor?.kind === "profile";
   useEffect(() => {
     let live = true;
@@ -60,6 +72,7 @@ export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?
 
   const shownForwards = [...Object.values(pinned), ...forwards.filter((f) => !pinned[f.request.id])];
   const first = session.profile?.displayName.split(/\s+/)[0] ?? "a friend";
+  const myId = session.actor?.kind === "profile" ? session.actor.profileId : null;
   return (
     <div className="space-y-5 text-sm">
       {error && <p role="alert" className="text-red-800">{error}</p>}
@@ -67,13 +80,14 @@ export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?
         <section aria-label="Requests to pass on" className="space-y-2">
           {shownForwards.map((v) => (
             <ForwardCard
-              key={v.request.id} view={v} fref={{ id: v.request.id }} forwarderFirstName={first}
+              key={v.request.id} view={v} fref={{ id: v.request.id }} forwarderFirstName={first} profileId={myId ?? undefined}
               onActed={() => { setPinned((p) => ({ ...p, [v.request.id]: v })); load(); }}
               onDismiss={() => setPinned((p) => Object.fromEntries(Object.entries(p).filter(([id]) => id !== v.request.id)))}
             />
           ))}
         </section>
       )}
+      {myId && <PassedOn profileId={myId} refreshKey={tick} hide={Object.values(pinned).length > 0} />}
       {letters.length > 0 && (
         <section aria-label="Letters" className="space-y-2">
           <h3 className="font-display text-base">A goose brought you something</h3>
@@ -133,5 +147,59 @@ function Letter({ letter, onDone }: { letter: IncomingLetter; onDone: (conversat
       </form>
       {error && <p role="alert" className="text-xs text-red-800">{error}</p>}
     </div>
+  );
+}
+
+type InviteState = "open" | "used" | "yours" | "expired" | "withdrawn" | "gone";
+const STATE_TEXT: Record<InviteState, string> = { open: "Not opened yet", used: "Opened", yours: "Opened", expired: "Expired", withdrawn: "Withdrawn", gone: "No longer valid" };
+
+/**
+ * Invitations this person already passed on (kept on this device), so they can share one again:
+ * copy it, or show its QR code to someone standing next to them.
+ */
+function PassedOn({ profileId, refreshKey, hide }: { profileId: string; refreshKey: number; hide: boolean }) {
+  // Rendered only after the session loads (client side), so localStorage is available.
+  const saved = useMemo<SavedInvite[]>(() => (refreshKey >= 0 ? recallInvites(profileId) : []), [profileId, refreshKey]);
+  const [states, setStates] = useState<Record<string, InviteState>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    for (const inv of saved) {
+      const token = inv.url.split("/invite/")[1];
+      if (!token) continue;
+      api<{ state: InviteState }>("/api/invite/view", { body: { token } })
+        .then((v) => live && setStates((s) => ({ ...s, [inv.deliveryId]: v.state })))
+        // The server no longer knows this link (e.g. a dev restart wiped memory): don't offer to share it.
+        .catch((e) => live && e instanceof ApiError && e.status === 404 && setStates((s) => ({ ...s, [inv.deliveryId]: "gone" })));
+    }
+    return () => {
+      live = false;
+    };
+  }, [saved]);
+  if (hide || saved.length === 0) return null;
+  return (
+    <section aria-label="Invitations you passed on" className="space-y-1.5">
+      <h3 className="font-semibold">Invitations you passed on</h3>
+      <ul className="space-y-1.5">
+        {saved.map((inv) => {
+          const state = states[inv.deliveryId];
+          const shareable = !state || state === "open";
+          return (
+            <li key={inv.deliveryId} className="rounded-xl bg-white/60 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">For {inv.label}</span>
+                <span className="text-xs text-ui-muted">{state ? STATE_TEXT[state] : ""}</span>
+                {shareable && (
+                  <button type="button" onClick={() => setOpen(open === inv.deliveryId ? null : inv.deliveryId)} className="rounded-full border border-deep-water/30 px-2.5 py-0.5 text-xs text-deep-water">
+                    {open === inv.deliveryId ? "Close" : "Share again"}
+                  </button>
+                )}
+              </div>
+              {open === inv.deliveryId && shareable && <div className="mt-2"><ShareInvite invite={inv} option="A" showLabel={false} /></div>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

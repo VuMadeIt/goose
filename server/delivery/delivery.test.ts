@@ -280,7 +280,20 @@ describe("invites, redeem and reply", () => {
     expect(json).not.toContain("demo_target_2");
     expect(json).not.toContain("ig_ext_target_4");
     expect(routes.map((r) => r.status).sort()).toEqual(["sent", "sent"]);
+    // Only the names the sender already saw on their own release card.
+    expect(routes.find((r) => r.channel === "in_app")!.target).toBe("Priya S");
+    expect(routes.find((r) => r.channel === "forwarded")!.target).toMatch(/^@/);
     await expect(h.ctx.delivery.routeStatuses(friendB, bottle.id)).rejects.toThrow(/not found/);
+  });
+
+  it("route statuses keep an intermediary's own pick private", async () => {
+    const h = harness();
+    const { bottle } = await h.release();
+    const fr = (await h.ctx.delivery.listMyForwardRequests(friendB))[0]!;
+    await h.ctx.delivery.accept(friendB, { id: fr.request.id }, [{ candidateRowId: null, confirmedKnown: true, label: "Sam from climbing" }]);
+    const routes = await h.ctx.delivery.routeStatuses(FIXTURE_ACTORS.sender, bottle.id);
+    expect(JSON.stringify(routes)).not.toContain("Sam from climbing");
+    expect(routes.find((r) => r.status === "link_issued")).toMatchObject({ target: null, via: "Jay" });
   });
 
   it("a guest who upgrades to a profile keeps the conversation", async () => {

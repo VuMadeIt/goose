@@ -1,0 +1,159 @@
+/**
+ * Goose scene state machine (W1, spec §4 "Animation implementation").
+ *
+ * Real events drive every transition; animation only reports when a clip finished
+ * (`anim.done`). Replayed events (reconnect/reload) jump straight to their resting state
+ * and never re-play an arrival that already played. Multiple bottles are queued visual
+ * events for one goose, not several geese.
+ */
+import type { GooseEvent } from "@/shared/contracts";
+
+export const GOOSE_MODES = ["idle", "listening", "preparing", "departing", "away", "returning", "delivering", "celebrating", "expired"] as const;
+export type GooseMode = (typeof GOOSE_MODES)[number];
+
+export type Arrival = { eventId: string; bottleId: string; deliveryId: string; conversationId: string };
+export type IslandStatus = "dim" | "lit" | "done" | "failed";
+export type Island = { slot: 0 | 1 | 2; status: IslandStatus; label: string | null };
+
+export type SceneState = {
+  mode: GooseMode;
+  /** Released bottles that are still active (no expiry/withdrawal seen). */
+  activeBottles: string[];
+  /** Real replies waiting to be carried home, oldest first. */
+  queue: Arrival[];
+  /** The arrival being carried or waiting to be opened. */
+  current: Arrival | null;
+  /** Research islands for the current discovery run. */
+  islands: Island[];
+  runId: string | null;
+  /** Canonical event ids already applied (dedupes reconnect replays). */
+  seen: string[];
+  /** Arrival event ids that already played their animation (persisted across reloads). */
+  played: string[];
+  /** Bottle ids that got at least one real reply. */
+  replied: string[];
+  /** Bottle ids whose quiet expiry ripple should show once. */
+  ripples: string[];
+};
+
+export type SceneInput =
+  | { type: "ui.listening"; on: boolean }
+  | { type: "ui.preparing" }
+  | { type: "ui.release_failed" }
+  | { type: "ui.envelope_opened" }
+  | { type: "anim.done"; mode: GooseMode }
+  | { type: "ripple.done"; bottleId: string }
+  | { type: "event"; event: GooseEvent; replay?: boolean };
+
+const darkIslands = (): Island[] => [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, status: "dim", label: null }));
+
+export function initialSceneState(played: string[] = []): SceneState {
+  return { mode: "idle", activeBottles: [], queue: [], current: null, islands: darkIslands(), runId: null, seen: [], played, replied: [], ripples: [] };
+}
+
+const SEEN_CAP = 500;
+const remember = (list: string[], id: string) => (list.includes(id) ? list : [...list, id].slice(-SEEN_CAP));
+const atHome = (m: GooseMode) => m === "idle" || m === "listening" || m === "preparing";
+
+/** After a return trip ends (or nothing is left out there), where does the goose rest? */
+function settle(s: SceneState): SceneState {
+  if (s.queue.length) {
+    const [next, ...rest] = s.queue;
+    return { ...s, mode: "returning", current: next, queue: rest };
+  }
+  return { ...s, mode: s.activeBottles.length ? "away" : "idle", current: null };
+}
+
+export function sceneReducer(s: SceneState, input: SceneInput): SceneState {
+  switch (input.type) {
+    case "ui.listening":
+      if (input.on && s.mode === "idle") return { ...s, mode: "listening" };
+      if (!input.on && s.mode === "listening") return { ...s, mode: "idle" };
+      return s;
+    case "ui.preparing":
+      return atHome(s.mode) ? { ...s, mode: "preparing" } : s;
+    case "ui.release_failed":
+      return s.mode === "preparing" ? { ...s, mode: "idle" } : s;
+    case "ui.envelope_opened":
+      if (s.mode !== "delivering" || !s.current) return s;
+      return { ...s, mode: "celebrating", played: remember(s.played, s.current.eventId) };
+    case "ripple.done":
+      return { ...s, ripples: s.ripples.filter((b) => b !== input.bottleId) };
+    case "anim.done": {
+      if (input.mode !== s.mode) return s; // a stale clip finished; ignore
+      switch (s.mode) {
+        case "departing":
+          return s.queue.length ? settle(s) : { ...s, mode: "away" };
+        case "returning":
+          return { ...s, mode: "delivering" };
+        case "celebrating":
+          return settle({ ...s, current: null });
+        case "expired":
+          return settle(s);
+        default:
+          return s;
+      }
+    }
+    case "event":
+      return applyEvent(s, input.event, input.replay ?? false);
+  }
+}
+
+function applyEvent(s0: SceneState, e: GooseEvent, replay: boolean): SceneState {
+  if (s0.seen.includes(e.id)) return s0;
+  let s: SceneState = { ...s0, seen: remember(s0.seen, e.id) };
+  switch (e.type) {
+    case "discovery.started":
+      return { ...s, runId: e.runId, islands: darkIslands() };
+    case "discovery.intermediary.selected":
+      return e.runId === s.runId ? setIsland(s, e.payload.slot, { label: e.payload.intermediaryLabel }) : s;
+    case "discovery.worker.started":
+      return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "lit" }) : s;
+    case "discovery.worker.completed":
+      return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "done" }) : s;
+    case "discovery.worker.failed":
+      return e.runId === s.runId ? setIsland(s, e.payload.slot, { status: "failed" }) : s;
+
+    case "bottle.released": {
+      if (s.activeBottles.includes(e.bottleId)) return s;
+      const next = { ...s, activeBottles: [...s.activeBottles, e.bottleId] };
+      if (replay) return atHome(s.mode) ? { ...next, mode: "away" } : next;
+      return atHome(s.mode) ? { ...next, mode: "departing" } : next;
+    }
+    case "bottle.expired":
+    case "bottle.withdrawn": {
+      if (!s.activeBottles.includes(e.bottleId)) return s;
+      const next = { ...s, activeBottles: s.activeBottles.filter((b) => b !== e.bottleId) };
+      // Only an unanswered expiry gets the quiet ripple; withdrawal is the sender's own choice.
+      const answered = s.replied.includes(e.bottleId);
+      const quietRipple = e.type === "bottle.expired" && !replay && !answered;
+      const withRipple = quietRipple ? { ...next, ripples: remember(next.ripples, e.bottleId) } : next;
+      if (s.mode === "away" && next.activeBottles.length === 0 && s.queue.length === 0) {
+        return { ...withRipple, mode: quietRipple ? "expired" : "idle" };
+      }
+      return withRipple;
+    }
+    case "reply.received": {
+      const arrival: Arrival = { eventId: e.id, bottleId: e.bottleId, deliveryId: e.payload.deliveryId, conversationId: e.payload.conversationId };
+      s = { ...s, replied: remember(s.replied, e.bottleId) };
+      if (s.played.includes(e.id)) return s; // already opened before a reload: inbox has it, no animation
+      if (s.current?.eventId === e.id || s.queue.some((a) => a.eventId === e.id)) return s;
+      // A replayed, unplayed reply arrived while the user was away: it plays once now, like a live one.
+      const queued = { ...s, queue: [...s.queue, arrival] };
+      if (s.mode === "away" || atHome(s.mode)) return settle(queued);
+      return queued; // departing / returning / delivering / celebrating: picked up when that clip ends
+    }
+    default:
+      return s;
+  }
+}
+
+function setIsland(s: SceneState, slot: number, patch: Partial<Island>): SceneState {
+  return { ...s, islands: s.islands.map((i) => (i.slot === slot ? { ...i, ...patch } : i)) };
+}
+
+/** Event types the scene listens to. Everything else is ignored. */
+export const SCENE_EVENT_TYPES = [
+  "discovery.started", "discovery.intermediary.selected", "discovery.worker.started", "discovery.worker.completed", "discovery.worker.failed",
+  "bottle.released", "bottle.expired", "bottle.withdrawn", "reply.received",
+] as const satisfies GooseEvent["type"][];

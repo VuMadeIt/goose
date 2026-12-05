@@ -14,6 +14,7 @@ import { GooseDiscoveryService } from "@/server/discovery/local/service";
 import { supabaseDiscoveryGraph } from "@/server/discovery/local/supabase-graph";
 import { ProviderCache } from "@/server/providers/cache";
 import { SupabaseCacheStore } from "@/server/providers/supabase-cache";
+import { SupabaseImportStore } from "@/server/providers/import";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -66,7 +67,8 @@ describe.skipIf(!local)("discovery on local Supabase", () => {
   afterAll(async () => {
     if (!db) return;
     const edgeIds = FIXTURE_SOCIAL_EDGES.map((e) => ext(e.sourceExternalId));
-    await db.from("social_edges").delete().in("source_external_id", edgeIds);
+    await db.from("social_edges").delete().in("source_external_id", [...edgeIds, ext("ig_friend_a")]);
+    await db.from("external_profiles").delete().in("external_id", [ext("ig_friend_a"), ext("ig_imported")]);
     await db.from("provider_cache").delete().eq("account_id", ext("cache_probe"));
     // Profiles cascade to friendships, blocks, identities and discovery runs.
     await db.from("profiles").delete().eq("is_fixture", true).in("id", [...idOf.values()]);
@@ -103,6 +105,24 @@ describe.skipIf(!local)("discovery on local Supabase", () => {
     const stranger: Actor = { kind: "profile", profileId: idOf.get("demo_target_1")! };
     expect(await other.find(stranger, runId)).toBeNull();
     expect(await other.storedEvents(stranger, runId, 0)).toEqual([]);
+  });
+
+  it("an imported mutual becomes an observed route through that friend", async () => {
+    await new SupabaseImportStore(db).save(idOf.get("demo_friend_a")!, {
+      self: { externalId: ext("ig_friend_a"), username: "friend.a" },
+      firstDegree: [{ externalId: ext("ig_imported"), username: "imported.maker", bio: "Making indie games and odd game design experiments." }],
+      provenance: "hikerapi",
+      complete: true,
+      requests: 3,
+      limitations: [],
+    });
+    const sender: Actor = { kind: "profile", profileId: idOf.get("demo_sender")! };
+    const svc = service();
+    const { runId } = await svc.search(sender, SCENARIOS.sufficient.input);
+    const r = (await svc.wait(runId))!;
+    const imported = r.candidates.find((c) => c.ref.kind === "external" && c.ref.externalId === ext("ig_imported"));
+    expect(imported?.paths).toEqual([{ intermediary: { kind: "profile", profileId: idOf.get("demo_friend_a") }, edgeKind: "observed_mutual", verified: false }]);
+    expect(imported?.deliveryChannel).toBe("forwarded");
   });
 
   it("an honest empty run is persisted too", async () => {

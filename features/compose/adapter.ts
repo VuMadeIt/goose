@@ -23,17 +23,25 @@ export interface ComposeAdapter {
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { message?: string }).message ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    // Bottle routes send { error, message }; auth/delivery routes send { error: { code, message } }.
+    const j = json as { message?: string; error?: { message?: string } | string };
+    throw new Error(j.message ?? (typeof j.error === "object" ? j.error?.message : undefined) ?? `Request failed (${res.status})`);
+  }
   return json as T;
 }
 
-/** Production adapter. Discovery polling follows L1's GET /api/discovery/:id. */
-export function createHttpComposeAdapter(opts: { pollMs?: number; timeoutMs?: number } = {}): ComposeAdapter {
+/**
+ * HTTP adapter. Discovery polling follows L1's POST /api/discovery + GET /api/discovery/:id.
+ * `discovery: "dev"` uses the dev-only fixture stand-in (/api/bottles/dev/discover) until L1 lands.
+ */
+export function createHttpComposeAdapter(opts: { pollMs?: number; timeoutMs?: number; discovery?: "api" | "dev" } = {}): ComposeAdapter {
   const pollMs = opts.pollMs ?? 800;
   const timeoutMs = opts.timeoutMs ?? 75_000;
   return {
     chat: (req) => postJson("/api/goose/chat", req),
     async discover(goal) {
+      if (opts.discovery === "dev") return postJson<DiscoveryResult>("/api/bottles/dev/discover", goal);
       const { runId } = await postJson<{ runId: string }>("/api/discovery", goal);
       const started = Date.now();
       for (;;) {

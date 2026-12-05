@@ -5,7 +5,7 @@
  * and one small prop per shared interest. Decorative: aria-hidden; the caller labels the scene.
  */
 import { Tree as NatureTree } from "../art/nature";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { StaticImageData } from "next/image";
 import { SQUASH, propFor, type IslandSpot, type PropKind } from "./layout";
 import propCode from "@/assets/world/islands/props/code.webp";
@@ -246,55 +246,75 @@ export function Prop({ kind, x, y, size, label }: { kind: PropKind; x: number; y
 /**
  * Painted bridges at five angles (flat, gentle, diagonal, steep, straight back), posts and ropes
  * painted in, so the posts always stand upright. Each one's deck runs from p0 (lower left) to p1
- * (upper right) in image px; `thick` is its painted width across the deck.
+ * (upper right) in image px; `thick` is its painted width across the deck. The deck repeats every
+ * `period` px along it; `cut` is where along it a repeat joins with no visible seam.
  */
 const BRIDGES = [
-  { img: bridge0, w: 640, p0: [20.3, 135.7], p1: [618.9, 140.4], thick: 184.8 },
-  { img: bridge20, w: 640, p0: [22.0, 343.0], p1: [620.4, 66.9], thick: 163.3 },
-  { img: bridge40, w: 640, p0: [43.0, 514.2], p1: [621.0, 80.4], thick: 219.6 },
-  { img: bridge60, w: 424, p0: [52.7, 594.0], p1: [381.2, 37.4], thick: 163.3 },
-  { img: bridge90, w: 351, p0: [174.9, 623.0], p1: [174.5, 16.6], thick: 288.0 },
+  { img: bridge0, w: 640, p0: [20.3, 135.7], p1: [618.9, 140.4], thick: 184.8, period: 141, cut: 243 },
+  { img: bridge20, w: 640, p0: [22.0, 343.0], p1: [620.4, 66.9], thick: 163.3, period: 120, cut: 212 },
+  { img: bridge40, w: 640, p0: [43.0, 514.2], p1: [621.0, 80.4], thick: 219.6, period: 131, cut: 503 },
+  { img: bridge60, w: 424, p0: [52.7, 594.0], p1: [381.2, 37.4], thick: 163.3, period: 124, cut: 261 },
+  { img: bridge90, w: 351, p0: [174.9, 623.0], p1: [174.5, 16.6], thick: 288.0, period: 80, cut: 395 },
 ].map((v) => ({ ...v, rise: (-Math.atan2(v.p1[1] - v.p0[1], v.p1[0] - v.p0[0]) * 180) / Math.PI }));
 
 /**
  * A painted bridge (built friendship) or a lighter one (someone you know elsewhere, e.g. an Instagram
- * mutual). `width` is the painted width across the deck; long bridges repeat the painting end to end
- * instead of stretching it, so the posts keep their shape.
+ * mutual). `width` is the painted width across the deck. Long bridges repeat a middle section of the
+ * painting between its two ends, joined where the deck repeats, so they read as one unbroken span.
  */
 export function BridgeArt({ a, b, kind, width, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; width: number; reduced: boolean; active: boolean }) {
+  const id = useId();
   // Nobody is connected until they reply: someone Goose found has no bridge yet.
   if (kind === "possible") return null;
   const [p, q] = b.x < a.x ? [b, a] : [a, b];
   const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len, uy = dy / len;
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
   const rise = Math.abs(deg);
   // Bridges that fall to the right use the mirrored painting.
   const mirror = deg > 0.5 && rise < 89.5;
   const v = BRIDGES.reduce((best, c) => (Math.abs(c.rise - rise) < Math.abs(best.rise - rise) ? c : best));
-  const S = mirror ? [v.w - v.p1[0], v.p1[1]] : v.p0;
-  const E = mirror ? [v.w - v.p0[0], v.p0[1]] : v.p1;
-  const vDeg = (Math.atan2(E[1] - S[1], E[0] - S[0]) * 180) / Math.PI;
+  const L0 = Math.hypot(v.p1[0] - v.p0[0], v.p1[1] - v.p0[1]);
+  const ux = (v.p1[0] - v.p0[0]) / L0, uy = (v.p1[1] - v.p0[1]) / L0;
   const s = width / v.thick;
-  const Lv = Math.hypot(E[0] - S[0], E[1] - S[1]);
-  // neighbouring copies overlap a little so their end posts meet
-  const OVER = 0.94;
-  const n = Math.max(1, Math.round(len / (Lv * s * OVER)));
-  const step = len / n;
-  const sl = step / (Lv * OVER);
-  // copies further up the screen first, so nearer ones overlap them
-  const tiles = Array.from({ length: n }, (_, i) => i).sort((i, j) => (i - j) * uy);
+  const k = Math.max(0, Math.round((len / s - L0) / v.period));
+  const P1 = [v.p1[0] + ux * k * v.period, v.p1[1] + uy * k * v.period];
+  const S = mirror ? [v.w - P1[0], P1[1]] : v.p0;
+  const E = mirror ? [v.w - v.p0[0], v.p0[1]] : P1;
+  const vDeg = (Math.atan2(E[1] - S[1], E[0] - S[0]) * 180) / Math.PI;
+  const sl = len / (L0 + k * v.period);
+  // Clip bands across the deck, in the painting's own px: before the cut, one period, from the cut on.
+  // Each band starts a pixel early so neighbouring pieces overlap instead of leaving a hairline.
+  const band = (lo: number, hi: number) => {
+    const at = (t: number, m: number) => `${(v.p0[0] + ux * t - uy * m).toFixed(1)},${(v.p0[1] + uy * t + ux * m).toFixed(1)}`;
+    return [at(lo, -2000), at(hi, -2000), at(hi, 2000), at(lo, 2000)].join(" ");
+  };
+  const pieces: { shift: number; clip: string }[] = [
+    { shift: 0, clip: "a" },
+    ...Array.from({ length: k }, (_, j) => ({ shift: j * v.period, clip: "m" })),
+    { shift: k * v.period, clip: "z" },
+  ];
   const tail = `rotate(${deg.toFixed(2)}) scale(${sl.toFixed(4)} ${s.toFixed(4)}) rotate(${(-vDeg).toFixed(2)}) translate(${-S[0]} ${-S[1]})${mirror ? ` matrix(-1 0 0 1 ${v.w} 0)` : ""}`;
   return (
     <g className={reduced ? "" : "is-reveal"} opacity={kind === "mutual" ? 0.85 : 1}>
+      <defs>
+        <clipPath id={`${id}a`} clipPathUnits="userSpaceOnUse"><polygon points={band(-5000, v.cut)} /></clipPath>
+        <clipPath id={`${id}m`} clipPathUnits="userSpaceOnUse"><polygon points={band(v.cut - 1.5, v.cut + v.period)} /></clipPath>
+        <clipPath id={`${id}z`} clipPathUnits="userSpaceOnUse"><polygon points={band(v.cut - 1.5, 5000)} /></clipPath>
+      </defs>
       <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)})`}>
         <rect x="4" y={width * 0.05} width={len - 8} height={width * 0.4} rx={width * 0.2} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
         {active && <rect x="0" y={-width * 0.4} width={len} height={width * 0.8} rx={width * 0.35} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
       </g>
-      {tiles.map((i) => (
-        <image key={i} href={v.img.src} width={v.img.width} height={v.img.height} transform={`translate(${(p.x + ux * i * step).toFixed(1)} ${(p.y + uy * i * step).toFixed(1)}) ${tail}`} />
-      ))}
+      <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) ${tail}`}>
+        {pieces.map((pc, i) => (
+          <g key={i} transform={`translate(${(ux * pc.shift).toFixed(2)} ${(uy * pc.shift).toFixed(2)})`}>
+            <g clipPath={`url(#${id}${pc.clip})`}>
+              <image href={v.img.src} width={v.img.width} height={v.img.height} />
+            </g>
+          </g>
+        ))}
+      </g>
     </g>
   );
 }
@@ -373,7 +393,7 @@ export const ISLAND_CSS = `
 .is-paused *, .is-paused { animation-play-state: paused !important; }
 @keyframes is-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
 @keyframes is-ripple { 0%,100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
-@keyframes is-surge { 0%,100% { transform: translateY(3%) scale(1.01,.9); opacity: .55; } 40% { transform: translateY(-4%) scale(1,1.06); opacity: 1; } 70% { transform: translateY(1%) scale(1.015,.95); opacity: .8; } }
+@keyframes is-surge { 0%,100% { transform: translateY(1.2%) scale(1.004,.96); opacity: .55; } 40% { transform: translateY(-1.6%) scale(1,1.024); opacity: 1; } 70% { transform: translateY(.4%) scale(1.006,.98); opacity: .8; } }
 @keyframes is-foam { 0%,100% { opacity: .25; } 50% { opacity: .6; } }
 @keyframes is-pulse { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
 @keyframes is-flow { to { stroke-dashoffset: -22; } }

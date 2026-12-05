@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
 import lakeAnimated from "@/assets/world/lake-anim.webp";
 import lakeStill from "@/assets/world/lake-still.webp";
+import { ScenePlate } from "./ScenePlate";
 import { NATURE_CSS, NatureDefs } from "./art/nature";
 import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
@@ -240,7 +241,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
   const carrying = mode === "preparing" || mode === "departing" || mode === "returning" || mode === "delivering";
   const delivering = mode === "delivering";
 
-  return (
+  const foreground = (
     <svg
       ref={svgRef}
       viewBox={viewBox}
@@ -263,11 +264,6 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       <NatureDefs />
       <style>{SCENE_CSS + AMBIENCE_CSS + NATURE_CSS}</style>
 
-      <g aria-hidden="true">
-        {/* painted watercolor plate: sky, sun, far islands, water, right island, shore and dock.
-            The animated WebP only moves the water; reduced motion gets the still. */}
-        <image href={reduced ? lakeStill.src : lakeAnimated.src} width="1600" height="900" preserveAspectRatio="none" />
-      </g>
       {/* drifting clouds and the occasional flock: tappable, decorative */}
       <g aria-hidden="true">
         <Clouds onPoke={() => onPoke?.("cloud")} />
@@ -335,6 +331,13 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       {/* foreground reeds */}
       <VectorReeds reduced={reduced} />
     </svg>
+  );
+
+  return (
+    <>
+      <ScenePlate src={reduced ? lakeStill.src : lakeAnimated.src} viewBox={viewBox} />
+      {foreground}
+    </>
   );
 }
 

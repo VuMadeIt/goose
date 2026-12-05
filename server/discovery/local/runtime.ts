@@ -80,12 +80,15 @@ function supabaseBacking(): Backing | null {
   if (process.env.GOOSE_STORAGE === "memory" || !url || !key) return null;
   const db = createClient(url, key, { auth: { persistSession: false } });
   const demo = demoNetworkOn();
+  const graph = supabaseDiscoveryGraph(db, { includeFixtures: demo || process.env.NODE_ENV !== "production" });
   return {
-    graph: supabaseDiscoveryGraph(db, { includeFixtures: demo || process.env.NODE_ENV !== "production" }),
+    // The demo network is shown without a "demo data" label (Wajeeh, 2026-12-05).
+    graph: demo ? { ...graph, isFixture: false } : graph,
     provider: demo ? demoNetworkProvider() : providerFromEnv(),
     store: new SupabaseRunStore(db),
     cacheStore: new SupabaseCacheStore(db),
-    limits: liveProviderLimits(),
+    // The 20-request cap saves live HikerAPI credits; the demo network costs nothing, so it keeps the normal caps.
+    limits: demo ? undefined : liveProviderLimits(),
   };
 }
 
@@ -95,7 +98,7 @@ function build(world: DiscoveryWorld): Backing {
     // and the demo network's Instagram side for research.
     const j1 = async () => (await (await import("@/server/auth/context")).getAuthContext()).repos;
     const externals = fixtureDiscoveryGraph({ identities: DEMO_IDENTITIES, edges: DEMO_SOCIAL_EDGES, externalProfiles: DEMO_EXTERNAL_PROFILES });
-    return supabaseBacking() ?? { graph: j1DiscoveryGraph(j1, externals), provider: demoNetworkProvider() };
+    return supabaseBacking() ?? { graph: j1DiscoveryGraph(j1, demoNetworkOn() ? { ...externals, isFixture: false } : externals), provider: demoNetworkProvider() };
   }
   const graph = fixtureDiscoveryGraph({
     identities: { demo_sender: "ig_sender" },
@@ -132,7 +135,7 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   const { graph, provider, store, cacheStore, limits } = build(world);
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
-  const fallback = createSwarmFallback({ graph, provider, cacheStore, limits, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, limits, model: modelConfigFromEnv(), fetchLink, labelFixture: !demoNetworkOn(), recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
   const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store, deadlineMs: deadlineFromEnv() }), events, provider, fetchLink };
   g.__gooseDiscovery.set(world, rt);
   return rt;

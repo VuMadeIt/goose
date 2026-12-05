@@ -175,7 +175,7 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research
           <span className="block truncate text-xs text-ui-muted">{noEvidence ? "Not enough to go on yet" : routeLine(c)}</span>
         </span>
         {!noEvidence && (
-          <button type="button" onClick={onOpen} aria-expanded={open} className="shrink-0 rounded-full px-2 py-0.5 text-xs text-deep-water hover:bg-white">
+          <button type="button" onClick={onOpen} aria-expanded={open} className="shrink-0 rounded-full px-2 py-0.5 text-xs text-deep-water underline underline-offset-2 hover:bg-white">
             {open ? "Hide" : "Why?"}
           </button>
         )}

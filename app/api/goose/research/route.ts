@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { discoveryActor } from "@/server/discovery/local/actor";
-import { runtimeForRun } from "@/server/discovery/local/runtime";
+import { demoNetworkOn, runtimeForRun } from "@/server/discovery/local/runtime";
 import { researchMatch, ResearchNotFound, type MatchResearchResult, type ResearchStep } from "@/server/goose-chat/match-research";
 
 const Body = z.object({ runId: z.string().min(1), candidateRowId: z.string().min(1), goal: z.string().max(2000).optional(), peek: z.boolean().optional() });
@@ -55,6 +55,7 @@ export async function POST(req: Request) {
       findCandidate: async (a, runId, id) => (await rt.service.find(a, runId))?.result.candidates.find((c) => c.candidateRowId === id) ?? null,
       provider: rt.provider,
       fetchLink: rt.fetchLink,
+      labelDemo: !demoNetworkOn(),
       gooseProfile: async (profileId) => {
         const p = await repos.profiles.get(profileId);
         return p ? { bio: p.bio, interests: p.interests } : null;
@@ -67,6 +68,8 @@ export async function POST(req: Request) {
         return (await rt.provider.resolveProfile(handle)).externalUrl;
       },
       nameOf: async (profileId) => (await repos.profiles.get(profileId))?.displayName.split(/\s+/)[0] ?? null,
+      // CaptAPI trial, off unless GOOSE_CAPTAPI_RESEARCH=1 (never on the demo network's fixture provider).
+      otherAccounts: rt.provider?.isFixture ? null : (await import("@/server/providers/captapi-research")).otherAccountsFromEnv(),
       onStep,
     });
     g.__gooseResearchCache!.set(key, { at: Date.now(), result });

@@ -15,7 +15,8 @@ import { claudeClientFromEnv } from "@/server/llm/anthropic";
 import { DEFAULT_GOOSE_MODEL } from "./service";
 import type { Actor, Candidate } from "@/shared/contracts";
 import type { LinkedPage } from "@/server/discovery/swarm/link";
-import type { SocialProvider } from "@/server/providers/types";
+import type { Platform, SocialProvider } from "@/server/providers/types";
+import { PLATFORM_LABEL, type OtherAccountsReader } from "@/server/providers/captapi-research";
 
 export const MatchResearch = z.object({
   summary: z.string().describe("One or two sentences on why this person fits what the sender is looking for."),
@@ -24,7 +25,7 @@ export const MatchResearch = z.object({
 });
 export type MatchResearch = z.infer<typeof MatchResearch>;
 
-export type ResearchSource = { kind: "shortlist_evidence" | "goose_profile" | "public_bio" | "recent_posts" | "linked_page"; count: number };
+export type ResearchSource = { kind: "shortlist_evidence" | "goose_profile" | "public_bio" | "recent_posts" | "linked_page" | "other_accounts"; count: number };
 
 /** One real step of the research, reported as it happens (never simulated). */
 export type ResearchStep = { id: string; label: string; status: "started" | "done" | "skipped" };
@@ -34,14 +35,16 @@ export type MatchResearchResult = MatchResearch & {
   sources: ResearchSource[];
   limitations: string[];
   source: "claude" | "fallback";
-  /** Where the public data came from: live HikerAPI, the labeled demo network, or none. */
-  provider: "hikerapi" | "fixture" | "export" | null;
+  /** Where the public data came from: live HikerAPI or CaptAPI, the labeled demo network, or none. */
+  provider: "hikerapi" | "captapi" | "fixture" | "export" | null;
   /** Why Goose put them on the shortlist (the match explanation and its evidence excerpts). */
   why: { explanation: string; evidence: Array<{ sourceType: string; excerpt: string }> };
   /** How the friend on this route helps reach them. */
   route: { via: string | null; channel: Candidate["deliveryChannel"]; edgeKind: "friendship" | "observed_mutual" | null; verified: boolean };
   /** Every step that actually ran, in order. */
   steps: ResearchStep[];
+  /** CaptAPI trial: their other public accounts, linked from their own bio (profile link + short bio, never posts). */
+  accounts: Array<{ platform: Platform; handle: string; url: string; bio: string | null }>;
   cached?: boolean;
 };
 
@@ -60,6 +63,13 @@ export type MatchResearchDeps = {
   nameOf?: (profileId: string) => Promise<string | null>;
   /** Called as each real step starts and finishes, for live progress. */
   onStep?: (step: ResearchStep) => void;
+  /** False on the hosted demo network (GOOSE_DEMO_NETWORK=1): no "demo data" wording. Default true. */
+  labelDemo?: boolean;
+  /**
+   * CaptAPI trial: the person's other public accounts, found from the links they published in their
+   * own bio (incl. Linktree). Null or missing = off (GOOSE_CAPTAPI_RESEARCH).
+   */
+  otherAccounts?: OtherAccountsReader | null;
 };
 
 export class ResearchNotFound extends Error {}
@@ -96,6 +106,7 @@ export async function researchMatch(
   const material: string[] = [`What the sender is looking for: ${clip(input.goal, 400) || "(not given)"}`, `Why Goose matched them: ${whyOnly(c.explanation)}`];
   const sources: ResearchSource[] = [];
   const limitations: string[] = [];
+  const accounts: MatchResearchResult["accounts"] = [];
   if (c.evidence.length) {
     material.push(...c.evidence.map((e) => `Evidence (${e.sourceType}): ${scrub(e.excerptOrSummary, 300)}`));
     sources.push({ kind: "shortlist_evidence", count: c.evidence.length });
@@ -114,8 +125,11 @@ export async function researchMatch(
     } else step("linked_page", "Couldn't read the page their bio links to", "skipped");
   };
 
-  const providerName = c.ref.kind === "external" ? (deps.provider?.name ?? null) : null;
-  const demo = deps.provider?.isFixture ? " (demo data)" : "";
+  const labelDemo = deps.labelDemo ?? true;
+  const fixture = !!deps.provider?.isFixture;
+  // Unlabeled demo: the client is told nothing about the source ("fixture" would show demo wording).
+  const providerName = c.ref.kind === "external" && !(fixture && !labelDemo) ? (deps.provider?.name ?? null) : null;
+  const demo = fixture && labelDemo ? " (demo data)" : "";
   if (c.ref.kind === "profile") {
     step("goose_profile", "Reading their Goose profile", "started");
     const p = await deps.gooseProfile(c.ref.profileId).catch(() => null);
@@ -150,6 +164,20 @@ export async function researchMatch(
         step("recent_posts", `Read ${captions.length} recent public post${captions.length === 1 ? "" : "s"}${demo}`, "done");
       } else step("recent_posts", "No recent public posts to read", "skipped");
       if (profile.externalUrl) await readLinkedPage(profile.externalUrl);
+      if (deps.otherAccounts && !fixture) {
+        step("other_accounts", "Looking for their other public accounts", "started");
+        const found = await deps.otherAccounts({ bio: profile.bio, externalUrl: profile.externalUrl }).catch(() => []);
+        for (const a of found) {
+          const label = PLATFORM_LABEL[a.platform];
+          if (a.bio) material.push(`Their ${label} bio: ${scrub(a.bio, 300)}`);
+          material.push(...a.captions.map((t, i) => `Their ${label} post ${i + 1}: ${scrub(t, 280)}`));
+        }
+        accounts.push(...found.map((a) => ({ platform: a.platform, handle: a.handle, url: a.url, bio: a.bio ? clip(a.bio, 160) : null })));
+        if (found.length) {
+          sources.push({ kind: "other_accounts", count: found.length });
+          step("other_accounts", `Read their ${found.map((a) => PLATFORM_LABEL[a.platform]).join(" and ")}`, "done");
+        } else step("other_accounts", "No other public accounts linked from their bio", "skipped");
+      }
     } else {
       limitations.push("Couldn't reach their public profile right now.");
       step("public_bio", "Couldn't reach their public profile right now", "skipped");
@@ -166,6 +194,7 @@ export async function researchMatch(
     why: { explanation: c.explanation, evidence: c.evidence.map((e) => ({ sourceType: e.sourceType, excerpt: clip(e.excerptOrSummary, 200) })) },
     route: { via: viaId ? ((await deps.nameOf?.(viaId).catch(() => null)) ?? null) : null, channel: c.deliveryChannel, edgeKind: path?.edgeKind ?? null, verified: !!path?.verified },
     steps,
+    accounts,
   };
   const client = deps.client === undefined ? claudeClientFromEnv({ timeout: 30_000 }) : deps.client;
   if (client) {

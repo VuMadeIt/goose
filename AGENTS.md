@@ -37,6 +37,9 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 **Hosted bottles 2026-12-05 (lane/w2-hosted-bottles):** the Render site (goose-5fsb.onrender.com) answered 503 on every bottle route because production had no bottle wiring. Production now runs the real `RealBottleService` on Postgres (`PgBottleRepo`, J2's Postgres delivery store), and release is checked only against the sender's own real discovery run. Still 503 if storage isn't Postgres.
 
 **Wajeeh (W1/W2)**
+
+The lake and island backgrounds render on separate layers with the original artwork and animation. Island dragging updates the camera once per animation frame without rerendering the scene. Signed-in home loads reuse the first session response.
+
 1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
 2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).
 3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then the demo network (below). **Changed 2026-12-05 (Wajeeh): the hosted demo runs on the labeled demo network.** With `GOOSE_DEMO_NETWORK=1` production reads `is_fixture` rows and researches the demo Instagram side with the fixture provider (never HikerAPI). **Decided 2026-12-05 (Wajeeh): with the flag on, results show no "demo data" label** (the rows stay `is_fixture` in the database). Load it with `pnpm db:seed:hosted-demo --apply` (README "Hosted demo network"). Without the flag production still ignores `is_fixture` rows.

@@ -15,6 +15,7 @@ import seaAnimated from "@/assets/world/sea-anim.webp";
 import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
+import { ScenePlate } from "../ScenePlate";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel, platformName, ReasonList, type Result as ResearchResult } from "./MatchResearchPanel";
@@ -43,6 +44,8 @@ type Props = {
 
 const VIEW = { w: 1600, h: 900 };
 
+type Camera = { x: number; y: number; z: number };
+
 /** How long the keep/sink animation plays after a search's results land, before the swarm clears. */
 const SWARM_LINGER_MS = 3200;
 
@@ -50,14 +53,16 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
+  const camera = useRef<Camera>({ x: 0, y: 0, z: 1 });
+  const archipelago = useRef<SVGGElement>(null);
+  const panFrame = useRef<number | null>(null);
   const [hidden, setHidden] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   // What the camera may show: the islands' bounds and the strip of water they fit in. Drag-to-pan is
   // only on when the islands don't fit, and never lifts an island above the horizon.
   const frame = useRef<{ b: ReturnType<typeof bounds>; left: number; right: number; top: number; bottom: number } | null>(null);
   const [pannable, setPannable] = useState(false);
-  const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; origin: Camera; unitsPerPixel: number; next: Camera } | null>(null);
   const dragged = useRef(false);
   /** Island under the pointer, with where to show its preview (px inside the scene). */
   const [hover, setHover] = useState<{ key: string; left: number; top: number } | null>(null);
@@ -80,6 +85,10 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     const onVis = () => setHidden(document.hidden);
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  useEffect(() => () => {
+    if (panFrame.current !== null) cancelAnimationFrame(panFrame.current);
   }, []);
 
   // Which go-between each research worker went through: a friend island, or (Instagram mutuals,
@@ -116,13 +125,27 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       : [];
 
   // Keeps the islands inside the water strip: centred when they fit, otherwise pannable edge to edge.
-  function clampCam(c: { x: number; y: number; z: number }) {
+  function clampCam(c: Camera) {
     const f = frame.current;
     if (!f) return c;
     const axis = (pos: number, lo: number, hi: number, min: number, max: number) =>
       (max - min) * c.z <= hi - lo ? (lo + hi) / 2 - ((min + max) / 2) * c.z : Math.min(lo - min * c.z, Math.max(hi - max * c.z, pos));
     return { z: c.z, x: axis(c.x, f.left, f.right, f.b.minX, f.b.maxX), y: axis(c.y, f.top, f.bottom, f.b.minY, f.b.maxY) };
   }
+  // A camera move changes only this SVG group. React can keep the island artwork in place.
+  function placeCamera(next: Camera) {
+    camera.current = next;
+    archipelago.current?.setAttribute("transform", `translate(${next.x.toFixed(1)} ${next.y.toFixed(1)}) scale(${next.z.toFixed(3)})`);
+  }
+
+  function stopPan() {
+    drag.current = null;
+    if (panFrame.current !== null) {
+      cancelAnimationFrame(panFrame.current);
+      panFrame.current = null;
+    }
+  }
+
   // Fit the camera whenever the set of islands changes.
   // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
   const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
@@ -150,7 +173,8 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     frame.current = { b, left: midX - room / 2, right: midX + room / 2, top, bottom };
     const t = setTimeout(() => {
       setPannable((b.maxX - b.minX) * z > room + 1 || (b.maxY - b.minY) * z > bottom - top + 1);
-      setCam(clampCam({ x: midX - CENTER.x * z, y: midY - CENTER.y * z, z }));
+      stopPan();
+      placeCamera(clampCam({ x: midX - CENTER.x * z, y: midY - CENTER.y * z, z }));
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -164,6 +188,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     if (!el || !ctm) return;
     // Top of the island, through the camera and the svg's own scaling, in px inside the scene.
     const p = el.createSVGPoint();
+    const cam = camera.current;
     p.x = s.x * cam.z + cam.x;
     p.y = (s.y - s.r * SQUASH * 1.25) * cam.z + cam.y;
     const q = p.matrixTransform(ctm), box = el.getBoundingClientRect();
@@ -178,34 +203,47 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     }
   };
 
-  const zoomBy = (k: number) =>
-    setCam((c) => {
-      const z = Math.max(0.45, Math.min(1.6, c.z * k));
-      const cx = VIEW.w / 2, cy = 525; // zoom around the middle of the view
-      setHover(null);
-      const f = frame.current;
-      if (f) setPannable((f.b.maxX - f.b.minX) * z > f.right - f.left + 1 || (f.b.maxY - f.b.minY) * z > f.bottom - f.top + 1);
-      return clampCam({ z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z });
-    });
+  const zoomBy = (k: number) => {
+    stopPan();
+    setHover(null);
+    const c = camera.current;
+    const z = Math.max(0.45, Math.min(1.6, c.z * k));
+    const cx = VIEW.w / 2, cy = 525; // zoom around the middle of the view
+    const f = frame.current;
+    if (f) setPannable((f.b.maxX - f.b.minX) * z > f.right - f.left + 1 || (f.b.maxY - f.b.minY) * z > f.bottom - f.top + 1);
+    placeCamera(clampCam({ z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z }));
+  };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
     dragged.current = false;
-    if (pannable) drag.current = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+    if (!pannable) return;
+    const el = e.currentTarget;
+    const unitsPerPixel = 1 / Math.max(el.clientWidth / VIEW.w, el.clientHeight / VIEW.h);
+    drag.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, origin: camera.current, unitsPerPixel, next: camera.current };
   };
+
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const d = drag.current, el = svgRef.current;
-    if (!d || !el) return;
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
     const mx = e.clientX - d.x, my = e.clientY - d.y;
     if (!dragged.current && Math.hypot(mx, my) < 5) return;
-    if (!dragged.current) el.setPointerCapture(e.pointerId);
+    if (!dragged.current) e.currentTarget.setPointerCapture(e.pointerId);
     dragged.current = true;
     setHover(null);
-    // svg units per screen px (the scene is cropped to fill)
-    const k = 1 / Math.max(el.clientWidth / VIEW.w, el.clientHeight / VIEW.h);
-    setCam((c) => clampCam({ ...c, x: d.cx + mx * k, y: d.cy + my * k }));
+    d.next = { ...d.origin, x: d.origin.x + mx * d.unitsPerPixel, y: d.origin.y + my * d.unitsPerPixel };
+    if (panFrame.current !== null) return;
+    panFrame.current = requestAnimationFrame(() => {
+      panFrame.current = null;
+      placeCamera(clampCam(d.next));
+    });
   };
-  const endDrag = () => {
-    drag.current = null;
+
+  const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (dragged.current) placeCamera(clampCam(d.next));
+    stopPan();
   };
 
   const sel = selected ? byKey.get(selected) ?? null : null;
@@ -213,6 +251,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
   return (
     <div className="absolute inset-0">
+      <ScenePlate src={reduced ? seaStill.src : seaAnimated.src} viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} />
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
@@ -222,6 +261,8 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
+        onPointerLeave={(e) => { if (!dragged.current) endDrag(e); }}
+        onLostPointerCapture={endDrag}
         role="img"
         aria-label={`Your islands: you${data ? ` and ${data.friends.length} ${data.friends.length === 1 ? "friend" : "friends"}` : ""}${found.length ? `, plus ${found.length} ${found.length === 1 ? "person" : "people"} Goose found` : ""}.`}
       >
@@ -231,7 +272,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
-          <image href={reduced ? seaStill.src : seaAnimated.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
           <g transform="translate(0 -70)">
             <clipPath id="is-skyclip">
               <rect width={VIEW.w} height="290" />
@@ -245,7 +285,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         </g>
 
         {/* the archipelago (pans and zooms) */}
-        <g transform={`translate(${cam.x.toFixed(1)} ${cam.y.toFixed(1)}) scale(${cam.z.toFixed(3)})`}>
+        <g ref={archipelago}>
           {ordered.map((s) => (
             <Fragment key={s.key}>
             <g

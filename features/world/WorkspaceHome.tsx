@@ -13,7 +13,7 @@ import { FriendsPanel } from "@/features/friends/FriendsPanel";
 import { Inbox } from "@/features/inbox/Inbox";
 import { useGooseEvents } from "@/features/inbox/useGooseEvents";
 import { AccountGate } from "@/features/onboarding/AccountGate";
-import { api, type SessionInfo } from "@/features/onboarding/api";
+import { api, getSession, type SessionInfo } from "@/features/onboarding/api";
 import { ProfileForm } from "@/features/onboarding/ProfileForm";
 import { AudioProvider } from "@/lib/audio/react";
 import { ensureDevDemoSession } from "./devSession";
@@ -41,11 +41,11 @@ const DEV_IDENTITIES = [
 ];
 
 export function WorkspaceHome() {
-  const [backend, setBackend] = useState<"checking" | "ok" | "down">("checking");
+  const [backend, setBackend] = useState<SessionInfo | "checking" | "down">("checking");
   useEffect(() => {
     ensureDevDemoSession()
-      .then(() => fetch("/api/auth/session", { cache: "no-store" }))
-      .then((r) => setBackend(r.ok ? "ok" : "down"))
+      .then(getSession)
+      .then(setBackend)
       .catch(() => setBackend("down"));
   }, []);
 
@@ -62,7 +62,11 @@ export function WorkspaceHome() {
   return (
     <AudioProvider>
       <Centered>
-        <AccountGate reason="Sign in to talk to Goose.">{(s) => <FullScreen><Workspace session={s} /></FullScreen>}</AccountGate>
+        {backend.actor?.kind === "profile" ? (
+          <FullScreen><Workspace session={backend} /></FullScreen>
+        ) : (
+          <AccountGate reason="Sign in to talk to Goose.">{(s) => <FullScreen><Workspace session={s} /></FullScreen>}</AccountGate>
+        )}
       </Centered>
     </AudioProvider>
   );

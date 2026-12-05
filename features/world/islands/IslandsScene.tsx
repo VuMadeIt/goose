@@ -18,7 +18,7 @@ import { Goose } from "../Goose";
 import { ScenePlate } from "../ScenePlate";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
-import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
+import { MatchResearchPanel, platformName, ReasonList, type Result as ResearchResult } from "./MatchResearchPanel";
 import { bounds, CENTER, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
@@ -64,6 +64,11 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const [pannable, setPannable] = useState(false);
   const drag = useRef<{ pointerId: number; x: number; y: number; origin: Camera; unitsPerPixel: number; next: Camera } | null>(null);
   const dragged = useRef(false);
+  /** Island under the pointer, with where to show its preview (px inside the scene). */
+  const [hover, setHover] = useState<{ key: string; left: number; top: number } | null>(null);
+  /** Research already done this session, by island key (for the hover preview). */
+  const [researched, setResearched] = useState<Record<string, ResearchResult>>({});
+  const peeked = useRef(new Set<string>());
 
   useEffect(() => {
     let live = true;
@@ -178,8 +183,29 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const researching = (s: IslandSpot) => active.some((r) => r.status === "lit" && anchorKey(r) === s.key);
   const anyResearch = research.some((r) => r.status === "lit");
 
+  const showHover = (s: IslandSpot) => {
+    const el = svgRef.current, ctm = el?.getScreenCTM();
+    if (!el || !ctm) return;
+    // Top of the island, through the camera and the svg's own scaling, in px inside the scene.
+    const p = el.createSVGPoint();
+    const cam = camera.current;
+    p.x = s.x * cam.z + cam.x;
+    p.y = (s.y - s.r * SQUASH * 1.25) * cam.z + cam.y;
+    const q = p.matrixTransform(ctm), box = el.getBoundingClientRect();
+    setHover({ key: s.key, left: q.x - box.left, top: q.y - box.top });
+    // A look already done for a found person comes back for free (peek never runs a new one).
+    if (s.kind === "found" && foundRunId && !peeked.current.has(s.key)) {
+      peeked.current.add(s.key);
+      fetch("/api/goose/research", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ runId: foundRunId, candidateRowId: s.key.replace(/^c:/, ""), peek: true }) })
+        .then((res) => (res.status === 200 ? (res.json() as Promise<ResearchResult>) : null))
+        .then((r) => r && setResearched((m) => ({ ...m, [s.key]: r })))
+        .catch(() => {});
+    }
+  };
+
   const zoomBy = (k: number) => {
     stopPan();
+    setHover(null);
     const c = camera.current;
     const z = Math.max(0.45, Math.min(1.6, c.z * k));
     const cx = VIEW.w / 2, cy = 525; // zoom around the middle of the view
@@ -204,6 +230,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     if (!dragged.current && Math.hypot(mx, my) < 5) return;
     if (!dragged.current) e.currentTarget.setPointerCapture(e.pointerId);
     dragged.current = true;
+    setHover(null);
     d.next = { ...d.origin, x: d.origin.x + mx * d.unitsPerPixel, y: d.origin.y + my * d.unitsPerPixel };
     if (panFrame.current !== null) return;
     panFrame.current = requestAnimationFrame(() => {
@@ -268,6 +295,8 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
                 if (dragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));
               }}
+              onPointerEnter={(e) => e.pointerType === "mouse" && !drag.current && showHover(s)}
+              onPointerLeave={() => setHover((h) => (h?.key === s.key ? null : h))}
               aria-hidden="true"
             >
               <Island spot={s} selected={selected === s.key} researching={researching(s)} reduced={reduced}>
@@ -305,8 +334,13 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         <button type="button" onClick={() => zoomBy(1 / 1.15)} className="grid size-9 place-items-center border-t border-ui-muted/15 text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
       </div>
 
+      {/* hover preview (mouse only; the card and the list below carry the same information) */}
+      {hover && hover.key !== selected && byKey.get(hover.key) && (
+        <IslandPreview spot={byKey.get(hover.key)!} byKey={byKey} research={researched[hover.key] ?? null} left={hover.left} top={hover.top} />
+      )}
+
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onResearched={(r) => sel && setResearched((m) => ({ ...m, [sel.key]: r }))} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 paper rounded-2xl px-4 py-3 text-center text-sm text-ui-ink">
           <p className="font-display text-lg">Your island is a little lonely.</p>
@@ -358,7 +392,38 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
+/** A small note above the island under the mouse: who it is, and what a look at them found. */
+function IslandPreview({ spot, byKey, research, left, top }: { spot: IslandSpot; byKey: Map<string, IslandSpot>; research: ResearchResult | null; left: number; top: number }) {
+  const via = spot.via ? byKey.get(spot.via)?.label : null;
+  const line =
+    spot.kind === "me" ? "Your island"
+    : spot.kind === "friend" ? `Your friend${spot.interests.length ? ` · into ${spot.interests.slice(0, 3).join(", ")}` : ""}`
+    : spot.kind === "mutual" ? "Someone you know off Goose"
+    : `Found by Goose${via ? ` through ${via}` : ""}`;
+  const accounts = research?.accounts ?? [];
+  const shared = research?.commonGround[0];
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute z-10 w-max max-w-[16rem] -translate-x-1/2 -translate-y-full paper rounded-2xl px-3 py-2 text-ui-ink"
+      style={{ left, top }}
+    >
+      <p className="font-display text-sm leading-tight">{spot.label}</p>
+      <p className="text-[11px] text-ui-muted">{line}</p>
+      {spot.kind === "found" &&
+        (research ? (
+          <>
+            {shared && <p className="mt-1 text-[11px] leading-snug">✿ {shared}</p>}
+            {accounts.length > 0 && <p className="mt-0.5 text-[11px] text-ui-muted">Also on {accounts.map((a) => platformName(a.platform)).join(" · ")}</p>}
+          </>
+        ) : (
+          <p className="mt-0.5 text-[11px] text-ui-muted">Click to see why, or research them</p>
+        ))}
+    </div>
+  );
+}
+
+function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onResearched, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onResearched?: (r: ResearchResult) => void; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
@@ -382,7 +447,7 @@ function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: {
       {found ? (
         <>
           {runId ? (
-            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} onUseOpener={onUseOpener} />
+            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} onUseOpener={onUseOpener} onResult={onResearched} />
           ) : (
             <ReasonList items={reasons} />
           )}

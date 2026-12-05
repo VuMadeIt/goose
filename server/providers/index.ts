@@ -8,6 +8,7 @@ import type { SocialProvider } from "./types";
 export { BudgetLedger, HARD_CAPS, resolveLimits } from "./budget";
 export { BudgetedProvider } from "./service";
 export { toContractProvider } from "./contract";
+export { CaptApiProvider, captApiFromEnv, CAPTAPI_PLATFORMS } from "./captapi";
 
 let sharedStore: CacheStore | null = null;
 /** Process-wide 24h cache so runs reuse each other's lists (`provider_cache` stand-in). */

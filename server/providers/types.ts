@@ -1,4 +1,4 @@
-export type Platform = "instagram";
+export type Platform = "instagram" | "tiktok" | "youtube" | "x" | "linkedin" | "threads" | "bluesky" | "facebook" | "github";
 
 /** Normalized public profile. Unknown stays unknown (null), never guessed. */
 export interface ProviderProfile {
@@ -41,7 +41,7 @@ export class ProviderError extends Error {
 
 /** Raw provider (one call = one request). Ranking never depends on which one is used. */
 export interface SocialProvider {
-  readonly name: "hikerapi" | "fixture" | "export";
+  readonly name: "hikerapi" | "captapi" | "fixture" | "export";
   readonly isFixture: boolean;
   resolveProfile(handle: string): Promise<ProviderProfile>;
   getProfile(id: string): Promise<ProviderProfile>;

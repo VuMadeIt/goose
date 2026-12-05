@@ -8,6 +8,7 @@ import type { BudgetedProvider } from "@/server/providers/service";
 import { selectIntermediaries } from "./intermediaries";
 import type { ModelConfig } from "./model";
 import { CandidateRegistry, type IntermediaryInfo, type Limitation } from "./registry";
+import type { LinkedPage } from "./link";
 import { MIN_RELEVANCE, newWorkerState, STRONG_RELEVANCE, type WorkerContext } from "./tools";
 import { runWorker, type WorkerOutcome } from "./worker";
 
@@ -26,6 +27,8 @@ export interface SwarmInput {
   /** Aborted by user cancel or the run deadline. */
   signal: AbortSignal;
   now: () => Date;
+  /** Enables `research_link` when set. */
+  fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
 }
 
 export interface SwarmResult {
@@ -120,6 +123,7 @@ export async function runSwarm(input: SwarmInput): Promise<SwarmResult> {
       filterTargets,
       excludedExternalIds: excluded,
       state: newWorkerState(),
+      fetchLink: input.fetchLink ?? null,
     }),
   );
 

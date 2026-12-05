@@ -1,3 +1,4 @@
+import type { LinkedPage } from "./link";
 import type { DiscoveryFallback } from "@/server/discovery/local/service";
 import type { DiscoveryGraph } from "@/server/discovery/local/graph";
 import { createProviderService, sharedCacheStore } from "@/server/providers";
@@ -15,6 +16,8 @@ export interface SwarmFallbackDeps {
   limits?: Partial<BudgetLimits>;
   cacheStore?: CacheStore;
   now?: () => Date;
+  /** SSRF-guarded page reader for `research_link`; omit to keep it off. */
+  fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
 }
 
 /** The research swarm as the local service's fallback: fills only the shortfall. */
@@ -38,6 +41,7 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
       emit,
       signal: input.signal,
       now: deps.now ?? (() => new Date()),
+      fetchLink: deps.fetchLink ?? null,
     });
     const limitations = out.limitations.map((l) => l.message);
     if (deps.provider.isFixture) limitations.push("Fixture data: not real people.");

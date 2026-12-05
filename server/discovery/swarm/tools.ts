@@ -2,8 +2,10 @@ import { z } from "zod";
 import type { AudienceSpec } from "@/shared/contracts";
 import { DEFAULT_LOCAL_CONFIG } from "@/server/discovery/local/config";
 import { scoreAgainstAudience } from "@/server/discovery/local/scoring";
+import { isReservation } from "@/server/providers/budget";
 import { BudgetDenied, type BudgetedProvider } from "@/server/providers/service";
 import { ProviderError } from "@/server/providers/types";
+import { LinkRejected, type LinkedPage } from "./link";
 import type { ModelTool } from "./model";
 import type { CandidateRegistry, IntermediaryInfo, Limitation } from "./registry";
 
@@ -14,6 +16,8 @@ export interface WorkerState {
   privateNetwork: boolean;
   enriched: Set<string>;
   postsFetched: Set<string>;
+  linksRead: Set<string>;
+  signalsFetched: Set<string>;
   shortlist: Set<string>;
   finished: { outcome: "found" | "insufficient_evidence" } | null;
   limitations: Limitation[];
@@ -31,6 +35,8 @@ export interface WorkerContext {
   /** Sender, sender's first degree and the selected intermediaries: never second-degree targets. */
   excludedExternalIds: Set<string>;
   state: WorkerState;
+  /** SSRF-guarded page reader; null keeps `research_link` disabled. */
+  fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
 }
 
 export const newWorkerState = (): WorkerState => ({
@@ -40,6 +46,8 @@ export const newWorkerState = (): WorkerState => ({
   privateNetwork: false,
   enriched: new Set(),
   postsFetched: new Set(),
+  linksRead: new Set(),
+  signalsFetched: new Set(),
   shortlist: new Set(),
   finished: null,
   limitations: [],
@@ -51,6 +59,8 @@ export const ToolInputs = {
   get_mutuals: z.object({ intermediaryId: Cid }).strict(),
   get_profile: z.object({ candidateId: Cid }).strict(),
   get_recent_posts: z.object({ candidateId: Cid }).strict(),
+  research_link: z.object({ candidateId: Cid }).strict(),
+  get_interest_signals: z.object({ candidateId: Cid }).strict(),
   rank_candidates: z.object({ candidateIds: z.array(Cid).min(1).max(50) }).strict(),
   finish_research: z
     .object({ candidateIds: z.array(Cid).max(10), outcome: z.enum(["found", "insufficient_evidence"]) })
@@ -76,6 +86,11 @@ export const WORKER_TOOLS: ModelTool[] = [
     input_schema: { type: "object", properties: { candidateId: id }, required: ["candidateId"] },
   },
   {
+    name: "get_interest_signals",
+    description: "Weak evidence: public bios of a few accounts a candidate follows. Only for candidates whose profile you fetched. Run-wide limit of 5.",
+    input_schema: { type: "object", properties: { candidateId: id }, required: ["candidateId"] },
+  },
+  {
     name: "rank_candidates",
     description: "Deterministic relevance scores for candidates using the evidence fetched so far.",
     input_schema: {
@@ -97,6 +112,17 @@ export const WORKER_TOOLS: ModelTool[] = [
     },
   },
 ];
+
+export const RESEARCH_LINK_TOOL: ModelTool = {
+  name: "research_link",
+  description: "Read a short summary of the public page the candidate's own profile links to (portfolio, project). Only after get_profile. Run-wide limit of 5.",
+  input_schema: { type: "object", properties: { candidateId: id }, required: ["candidateId"] },
+};
+
+export const workerTools = (ctx: Pick<WorkerContext, "fetchLink">) => (ctx.fetchLink ? [...WORKER_TOOLS, RESEARCH_LINK_TOOL] : WORKER_TOOLS);
+
+/** Counters for optional research; running out only ends that tool, not the worker. */
+const OPTIONAL_LIMITS = new Set(["interestSignalPages", "linkedPageReads"]);
 
 export type ToolResult = { ok: true; data: unknown } | { ok: false; error: string };
 
@@ -150,6 +176,46 @@ export async function executeTool(ctx: WorkerContext, name: string, rawInput: un
         state.postsFetched.add(cid);
         return { ok: true, data: { candidateId: cid, captions: posts.map((p) => clip(p.caption, 200)).filter(Boolean) } };
       }
+      case "research_link": {
+        const cid = input.candidateId as string;
+        if (!ctx.fetchLink) return { ok: false, error: "research_link is disabled" };
+        if (!scoped(cid)) return { ok: false, error: "Out of scope candidate" };
+        if (!state.enriched.has(cid)) return { ok: false, error: "Fetch the profile first" };
+        const c = registry.get(cid);
+        if (c?.linked) return { ok: true, data: { candidateId: cid, summary: clip(c.linked.text, 300) } };
+        const url = c?.bio?.externalUrl;
+        if (!url || state.linksRead.has(cid)) return { ok: false, error: "No readable linked page" };
+        state.linksRead.add(cid);
+        const r = ctx.providers.ledger.reserve({ endpoint: "linked_page", workerId, counter: "linkedPageReads" });
+        if (!isReservation(r)) throw new BudgetDenied(r.denied);
+        try {
+          const page = await ctx.fetchLink(url);
+          ctx.providers.ledger.complete(r, { statusCode: 200, billable: false });
+          registry.setLinkedPage(cid, { url: page.url, text: [page.title, page.text].filter(Boolean).join(" — ").slice(0, 1000) });
+          return { ok: true, data: { candidateId: cid, title: page.title, summary: clip(page.text, 300) } };
+        } catch (e) {
+          ctx.providers.ledger.complete(r, { statusCode: null, billable: false });
+          if (e instanceof LinkRejected) return { ok: false, error: `Link not read: ${e.reason}` };
+          throw e;
+        }
+      }
+      case "get_interest_signals": {
+        const cid = input.candidateId as string;
+        if (!scoped(cid)) return { ok: false, error: "Out of scope candidate" };
+        if (!state.enriched.has(cid)) return { ok: false, error: "Only for candidates whose profile you fetched" };
+        if (registry.get(cid)?.bio?.isPrivate) return { ok: false, error: "Private account" };
+        state.signalsFetched.add(cid);
+        // Followed accounts never become candidates or hops; only their public bios are kept.
+        const followed = await ctx.providers.getFollowingSample(cid, workerId);
+        const values = followed
+          .map((p) => [p.fullName, p.bio].filter(Boolean).join(" — "))
+          .filter((v) => v.trim())
+          .slice(0, 30)
+          .map((v) => clip(v, 160)!);
+        registry.setInterestSignals(cid, values);
+        const s = scoreCandidate(ctx, cid);
+        return { ok: true, data: { candidateId: cid, signals: values.length, matchedTags: s.matchedTags } };
+      }
       case "rank_candidates": {
         const ids = (input.candidateIds as string[]).filter(scoped);
         return {
@@ -172,6 +238,7 @@ export async function executeTool(ctx: WorkerContext, name: string, rawInput: un
     }
   } catch (e) {
     if (e instanceof BudgetDenied) {
+      if (OPTIONAL_LIMITS.has(e.limit)) return { ok: false, error: `Budget exhausted (${e.limit}).` };
       state.budgetHit = true;
       return { ok: false, error: `Budget exhausted (${e.limit}). Finish with what you have.` };
     }

@@ -20,8 +20,12 @@ export interface ObservedCandidate {
   username: string;
   /** intermediary externalId → slot. Every observed two-edge path is kept. */
   via: Map<string, IntermediaryInfo>;
-  bio: { text: string | null; isPrivate: boolean; observedAt: string } | null;
+  bio: { text: string | null; isPrivate: boolean; externalUrl: string | null; observedAt: string } | null;
   posts: { items: ProviderPost[]; observedAt: string } | null;
+  /** Summary of the page the profile itself links to (research_link). */
+  linked: { url: string; text: string; observedAt: string } | null;
+  /** Public bios of a few accounts the candidate follows: weak evidence only. */
+  signals: { values: string[]; observedAt: string } | null;
 }
 
 /**
@@ -37,7 +41,7 @@ export class CandidateRegistry {
   addObserved(workerId: string, intermediary: IntermediaryInfo, profiles: ProviderProfile[]): string[] {
     const set = this.scope.get(workerId) ?? new Set<string>();
     for (const p of profiles) {
-      const c = this.byId.get(p.externalId) ?? { externalId: p.externalId, username: p.username, via: new Map(), bio: null, posts: null };
+      const c = this.byId.get(p.externalId) ?? { externalId: p.externalId, username: p.username, via: new Map(), bio: null, posts: null, linked: null, signals: null };
       c.via.set(intermediary.externalId, intermediary);
       this.byId.set(p.externalId, c);
       set.add(p.externalId);
@@ -60,12 +64,22 @@ export class CandidateRegistry {
 
   setBio(id: string, p: ProviderProfile) {
     const c = this.byId.get(id);
-    if (c) c.bio = { text: p.bio, isPrivate: p.isPrivate, observedAt: this.clock().toISOString() };
+    if (c) c.bio = { text: p.bio, isPrivate: p.isPrivate, externalUrl: p.externalUrl, observedAt: this.clock().toISOString() };
   }
 
   setPosts(id: string, items: ProviderPost[]) {
     const c = this.byId.get(id);
     if (c) c.posts = { items, observedAt: this.clock().toISOString() };
+  }
+
+  setLinkedPage(id: string, page: { url: string; text: string }) {
+    const c = this.byId.get(id);
+    if (c) c.linked = { ...page, observedAt: this.clock().toISOString() };
+  }
+
+  setInterestSignals(id: string, values: string[]) {
+    const c = this.byId.get(id);
+    if (c) c.signals = { values, observedAt: this.clock().toISOString() };
   }
 
   fieldsFor(id: string): ScorableField[] {
@@ -87,6 +101,8 @@ export class CandidateRegistry {
         values: post.caption ? [post.caption] : [],
       });
     }
+    if (c.linked) fields.push({ kind: "linked_page", sourceRef: c.linked.url, observedAt: c.linked.observedAt, values: [c.linked.text] });
+    if (c.signals) fields.push({ kind: "interest_signal", sourceRef: `instagram:${id}#following`, observedAt: c.signals.observedAt, values: c.signals.values });
     if (!c.posts) fields.push({ kind: "caption", sourceRef: `instagram:${id}#posts`, observedAt: this.clock().toISOString(), values: [] });
     return fields;
   }

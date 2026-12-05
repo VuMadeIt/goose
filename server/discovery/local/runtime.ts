@@ -8,6 +8,7 @@ import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
 import { SupabaseCacheStore } from "@/server/providers/supabase-cache";
 import type { SocialProvider } from "@/server/providers/types";
 import { createSwarmFallback } from "@/server/discovery/swarm/fallback";
+import { fetchLinkedPage } from "@/server/discovery/swarm/link";
 import { modelConfigFromEnv } from "@/server/discovery/swarm/model";
 import { MemoryEventLog } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
@@ -73,7 +74,9 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   if (hit) return hit;
   const events = new MemoryEventLog();
   const { graph, provider, store, cacheStore } = build(world);
-  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv() });
+  // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
+  const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink });
   const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events };
   g.__gooseDiscovery.set(world, rt);
   return rt;

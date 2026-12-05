@@ -1,7 +1,8 @@
+import { discoveryActor } from "@/server/discovery/local/actor";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { devActor } from "@/server/discovery/local/runtime";
+
 import { HikerApiProvider } from "@/server/providers/hikerapi";
 import { IMPORT_LIMITS, importFromExport, importFromProvider, importManual, MemoryImportStore, SupabaseImportStore, type ImportStore } from "@/server/providers/import";
 import { ProviderError } from "@/server/providers/types";
@@ -17,7 +18,7 @@ const g = globalThis as unknown as { __gooseImports?: MemoryImportStore };
 function importStore(): ImportStore {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (process.env.GOOSE_DISCOVERY_BACKEND === "supabase" && url && key) return new SupabaseImportStore(createClient(url, key, { auth: { persistSession: false } }));
+  if (process.env.GOOSE_STORAGE !== "memory" && url && key) return new SupabaseImportStore(createClient(url, key, { auth: { persistSession: false } }));
   return (g.__gooseImports ??= new MemoryImportStore());
 }
 
@@ -26,7 +27,7 @@ function importStore(): ImportStore {
  * list, or public lists via HikerAPI). Never asks for passwords or cookies.
  */
 export async function POST(req: Request) {
-  const actor = devActor(req);
+  const actor = await discoveryActor(req);
   if (!actor || actor.kind !== "profile") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_import", issues: parsed.error.issues }, { status: 400 });

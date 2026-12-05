@@ -28,7 +28,10 @@ export interface EventPublisher {
 export type BottleServiceDeps = {
   repo: BottleRepo;
   discovery: Pick<DiscoveryService, "getResults">;
-  delivery: Pick<DeliveryService, "createDeliveries">;
+  delivery: Pick<DeliveryService, "createDeliveries"> & {
+    /** J2: close open forward requests and unredeemed links after withdraw/expiry. Conversations stay. */
+    revokeForBottle?: (bottleId: string) => Promise<void>;
+  };
   events: EventPublisher;
   now?: () => Date;
   newId?: () => string;
@@ -122,8 +125,10 @@ export class RealBottleService implements BottleService {
 
   private async createDeliveries(record: BottleRecord, candidates: Candidate[]) {
     try {
-      const created = await this.deps.delivery.createDeliveries(record.id, candidates);
-      await this.deps.repo.update(record.id, { deliveriesCreatedAt: this.now().toISOString(), deliveryCount: created.length });
+      await this.deps.delivery.createDeliveries(record.id, candidates);
+      // createDeliveries returns only rows created by *this* call (a retry returns fewer), so the
+      // count is the validated selection: one delivery per selected candidate.
+      await this.deps.repo.update(record.id, { deliveriesCreatedAt: this.now().toISOString(), deliveryCount: candidates.length });
     } catch {
       // Bottle stays active with deliveriesCreatedAt = null; retrying with the same key finishes it.
       throw new BottleError("unavailable", "bottle saved, but delivery is not set up yet. Retry to finish.");
@@ -165,7 +170,19 @@ export class RealBottleService implements BottleService {
     const fresh = await this.refresh(r);
     if (fresh.status !== "active") return; // already withdrawn or expired: nothing to revoke
     const done = await this.deps.repo.transition(bottleId, "active", { status: "withdrawn", withdrawnAt: this.now().toISOString() });
-    if (done) this.deps.events.publish({ type: "bottle.withdrawn", bottleId, scope: [senderId], payload: {} });
+    if (done) {
+      this.deps.events.publish({ type: "bottle.withdrawn", bottleId, scope: [senderId], payload: {} });
+      await this.revoke(bottleId);
+    }
+  }
+
+  /** Best effort: delivery re-checks liveness on server time anyway, so a failure here never reopens access. */
+  private async revoke(bottleId: string) {
+    try {
+      await this.deps.delivery.revokeForBottle?.(bottleId);
+    } catch (e) {
+      console.warn(`[bottles] revokeForBottle(${bottleId}) failed; delivery still enforces liveness`, e);
+    }
   }
 
   async get(actor: Actor, bottleId: string) {
@@ -207,7 +224,10 @@ export class RealBottleService implements BottleService {
 
   private async expire(r: BottleRecord): Promise<BottleRecord | null> {
     const done = await this.deps.repo.transition(r.id, "active", { status: "expired" });
-    if (done) this.deps.events.publish({ type: "bottle.expired", bottleId: r.id, scope: [r.senderId], payload: {} });
+    if (done) {
+      this.deps.events.publish({ type: "bottle.expired", bottleId: r.id, scope: [r.senderId], payload: {} });
+      await this.revoke(r.id);
+    }
     return done;
   }
 }

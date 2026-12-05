@@ -5,9 +5,9 @@
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
 import { animate } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
-import { clipMs, isStanding, restingSpot, SPOTS, type Spot } from "./choreography";
+import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
 
@@ -96,6 +96,12 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
   const [taps, setTaps] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const [honk, setHonk] = useState<{ id: number; text: string } | null>(null);
   const tapId = useRef(0);
+  /** Where the idle goose is paddling to (decoration only; any real mode change cancels it). */
+  const [roam, setRoam] = useState<{ id: number; to: Spot | "dock" } | null>(null);
+  const place = useCallback((s: Spot) => {
+    pos.current = s;
+    gooseRef.current?.setAttribute("transform", `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${s.scale.toFixed(3)})`);
+  }, []);
 
   function tapWater(e: React.MouseEvent<SVGElement>) {
     const svg = svgRef.current;
@@ -105,6 +111,8 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
     const id = ++tapId.current;
     setTaps((t) => [...t.slice(-5), { id, x: p.x, y: p.y }]);
     setTimeout(() => setTaps((t) => t.filter((r) => r.id !== id)), 1900);
+    // An idle goose paddles over to see what the fuss is about.
+    if (mode === "idle") setRoam({ id, to: waterSpot(p.x, p.y) });
     onPoke?.("water");
   }
 
@@ -118,25 +126,25 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
 
   // Move the goose. Transforms are written straight to the DOM: no re-render per frame.
   useEffect(() => {
-    const el = gooseRef.current;
-    const apply = (s: Spot) => {
-      pos.current = s;
-      el?.setAttribute("transform", `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${s.scale.toFixed(3)})`);
-    };
+    const apply = place;
     const from = { ...pos.current };
-    const path = pathFor(mode, from);
     const target = restingSpot(mode);
+    // Coming home to the dock from the water (after roaming or a trip): swim, hop up, walk.
+    const swimHome = !instant && !reduced && target === SPOTS.dock && !onDock(from);
+    const path = pathFor(mode, from) ?? (swimHome ? homePath(from) : null);
     // Replayed history (reloads, reconnects) appears in place; only live events travel.
     const still = instant || reduced;
-    const duration = still ? 0 : path ? (clipMs(mode, reduced) ?? 0) / 1000 : Math.min(3.6, Math.hypot(target.x - from.x, target.y - from.y) / 220);
-    const end = path && !instant ? path(1) : path ? (mode === "departing" ? SPOTS.horizon : SPOTS.nearWater) : target;
+    const duration = still ? 0 : swimHome ? roamSeconds(from, target) : path ? (clipMs(mode, reduced) ?? 0) / 1000 : Math.min(3.6, Math.hypot(target.x - from.x, target.y - from.y) / 220);
+    const end = swimHome ? target : path && !instant ? path(1) : path ? (mode === "departing" ? SPOTS.horizon : SPOTS.nearWater) : target;
     const timers: ReturnType<typeof setTimeout>[] = [];
     // Defer state updates out of the effect body (react-hooks/set-state-in-effect).
     timers.push(setTimeout(() => {
       setFacing(mode === "departing" ? 1 : end.x < from.x - 4 ? -1 : mode === "idle" || mode === "listening" || mode === "preparing" ? 1 : facingFor(mode));
-      setSwimming(mode === "departing" ? false : !isStanding(mode));
+      setSwimming(mode === "departing" ? false : swimHome || !isStanding(mode));
       setMoving(duration > 0);
+      setRoam(null);
     }, 0));
+    if (swimHome) timers.push(setTimeout(() => setSwimming(false), (duration * 1000 * HOME_SWIM_END) | 0));
     if (mode === "departing") timers.push(setTimeout(() => setSwimming(true), (duration * 1000 * 0.33) | 0));
     if (duration === 0) {
       apply(end);
@@ -155,7 +163,59 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       controls.stop();
       timers.forEach(clearTimeout);
     };
-  }, [mode, reduced, instant]);
+  }, [mode, reduced, instant, place]);
+
+  // Roaming: only while idle. The next real mode change stops it and brings the goose home.
+  useEffect(() => {
+    if (!roam || mode !== "idle") return;
+    const from = { ...pos.current };
+    const home = roam.to === "dock";
+    const to = home ? SPOTS.dock : (roam.to as Spot);
+    if (home && onDock(from)) return;
+    const path = home ? homePath(from) : roamPath(from, to);
+    const duration = reduced ? 0 : roamSeconds(from, to);
+    const startsOnDock = onDock(from);
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    timers.push(setTimeout(() => {
+      setFacing(to.x < from.x - 4 ? -1 : 1);
+      setSwimming(home || !startsOnDock);
+      setMoving(duration > 0);
+    }, 0));
+    if (!home && startsOnDock) timers.push(setTimeout(() => setSwimming(true), (duration * 1000 * OFF_DOCK_END) | 0));
+    if (home) timers.push(setTimeout(() => setSwimming(false), (duration * 1000 * HOME_SWIM_END) | 0));
+    if (duration === 0) {
+      place(path(1));
+      timers.push(setTimeout(() => { setMoving(false); setSwimming(!home); if (home) setFacing(1); }, 0));
+      return () => timers.forEach(clearTimeout);
+    }
+    const controls = animate(0, 1, {
+      duration,
+      ease: "linear",
+      onUpdate: (p) => place(path(p)),
+      onComplete: () => {
+        setMoving(false);
+        if (home) {
+          setSwimming(false);
+          setFacing(1);
+        }
+      },
+    });
+    return () => {
+      controls.stop();
+      timers.forEach(clearTimeout);
+    };
+  }, [roam, mode, reduced, place]);
+
+  // Left alone, the goose wanders: a paddle now and then, and back to the dock sometimes.
+  useEffect(() => {
+    if (mode !== "idle" || reduced || hidden) return;
+    const t = setInterval(() => {
+      const id = ++tapId.current;
+      const goHome = !onDock(pos.current) && Math.random() < 0.35;
+      setRoam({ id, to: goHome ? "dock" : randomWaterSpot() });
+    }, 11_000);
+    return () => clearInterval(t);
+  }, [mode, reduced, hidden]);
 
   // Pause decorative loops while the tab is hidden.
   useEffect(() => {

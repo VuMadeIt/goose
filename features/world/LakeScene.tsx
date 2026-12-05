@@ -320,6 +320,14 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         </g>
       ))}
 
+      {/* sun glints twinkling along the reflection */}
+      {!reduced && (
+        <g aria-hidden="true" fill="#fff6e4" pointerEvents="none">
+          {[[1060, 492, 0], [1128, 520, 1.1], [1084, 556, 2.3], [1150, 584, 0.6], [1040, 612, 1.8], [1112, 640, 2.9]].map(([x, y, d], i) => (
+            <path key={i} className="lk-glint" style={{ animationDelay: `${-d}s` }} d={`M ${x} ${y - 7} L ${x + 1.6} ${y - 1.6} L ${x + 7} ${y} L ${x + 1.6} ${y + 1.6} L ${x} ${y + 7} L ${x - 1.6} ${y + 1.6} L ${x - 7} ${y} L ${x - 1.6} ${y - 1.6} Z`} />
+          ))}
+        </g>
+      )}
       {/* foreground reeds */}
       <g aria-hidden="true">
         {[[60, 900, 120], [86, 900, 150], [110, 900, 110], [1490, 900, 130], [1520, 900, 160], [1548, 900, 120], [1572, 900, 140]].map(([x, y, h], i) => (
@@ -363,6 +371,8 @@ function ResearchIsland({ island, x, y, w, reduced }: { island: Island; x: numbe
 const SCENE_CSS = `
 .lk-drift { animation: lk-drift 90s ease-in-out infinite alternate; }
 .lk-shimmer { animation: lk-shimmer 4.5s ease-in-out infinite; }
+.lk-glint { animation: lk-glint 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes lk-glint { 0%,100% { opacity: 0; transform: scale(.3); } 45%,55% { opacity: .9; transform: scale(1); } }
 .lk-ripple { animation: lk-ripple 7s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .lk-expire { animation: lk-ripple 2.8s ease-out 1 forwards; transform-box: fill-box; transform-origin: center; }
 .lk-sway { animation: lk-sway 6s ease-in-out infinite alternate; }

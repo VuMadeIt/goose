@@ -86,7 +86,9 @@ export async function runSwarm(input: SwarmInput): Promise<SwarmResult> {
   }
   if (selected.length === 0 || input.signal.aborted) {
     await Promise.all(pending);
-    return { candidates: [], limitations, workersLaunched: 0, partial: limitations.some((l) => l.code === "provider_failed"), routeLabels };
+    // Stopped (deadline or cancel) before any worker launched: still a partial result, not a complete one.
+    if (input.signal.aborted) limitations.push({ code: "deadline_reached", message: "Research stopped before it could start; showing what was verified so far." });
+    return { candidates: [], limitations, workersLaunched: 0, partial: input.signal.aborted || limitations.some((l) => l.code === "provider_failed"), routeLabels };
   }
 
   const registry = new CandidateRegistry(input.now);

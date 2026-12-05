@@ -138,8 +138,9 @@ describe("swarm on the extended demo network", () => {
   });
 
   it("returns partial results at the deadline", async () => {
+    // Every provider call outlasts the deadline, so the run can't finish in time however fast the machine.
     const t = Date.now();
-    const { result } = await setup({ extended: true, providerOpts: { latencyMs: 15 }, limits: { deadlineMs: 250 } }).run();
+    const { result } = await setup({ extended: true, providerOpts: { latencyMs: 300 }, limits: { deadlineMs: 50 } }).run();
     expect(result.status).toBe("partial");
     expect(Date.now() - t).toBeLessThan(3000);
   });

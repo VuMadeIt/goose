@@ -7,6 +7,8 @@ import type { BudgetLimits } from "@/server/providers/budget";
 import { MemoryCacheStore } from "@/server/providers/cache";
 import { FixtureProvider, type FixtureProviderOptions } from "@/server/providers/fixture";
 import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
+import { RecordingProvider, SnapshotProvider } from "@/server/providers/snapshot";
+import type { SocialProvider } from "@/server/providers/types";
 import { createSwarmFallback, type SwarmFallbackDeps } from "./fallback";
 import type { ModelClient, ModelRequest, ModelResponse } from "./model";
 
@@ -24,6 +26,8 @@ interface Setup {
   store?: MemoryCacheStore;
   provider?: FixtureProvider;
   recordLedger?: SwarmFallbackDeps["recordLedger"];
+  wrap?: (p: FixtureProvider) => SocialProvider;
+  snapshot?: SnapshotProvider;
 }
 
 /** extended: the sender links Instagram (ig_sender) and nothing is cached, so the swarm does the work. */
@@ -39,7 +43,7 @@ function setup(o: Setup = {}) {
   const provider = o.provider ?? new FixtureProvider({ network, ...o.providerOpts });
   const bus = new InMemoryEventBus(() => now);
   const model = o.model ? { client: o.model, orchestratorModel: "test-orch", workerModel: "test-worker" } : null;
-  const fallback = createSwarmFallback({ graph, provider, model, limits: o.limits, cacheStore: o.store ?? new MemoryCacheStore(), now: () => now, recordLedger: o.recordLedger });
+  const fallback = createSwarmFallback({ graph, provider: o.wrap ? o.wrap(provider) : provider, snapshot: o.snapshot, model, limits: o.limits, cacheStore: o.store ?? new MemoryCacheStore(), now: () => now, recordLedger: o.recordLedger });
   const svc = new GooseDiscoveryService({ graph, events: bus, fallback, now: () => now, deadlineMs: o.limits?.deadlineMs });
   const run = async (input = goal, actor: Actor = FIXTURE_ACTORS.sender) => {
     const { runId } = await svc.search(actor, input);
@@ -106,6 +110,16 @@ describe("swarm on the extended demo network", () => {
     const { result } = await setup({ extended: true, providerOpts: { down: true } }).run();
     expect(extIds(result)).toHaveLength(0);
     expect(result.status).toBe("partial");
+  });
+
+  it("on demo day, a dead network falls back to the labeled cached copy of a rehearsal run", async () => {
+    let rec: RecordingProvider | null = null;
+    const rehearsal = await setup({ extended: true, wrap: (p) => (rec = new RecordingProvider(p, null, () => new Date("2026-12-05T20:00:00Z"))) }).run();
+    const snapshot = new SnapshotProvider(rec!.toSnapshot());
+    const { result } = await setup({ extended: true, providerOpts: { down: true }, snapshot }).run();
+    expect(extIds(result).sort()).toEqual(extIds(rehearsal.result).sort());
+    expect(result.limitations.join(" ")).toContain("cached copy from 2026-12-05 20:00 UTC");
+    expect(rehearsal.result.limitations.join(" ")).not.toContain("cached copy");
   });
 
   it("stops at the request ceiling, emits budget.exhausted once and keeps partial findings", async () => {

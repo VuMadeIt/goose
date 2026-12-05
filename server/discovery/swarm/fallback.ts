@@ -5,6 +5,7 @@ import type { DiscoveryGraph } from "@/server/discovery/local/graph";
 import { createProviderService, sharedCacheStore } from "@/server/providers";
 import { BudgetLedger, resolveLimits, type BudgetLimits } from "@/server/providers/budget";
 import type { CacheStore } from "@/server/providers/cache";
+import type { SnapshotProvider } from "@/server/providers/snapshot";
 import type { SocialProvider } from "@/server/providers/types";
 import { MeteredModelClient, type ModelConfig } from "./model";
 import { runSwarm, type Emit } from "./orchestrator";
@@ -16,6 +17,8 @@ export interface SwarmFallbackDeps {
   model: ModelConfig | null;
   limits?: Partial<BudgetLimits>;
   cacheStore?: CacheStore;
+  /** Demo-day cached copy, used (and disclosed) only when live research is unreachable. */
+  snapshot?: SnapshotProvider | null;
   now?: () => Date;
   /** SSRF-guarded page reader for `research_link`; omit to keep it off. */
   fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
@@ -31,7 +34,7 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
     }
     const ledger = new BudgetLedger(resolveLimits(deps.limits));
     const metered = deps.model ? new MeteredModelClient(deps.model.client) : null;
-    const providers = createProviderService(deps.provider, ledger, deps.cacheStore ?? sharedCacheStore());
+    const providers = createProviderService(deps.provider, ledger, deps.cacheStore ?? sharedCacheStore(), deps.snapshot ?? null);
     const emit: Emit = (type, payload) => input.emit({ type, payload, runId: input.runId, scope: [input.senderId] } as Parameters<typeof input.emit>[0]);
     const out = await runSwarm({
       senderId: input.senderId,
@@ -52,6 +55,8 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
     });
     const limitations = out.limitations.map((l) => l.message);
     if (deps.provider.isFixture) limitations.push("Fixture data: not real people.");
+    const copyFrom = providers.cachedCopyFrom;
+    if (copyFrom) limitations.push(`Live Instagram research was unreachable, so research used a cached copy from ${copyFrom.slice(0, 16).replace("T", " ")} UTC.`);
     return {
       candidates: out.candidates,
       limitations,

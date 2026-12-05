@@ -1,8 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Actor, Id } from "@/shared/contracts";
 import { FIXTURE_NOW } from "@/shared/fixtures/graph";
-import { providerFromEnv } from "@/server/providers";
+import { providerFromEnv, snapshotFromEnv } from "@/server/providers";
 import type { CacheStore } from "@/server/providers/cache";
+import type { SnapshotProvider } from "@/server/providers/snapshot";
 import { FixtureProvider } from "@/server/providers/fixture";
 import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
 import { SupabaseCacheStore } from "@/server/providers/supabase-cache";
@@ -38,6 +39,7 @@ interface Backing {
   provider: SocialProvider | null;
   store?: DiscoveryRunStore;
   cacheStore?: CacheStore;
+  snapshot?: SnapshotProvider | null;
 }
 
 /**
@@ -57,6 +59,7 @@ function supabaseBacking(): Backing | null {
     provider: providerFromEnv(),
     store: new SupabaseRunStore(db),
     cacheStore: new SupabaseCacheStore(db),
+    snapshot: snapshotFromEnv(),
   };
 }
 
@@ -98,10 +101,10 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   const hit = g.__gooseDiscovery.get(world);
   if (hit) return hit;
   const events = world === "shared" ? new SharedBusEventLog() : new MemoryEventLog();
-  const { graph, provider, store, cacheStore } = build(world);
+  const { graph, provider, store, cacheStore, snapshot } = build(world);
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
-  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, snapshot, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
   const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events, provider, fetchLink };
   g.__gooseDiscovery.set(world, rt);
   return rt;

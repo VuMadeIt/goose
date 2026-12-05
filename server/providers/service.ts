@@ -1,5 +1,6 @@
 import { BudgetLedger, isReservation, type BudgetCounter } from "./budget";
 import { cacheKey, ProviderCache } from "./cache";
+import { SnapshotProvider } from "./snapshot";
 import { ProviderError, type ProviderPage, type ProviderPost, type ProviderProfile, type SocialProvider } from "./types";
 
 export class BudgetDenied extends Error {
@@ -24,6 +25,8 @@ export interface ProviderServiceOptions {
   maxPagesPerList?: number;
   /** One retry on rate limit / unavailable, then give up. Retries also reserve budget. */
   retries?: number;
+  /** Labeled cached copy used only when the live provider is unreachable (see snapshot.ts). */
+  snapshot?: SnapshotProvider | null;
 }
 
 /**
@@ -35,6 +38,9 @@ export class BudgetedProvider {
   private readonly touched = new Set<string>();
   /** Set by forgetRun: a late reply (e.g. after the deadline) is used but never cached. */
   private closed = false;
+  /** After the first outage, the rest of the run goes straight to the cached copy. */
+  private liveDown = false;
+  private snapshotHits = 0;
 
   constructor(
     readonly provider: SocialProvider,
@@ -56,24 +62,30 @@ export class BudgetedProvider {
     return keys.length;
   }
 
+  /** When this run used a cached copy instead of live research: that copy's capture time. */
+  get cachedCopyFrom(): string | null {
+    if (this.provider instanceof SnapshotProvider) return this.touched.size ? this.provider.capturedAt : null;
+    return this.snapshotHits && this.opts.snapshot ? this.opts.snapshot.capturedAt : null;
+  }
+
   get isFixture() {
     return this.provider.isFixture;
   }
 
   resolveProfile(handle: string, workerId: string | null = null) {
     const h = handle.replace(/^@/, "").toLowerCase();
-    return this.call(cacheKey("instagram", h, "resolve"), "resolve", workerId, null, () => this.provider.resolveProfile(h));
+    return this.call(cacheKey("instagram", h, "resolve"), "resolve", workerId, null, (p) => p.resolveProfile(h));
   }
 
   getProfile(id: string, opts: { workerId?: string | null; counter: "firstDegreeBios" | "secondDegreeBios" }) {
-    return this.call(cacheKey("instagram", id, "profile"), "profile", opts.workerId ?? null, opts.counter, () =>
-      this.provider.getProfile(id),
+    return this.call(cacheKey("instagram", id, "profile"), "profile", opts.workerId ?? null, opts.counter, (p) =>
+      p.getProfile(id),
     );
   }
 
   getRecentPosts(id: string, workerId: string | null = null): Promise<ProviderPost[]> {
-    return this.call(cacheKey("instagram", id, "posts"), "posts", workerId, "mediaPages", async () => {
-      const page = await this.provider.getRecentPostsPage(id, null);
+    return this.call(cacheKey("instagram", id, "posts"), "posts", workerId, "mediaPages", async (p) => {
+      const page = await p.getRecentPostsPage(id, null);
       return page.items.slice(0, 5);
     });
   }
@@ -83,8 +95,8 @@ export class BudgetedProvider {
    * source of new candidates or hops. Capped run-wide by `interestSignalPages`.
    */
   getFollowingSample(id: string, workerId: string | null = null): Promise<ProviderProfile[]> {
-    return this.call(cacheKey("instagram", id, "following_sample"), "following_sample", workerId, "interestSignalPages", async () => {
-      const page = await this.provider.getFollowingPage(id, null);
+    return this.call(cacheKey("instagram", id, "following_sample"), "following_sample", workerId, "interestSignalPages", async (p) => {
+      const page = await p.getFollowingPage(id, null);
       return page.items.slice(0, 50);
     });
   }
@@ -97,6 +109,7 @@ export class BudgetedProvider {
       this.ledger.recordCacheHit("mutuals", workerId);
       return cached;
     }
+    const copyHits = this.snapshotHits;
     const followers = await this.collect("followers", accountId, workerId);
     if (followers.limitation === "private_network" || followers.limitation === "provider_failed") {
       return { accountId, ids: [], profiles: [], complete: false, pagesFetched: followers.pages, limitation: followers.limitation };
@@ -114,7 +127,7 @@ export class BudgetedProvider {
       limitation: followers.limitation ?? following.limitation ?? (complete ? null : "partial_network"),
     };
     // Only cache complete lists; partial ones would hide coverage gaps on the next run.
-    if (complete && !this.closed) await this.cache.put(cacheKey("instagram", accountId, "mutuals"), result);
+    if (complete && !this.closed && this.snapshotHits === copyHits) await this.cache.put(cacheKey("instagram", accountId, "mutuals"), result);
     return result;
   }
 
@@ -137,7 +150,7 @@ export class BudgetedProvider {
           kind,
           workerId,
           null,
-          () => (kind === "followers" ? this.provider.getFollowersPage(id, cursor) : this.provider.getFollowingPage(id, cursor)),
+          (p) => (kind === "followers" ? p.getFollowersPage(id, cursor) : p.getFollowingPage(id, cursor)),
           // Truncated pages are not cached, so a later run can get the full list.
           (p) => p.complete,
         );
@@ -162,13 +175,26 @@ export class BudgetedProvider {
     endpoint: string,
     workerId: string | null,
     counter: BudgetCounter | null,
-    fn: () => Promise<T>,
+    fn: (p: SocialProvider) => Promise<T>,
     shouldStore?: (v: T) => boolean,
   ): Promise<T> {
     this.touched.add(key);
+    let fromSnapshot = false;
+    const fromCopy = async (cause: unknown): Promise<T> => {
+      const snapshot = this.opts.snapshot;
+      if (!snapshot) throw cause;
+      const value = await fn(snapshot).catch(() => {
+        throw cause;
+      });
+      fromSnapshot = true;
+      this.snapshotHits++;
+      this.ledger.recordCacheHit(endpoint, workerId);
+      return value;
+    };
     return this.cache.getOrFetch(
       key,
       async () => {
+        if (this.liveDown) return fromCopy(new ProviderError("unavailable", "Live research unreachable earlier in this run"));
         const attempts = 1 + (this.opts.retries ?? 1);
         let last: unknown;
         for (let i = 0; i < attempts; i++) {
@@ -176,7 +202,7 @@ export class BudgetedProvider {
           const r = this.ledger.reserve({ endpoint, workerId, counter: i === 0 ? counter : null });
           if (!isReservation(r)) throw new BudgetDenied(r.denied);
           try {
-            const value = await fn();
+            const value = await fn(this.provider);
             this.ledger.complete(r, { statusCode: 200, billable: true });
             return value;
           } catch (e) {
@@ -186,13 +212,21 @@ export class BudgetedProvider {
             if (!pe || !(pe.kind === "rate_limited" || pe.kind === "unavailable")) break;
           }
         }
+        if (isOutage(last)) {
+          this.liveDown = true;
+          return fromCopy(last);
+        }
         throw last;
       },
       () => this.ledger.recordCacheHit(endpoint, workerId),
-      (v: T) => !this.closed && (shouldStore ? shouldStore(v) : true),
+      // The cached copy is never written back as fresh live data.
+      (v: T) => !this.closed && !fromSnapshot && (shouldStore ? shouldStore(v) : true),
     );
   }
 }
+
+/** Network down, rate limited or key rejected: live research is unreachable, not "this account". */
+const isOutage = (e: unknown) => !(e instanceof ProviderError) || e.kind === "unavailable" || e.kind === "rate_limited" || e.kind === "unauthorized";
 
 function dedupe(ps: ProviderProfile[]): ProviderProfile[] {
   const seen = new Map<string, ProviderProfile>();

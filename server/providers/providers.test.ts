@@ -5,6 +5,7 @@ import { MemoryCacheStore, ProviderCache } from "./cache";
 import { FixtureProvider } from "./fixture";
 import { HikerApiProvider } from "./hikerapi";
 import { BudgetDenied, BudgetedProvider } from "./service";
+import { RecordingProvider, SnapshotProvider } from "./snapshot";
 import { ProviderError } from "./types";
 
 const svc = (provider = new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK }), limits = resolveLimits(), store = new MemoryCacheStore()) =>
@@ -138,5 +139,50 @@ describe("forgetting a run", () => {
     // a late reply after the run closed is still returned, but not stored
     await p.getProfile(mutuals.ids[1]!, { counter: "firstDegreeBios" });
     expect(store.size).toBe(0);
+  });
+});
+
+describe("demo-day cached copy", () => {
+  const record = async () => {
+    const rec = new RecordingProvider(new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK }), null, () => new Date("2026-12-05T20:00:00Z"));
+    const live = await new BudgetedProvider(rec, new BudgetLedger(resolveLimits()), new ProviderCache(new MemoryCacheStore())).getMutuals("ig_eli");
+    return { live, snapshot: new SnapshotProvider(rec.toSnapshot()) };
+  };
+
+  it("replays a recorded run exactly", async () => {
+    const { live, snapshot } = await record();
+    const replay = await svc(snapshot as never).getMutuals("ig_eli");
+    expect(replay.ids).toEqual(live.ids);
+    expect(replay.complete).toBe(true);
+  });
+
+  it("is used only when live research is down, labeled, never cached, and stops retrying live", async () => {
+    const { live, snapshot } = await record();
+    const down = new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK, down: true });
+    const store = new MemoryCacheStore();
+    const p = new BudgetedProvider(down, new BudgetLedger(resolveLimits()), new ProviderCache(store), { retries: 1, snapshot });
+    expect(p.cachedCopyFrom).toBeNull();
+    const m = await p.getMutuals("ig_eli");
+    expect(m.ids).toEqual(live.ids);
+    expect(p.cachedCopyFrom).toBe("2026-12-05T20:00:00.000Z");
+    expect(store.size).toBe(0);
+    // one live attempt plus its retry, then the rest of the run goes straight to the copy
+    expect(down.calls.length).toBe(2);
+  });
+
+  it("does not hide per-account answers like a private list", async () => {
+    const { snapshot } = await record();
+    const priv = new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK, privateIds: ["ig_eli"] });
+    const p = new BudgetedProvider(priv, new BudgetLedger(resolveLimits()), new ProviderCache(new MemoryCacheStore()), { snapshot });
+    expect((await p.getMutuals("ig_eli")).limitation).toBe("private_network");
+    expect(p.cachedCopyFrom).toBeNull();
+  });
+
+  it("says nothing when the copy lacks the data", async () => {
+    const down = new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK, down: true });
+    const empty = new SnapshotProvider({ version: 1, capturedAt: "2026-12-05T20:00:00Z", responses: {} });
+    const p = new BudgetedProvider(down, new BudgetLedger(resolveLimits()), new ProviderCache(new MemoryCacheStore()), { snapshot: empty });
+    expect((await p.getMutuals("ig_eli")).limitation).toBe("provider_failed");
+    expect(p.cachedCopyFrom).toBeNull();
   });
 });

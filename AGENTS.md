@@ -30,7 +30,7 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
-2. A live HikerAPI run on the demo network, within the swarm caps, with a labeled cached fallback for a bad network on demo day (spec §12).
+2. A live HikerAPI run on the demo network, within the swarm caps, with a labeled cached fallback for a bad network on demo day (spec §12). **Fallback done** (`server/providers/snapshot.ts`, README "Demo-day fallback"); the live run still needs `HIKERAPI_ACCESS_KEY`.
 3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell.
 
 **James (J1/J2)**

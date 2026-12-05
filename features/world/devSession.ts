@@ -5,10 +5,13 @@
  */
 export const DEV_DEMO_PROFILE = "demo_sender";
 
-export async function ensureDevDemoSession(): Promise<void> {
+/** `force`: switch to the demo user even if someone else is signed in (the fixture-only /dev/world). */
+export async function ensureDevDemoSession({ force = false }: { force?: boolean } = {}): Promise<void> {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("signup")) return;
   const s = await fetch("/api/auth/session", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!s?.devMode || s.actor) return;
+  if (!s?.devMode) return;
+  const isDemo = s.actor?.kind === "profile" && s.actor.profileId === DEV_DEMO_PROFILE;
+  if (force ? isDemo : s.actor) return;
   await fetch("/api/auth/dev-login", {
     method: "POST",
     headers: { "content-type": "application/json" },

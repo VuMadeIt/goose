@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bottle, Conversation, GooseEvent, Message } from "@/shared/contracts";
 import { createFixtureWorld, FIXTURE_ACTORS, type ScenarioName } from "@/shared/fixtures";
 import { createFixtureComposeAdapter } from "@/features/compose/dev/fixtureAdapter";
+import { ensureDevDemoSession } from "@/features/world/devSession";
 import { GooseWorld } from "@/features/world/GooseWorld";
 import { SentPanel } from "@/features/world/SentPanel";
 import { WorkspaceShell, type PanelId } from "@/features/world/WorkspaceShell";
@@ -25,6 +26,10 @@ const SCENARIOS: ScenarioName[] = ["sufficient", "partial", "empty", "provider_f
 
 export default function DevWorld() {
   const [scenario, setScenario] = useState<ScenarioName>("sufficient");
+  // The islands view reads your friends from the server, so sign in as the demo user first.
+  const [ready, setReady] = useState(false);
+  useEffect(() => void ensureDevDemoSession().finally(() => setReady(true)), []);
+  if (!ready) return <p className="text-sm text-ui-muted">Waking the goose…</p>;
   return (
     <AudioProvider>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">

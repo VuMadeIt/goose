@@ -14,6 +14,7 @@ import { AccountGate } from "@/features/onboarding/AccountGate";
 import { api, type SessionInfo } from "@/features/onboarding/api";
 import { ProfileForm } from "@/features/onboarding/ProfileForm";
 import { AudioProvider } from "@/lib/audio/react";
+import { ensureDevDemoSession } from "./devSession";
 import { GooseWorld } from "./GooseWorld";
 import { SentPanel } from "./SentPanel";
 import { createSseEventStream } from "./sseEventStream";
@@ -30,7 +31,8 @@ const DEV_IDENTITIES = [
 export function WorkspaceHome() {
   const [backend, setBackend] = useState<"checking" | "ok" | "down">("checking");
   useEffect(() => {
-    fetch("/api/auth/session", { cache: "no-store" })
+    ensureDevDemoSession()
+      .then(() => fetch("/api/auth/session", { cache: "no-store" }))
       .then((r) => setBackend(r.ok ? "ok" : "down"))
       .catch(() => setBackend("down"));
   }, []);

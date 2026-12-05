@@ -15,7 +15,11 @@ function setup(opts: { failDeliveries?: number } = {}) {
   const discovery = new FakeDiscoveryService({ bus });
   const calls: Array<{ bottleId: string; candidates: Candidate[] }> = [];
   let failures = opts.failDeliveries ?? 0;
+  const revoked: string[] = [];
   const delivery = {
+    async revokeForBottle(bottleId: string) {
+      revoked.push(bottleId);
+    },
     async createDeliveries(bottleId: string, candidates: Candidate[]): Promise<Delivery[]> {
       if (failures > 0) {
         failures--;
@@ -31,7 +35,7 @@ function setup(opts: { failDeliveries?: number } = {}) {
   };
   let n = 0;
   const service = new RealBottleService({ repo: new InMemoryBottleRepo(), discovery, delivery, events: bus, now, newId: () => `bottle_${++n}` });
-  return { service, bus, discovery, calls, advance: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
+  return { service, bus, discovery, calls, revoked, advance: (ms: number) => (clock = new Date(clock.getTime() + ms)) };
 }
 
 async function discovered(s: ReturnType<typeof setup>, scenario: keyof typeof SCENARIOS = "sufficient") {
@@ -180,5 +184,19 @@ describe("validateCandidate", () => {
     expect(validateCandidate({ ...base, ref: { kind: "external", platform: "instagram", externalId: "x" } }, "me")).toMatch(/in-app/);
     expect(validateCandidate({ ...base, evidence: [] }, "me")).toMatch(/evidence/);
     expect(validateCandidate({ ...base, paths: [] }, "me")).toMatch(/route/);
+  });
+});
+
+describe("delivery revocation (J2 contract)", () => {
+  it("withdraw and expiry each revoke open forward requests and links exactly once", async () => {
+    const s = setup();
+    const a = await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { idempotencyKey: "rev-key-001" }));
+    const b = await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { idempotencyKey: "rev-key-002", expiresAt: inHours(1) }));
+    await s.service.withdraw(FIXTURE_ACTORS.sender, a.bottleId);
+    await s.service.withdraw(FIXTURE_ACTORS.sender, a.bottleId);
+    s.advance(2 * 3600_000);
+    await s.service.expireDue();
+    await s.service.checkLive(b.bottleId);
+    expect(s.revoked).toEqual([a.bottleId, b.bottleId]);
   });
 });

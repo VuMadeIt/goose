@@ -1,4 +1,5 @@
 "use client";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 /**
  * Dev-only inbox for /dev/world (W1): the people who replied, the goose message that started each
  * chat, and a real back-and-forth on the fixture messaging service. The fixture person answers
@@ -22,10 +23,6 @@ const nameOf = (p: Participant) => (p.kind === "profile" ? (FIXTURE_PROFILES.fin
 const actorOf = (p: Participant): Actor => (p.kind === "profile" ? { kind: "profile", profileId: p.id } : { kind: "guest", guestId: p.id });
 const idOf = (a: Actor) => (a.kind === "profile" ? a.profileId : a.guestId);
 
-function initials(name: string) {
-  const t = name.split(/\s+/).filter(Boolean);
-  return ((t[0]?.[0] ?? "?") + (t[1]?.[0] ?? "")).toUpperCase();
-}
 
 export function DevChat({
   world,
@@ -81,9 +78,7 @@ export function DevChat({
 
 function Avatar({ name }: { name: string }) {
   return (
-    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-sunset-apricot text-xs font-semibold text-ui-ink">
-      {initials(name)}
-    </span>
+    <GooseAvatar name={name} className="size-9" />
   );
 }
 

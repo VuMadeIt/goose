@@ -4,6 +4,7 @@
  * hazy research islands, teal water with a reflection strip, a grassy shore, dock and reeds.
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
+import farIsland from "@/assets/world/islands/found.webp";
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
@@ -248,6 +249,11 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       aria-label="A quiet lake at sunset with a goose by a little dock"
     >
       <defs>
+        <linearGradient id="lk-far-haze" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f3d6cf" stopOpacity="0" />
+          <stop offset="0.7" stopColor="#f3d6cf" stopOpacity="0.28" />
+          <stop offset="1" stopColor="#f3d6cf" stopOpacity="0" />
+        </linearGradient>
         <radialGradient id="lk-glow">
           <stop offset="0" stopColor="#ffe2c4" stopOpacity="0.95" />
           <stop offset="1" stopColor="#ffe2c4" stopOpacity="0" />
@@ -267,7 +273,15 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         <Flock onPoke={() => onPoke?.("flock")} />
       </g>
       <g aria-hidden="true">
-        {/* research islands (one per intermediary network) */}
+        {/* the far islands, painted like the islands view and softened by distance */}
+        {ISLAND_SPOTS.map((spot, i) => {
+          const w = spot.w * 1.3;
+          const h = w * (farIsland.height / farIsland.width);
+          return (
+            <image key={i} href={farIsland.src} x={spot.x - w / 2} y={spot.y + 10 - h * 0.86} width={w} height={h} opacity="0.92" style={{ filter: "saturate(.6) brightness(1.06) contrast(.85)" }} aria-hidden="true" />
+          );
+        })}
+        <rect x="0" y="440" width="1600" height="60" fill="url(#lk-far-haze)" pointerEvents="none" />
         {scene.islands.map((island) => (
           <ResearchIsland key={island.slot} island={island} {...ISLAND_SPOTS[island.slot]} reduced={reduced} />
         ))}

@@ -50,7 +50,10 @@ export function seedOf(s: string): number {
 
 // Islands sit on a taller ellipse than the island tops are squashed, so back-row islands clear the
 // tall painted cliffs of the ones in front.
-const RING_SQUASH = 0.72;
+const RING_SQUASH = 0.42;
+
+/** Size factor for distance: things further back (smaller y) are drawn smaller. */
+export const persp = (y: number) => Math.min(1.05, Math.max(0.5, 1 - (CENTER.y - y) / 900));
 const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * RING_SQUASH });
 
 /** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
@@ -63,7 +66,7 @@ export function foundInterests(c: Candidate): string[] {
 }
 
 export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 190, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
+  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 225, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
   const bridges: Bridge[] = [];
 
   const n = friends.length;
@@ -76,7 +79,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
     angleOf.set(f.id, a);
     const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 100 : 124, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 118 : 150, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
@@ -104,7 +107,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     bridges.push({ key: `r:${c.candidateRowId}`, from: viaId ? `p:${viaId}` : islands[0].key, to: key, kind: "possible" });
   }
   // A touch of perspective: islands further back are a little smaller.
-  for (const i of islands) i.r = Math.round(i.r * Math.min(1, Math.max(0.72, 1 - (CENTER.y - i.y) / 1400)));
+  for (const i of islands) i.r = Math.round(i.r * persp(i.y));
   return { islands, bridges };
 }
 
@@ -123,7 +126,7 @@ export function mutualSpots(meKey: string, mutuals: { slot: number; label: strin
     const R = friendCount === 0 || i < 2 ? R1 : R1 * 1.25;
     const key = `m:${m.slot}`;
     const spot: IslandSpot = { key, kind: "mutual", ...ring(a, R), r: 100, label: m.label, interests: [], seed: seedOf(m.label) };
-    spot.r = Math.round(spot.r * Math.min(1, Math.max(0.72, 1 - (CENTER.y - spot.y) / 1400)));
+    spot.r = Math.round(spot.r * persp(spot.y));
     islands.push(spot);
     bridges.push({ key: `bm:${m.slot}`, from: meKey, to: key, kind: "mutual" });
   });
@@ -159,7 +162,8 @@ export function keptIndexes(n: number, kept: number): Set<number> {
 /** Bounding box of everything, for fitting the camera. */
 export function bounds(islands: IslandSpot[]) {
   const xs = islands.flatMap((i) => [i.x - i.r, i.x + i.r]);
-  const ys = islands.flatMap((i) => [i.y - i.r, i.y + i.r * 0.9]);
+  // Islands stand up out of the water (about 0.85 r tall) with a name board floating in front.
+  const ys = islands.flatMap((i) => [i.y - i.r * 0.85, i.y + i.r * 0.4 + 20]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 

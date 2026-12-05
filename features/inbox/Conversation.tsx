@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Message } from "@/shared/contracts";
 import { api, ApiError } from "@/features/onboarding/api";
 import { useGooseEvents } from "./useGooseEvents";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 
 type Pending = { nonce: string; body: string; state: "sending" | "failed" };
 
@@ -120,7 +121,7 @@ export function Conversation({
           const me = m.sender.id === mine;
           return (
             <li key={m.id} className={`flex items-end gap-2 ${me ? "justify-end" : "justify-start"}`}>
-              {!me && <GooseAvatar />}
+              {!me && <GooseAvatar name={m.sender.id} />}
               <div className={`max-w-[78%] rounded-[1.25rem] px-4 py-2.5 ${me ? "rounded-br-sm bg-[#3e7176] text-goose-cream" : "paper-flat rounded-bl-sm text-ui-ink"}`}>
                 <p className="whitespace-pre-wrap break-words font-display text-base leading-snug">{m.body}</p>
                 <p className={`mt-0.5 text-[10px] ${me ? "text-white/70" : "text-ui-muted"}`}><time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>
@@ -155,18 +156,5 @@ export function Conversation({
         </form>
       )}
     </section>
-  );
-}
-
-/** The goose that carried this conversation, as a small painted avatar. */
-function GooseAvatar() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 40 40" className="size-10 shrink-0 rounded-full ring-2 ring-[#fbf6ec]">
-      <circle cx="20" cy="20" r="20" fill="#a9c1d9" />
-      <path d="M 12 40 Q 10 26 17 18 Q 18 9 24 9 Q 29 9 29 15 Q 29 21 24 26 Q 22 31 26 40 Z" fill="#fbf7f0" />
-      <path d="M 28 13.5 L 34 15 L 28 17 Z" fill="#e5a05e" />
-      <circle cx="25.2" cy="13.6" r="1.3" fill="#34464a" />
-      <path d="M 14 34 Q 17 30 22 31" stroke="#d6cce6" strokeWidth="2" fill="none" strokeLinecap="round" />
-    </svg>
   );
 }

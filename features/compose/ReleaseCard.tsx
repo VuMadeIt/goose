@@ -1,4 +1,5 @@
 "use client";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 import { useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import type { ExpiryChoice } from "@/server/bottles/expiry";
@@ -147,9 +148,7 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research
           aria-label={`Send to ${c.displayLabel}`}
           className="size-4 shrink-0 accent-deep-water"
         />
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-sunset-apricot text-xs font-semibold text-ui-ink">
-          {initials(c.displayLabel)}
-        </span>
+        <GooseAvatar name={c.displayLabel} className="size-9" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{c.displayLabel}</span>
           <span className="block truncate text-xs text-ui-muted">{noEvidence ? "Not enough to go on yet" : routeLine(c)}</span>
@@ -176,9 +175,4 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research
       )}
     </li>
   );
-}
-
-function initials(label: string) {
-  const t = label.replace(/^@/, "").split(/[\s._]+/).filter(Boolean);
-  return ((t[0]?.[0] ?? "?") + (t[1]?.[0] ?? "")).toUpperCase();
 }

@@ -118,7 +118,7 @@ function WatercolorFilter() {
         <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="warp" />
         <feDisplacementMap in="SourceGraphic" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G" result="wob" />
         <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8" result="grain" />
-        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.45  0 0 0 0.32 0" result="grainTint" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.45  0 0 0 0.16 0" result="grainTint" />
         <feComposite in="grainTint" in2="wob" operator="in" result="grainIn" />
         <feMorphology in="wob" operator="erode" radius="1.8" result="inner" />
         <feComposite in="wob" in2="inner" operator="out" result="edge" />

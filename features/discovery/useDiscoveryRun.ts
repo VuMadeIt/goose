@@ -59,7 +59,8 @@ export function useDiscoveryRun() {
         body: JSON.stringify(goal),
       });
       if (!res.ok) {
-        setError("Couldn't start the search. Check the goal and try again.");
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        setError(res.status === 429 && body?.message ? body.message : "Couldn't start the search. Check the goal and try again.");
         return;
       }
       const { runId } = (await res.json()) as { runId: string };

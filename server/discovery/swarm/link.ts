@@ -13,6 +13,8 @@ export interface LinkedPage {
   url: string;
   title: string | null;
   text: string;
+  /** Absolute https links on the page (up to 60), e.g. to the person's other public profiles. */
+  links?: string[];
 }
 
 export interface LinkFetchOptions {
@@ -116,7 +118,8 @@ export function summarizePage(url: string, body: string, contentType: string): L
     .replace(/<(script|style|noscript|svg|template|head)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<[^>]+>/g, " ");
-  return { url, title: title ? squash(title).slice(0, 120) : null, text: [desc ? squash(desc) : "", squash(visible)].filter(Boolean).join(" ").slice(0, 1000) };
+  const links = [...new Set([...body.matchAll(/<a\b[^>]*\bhref=["'](https:\/\/[^"'\s<>]+)["']/gi)].map((m) => decode(m[1])))].slice(0, 60);
+  return { url, title: title ? squash(title).slice(0, 120) : null, text: [desc ? squash(desc) : "", squash(visible)].filter(Boolean).join(" ").slice(0, 1000), links };
 }
 
 export async function fetchLinkedPage(raw: string, o: LinkFetchOptions = {}): Promise<LinkedPage> {

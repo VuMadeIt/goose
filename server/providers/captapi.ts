@@ -273,3 +273,68 @@ export function captApiFromEnv(platform: Platform, env: Record<string, string | 
   const apiKey = env.CAPTAPI_KEY?.trim();
   return apiKey ? new CaptApiProvider({ ...opts, apiKey, platform }) : null;
 }
+
+/** Which supported platform a profile URL points at, and its handle; null for anything else. */
+export function platformFromUrl(raw: string): { platform: Platform; handle: string } | null {
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase().replace(/^(www\.|m\.|mobile\.)/, "");
+  const parts = u.pathname.split("/").filter(Boolean);
+  const first = parts[0] ?? "";
+  const at = (s: string) => (s.startsWith("@") ? s.slice(1) : null);
+  let hit: { platform: Platform; handle: string | null } | null = null;
+  if (host === "tiktok.com") hit = { platform: "tiktok", handle: at(first) };
+  else if (host === "youtube.com") hit = { platform: "youtube", handle: at(first) };
+  else if (host === "x.com" || host === "twitter.com") hit = { platform: "x", handle: first };
+  else if (host === "linkedin.com") hit = { platform: "linkedin", handle: first === "in" ? (parts[1] ?? null) : null };
+  else if (host === "threads.net" || host === "threads.com") hit = { platform: "threads", handle: at(first) };
+  else if (host === "bsky.app") hit = { platform: "bluesky", handle: first === "profile" ? (parts[1] ?? null) : null };
+  else if (host === "facebook.com") hit = { platform: "facebook", handle: first };
+  else if (host === "github.com") hit = { platform: "github", handle: parts.length === 1 ? first : null };
+  else if (host === "instagram.com") hit = { platform: "instagram", handle: parts.length === 1 ? first : null };
+  if (!hit?.handle) return null;
+  // Site pages, not people.
+  if (/^(home|search|explore|hashtag|share|watch|intent|i|p|reel|reels|stories|groups|pages|login|settings)$/i.test(hit.handle)) return null;
+  return SPECS[hit.platform].handle.test(hit.handle) ? { platform: hit.platform, handle: hit.handle } : null;
+}
+
+export const isLinktreeUrl = (raw: string) => /^(https?:\/\/)?(www\.)?linktr\.ee\/[A-Za-z0-9._]+\/?$/i.test(raw.trim());
+
+/**
+ * The profile URLs on a Linktree page (1 credit). Only the person's own listed social accounts and
+ * links; the page's email field is ignored.
+ */
+export async function linktreeLinks(url: string, opts: Pick<CaptApiOptions, "apiKey" | "baseUrl" | "timeoutMs" | "onUsage" | "fetchImpl" | "useCache">): Promise<string[]> {
+  if (!isLinktreeUrl(url)) throw new ProviderError("not_found", "Not a Linktree page");
+  const target = new URL("/v1/linktree/page", opts.baseUrl ?? BASE_URL);
+  target.searchParams.set("url", url.trim());
+  if (opts.useCache ?? true) target.searchParams.set("cache", "true");
+  let res: Response;
+  try {
+    res = await (opts.fetchImpl ?? fetch)(target, {
+      headers: { authorization: `Bearer ${opts.apiKey}`, accept: "application/json" },
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 45_000),
+    });
+  } catch (e) {
+    throw new ProviderError("unavailable", `CaptAPI request failed: ${(e as Error).name}`);
+  }
+  const credits = Number(res.headers.get("x-captapi-credits"));
+  opts.onUsage?.({ path: "/v1/linktree/page", credits: res.headers.has("x-captapi-credits") && Number.isFinite(credits) ? credits : null, cacheHit: /^(1|true|hit)$/i.test(res.headers.get("x-captapi-cache")?.trim() ?? "") });
+  if (!res.ok) throw new ProviderError(res.status === 404 ? "not_found" : "unavailable", `CaptAPI ${res.status}`, res.status);
+  const body = Envelope.safeParse(await res.json().catch(() => null));
+  if (!body.success) throw new ProviderError("invalid_response", "Unexpected CaptAPI response shape", res.status);
+  const d = z
+    .object({
+      socials: z.array(z.object({ url: str }).passthrough()).nullish().catch(null),
+      links: z.array(z.object({ url: str }).passthrough()).nullish().catch(null),
+      socialAccounts: z.record(z.string(), z.string().nullish()).nullish().catch(null),
+    })
+    .passthrough()
+    .parse(body.data.data);
+  const urls = [...(d.socials ?? []).map((s) => s.url), ...Object.values(d.socialAccounts ?? {}), ...(d.links ?? []).map((l) => l.url)];
+  return [...new Set(urls.filter((x): x is string => !!x))];
+}

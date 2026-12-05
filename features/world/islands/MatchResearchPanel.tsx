@@ -27,6 +27,7 @@ const SOURCE_TEXT: Record<string, (n: number) => string> = {
   public_bio: () => "their public Instagram bio",
   recent_posts: (n) => `${n} recent public post${n === 1 ? "" : "s"}`,
   linked_page: () => "the page they link to",
+  other_accounts: (n) => `${n === 1 ? "another public account" : `${n} other public accounts`} they link to`,
 };
 
 

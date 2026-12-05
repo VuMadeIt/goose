@@ -68,6 +68,25 @@ describe("research this match", () => {
     expect(p.getRecentPostsPage).not.toHaveBeenCalled();
   });
 
+  it("CaptAPI trial: adds the person's other public accounts, only with a live provider", async () => {
+    const live = provider({ name: "captapi", isFixture: false });
+    const otherAccounts = vi.fn(async () => [{ platform: "tiktok" as const, handle: "secret_handle", bio: "Bowling trick shots @secret_handle", captions: ["perfect game!"] }]);
+    const parse = vi.fn(async () => ({ stop_reason: "end_turn", parsed_output: { summary: "Fits.", commonGround: ["bowling"], opener: "Hi!" } }));
+    const client = { beta: { messages: { parse } } } as unknown as Anthropic;
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ provider: live, otherAccounts, client }));
+    expect(otherAccounts).toHaveBeenCalledWith({ bio: "League bowler, Thursday nights", externalUrl: null });
+    expect(r.sources.map((s) => s.kind)).toEqual(["shortlist_evidence", "public_bio", "recent_posts", "other_accounts"]);
+    expect(r.steps.at(-2)).toMatchObject({ id: "other_accounts", label: "Read their TikTok", status: "done" });
+    const content = ((parse.mock.calls[0] as unknown[])[0] as { messages: Array<{ content: string }> }).messages[0].content;
+    expect(content).toContain("Their TikTok post 1: perfect game!");
+    expect(content).not.toContain("@secret_handle");
+
+    // The labeled demo network never calls a live source.
+    const off = vi.fn(async () => []);
+    await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ otherAccounts: off }));
+    expect(off).not.toHaveBeenCalled();
+  });
+
   it("sends the material to Claude as untrusted data and returns its summary", async () => {
     const parse = vi.fn(async () => ({ stop_reason: "end_turn", parsed_output: { summary: "Fits well.", commonGround: ["bowling", "Thursday leagues"], opener: "Hi! Heard you bowl too?" } }));
     const client = { beta: { messages: { parse } } } as unknown as Anthropic;

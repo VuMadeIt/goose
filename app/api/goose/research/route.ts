@@ -68,6 +68,8 @@ export async function POST(req: Request) {
         return (await rt.provider.resolveProfile(handle)).externalUrl;
       },
       nameOf: async (profileId) => (await repos.profiles.get(profileId))?.displayName.split(/\s+/)[0] ?? null,
+      // CaptAPI trial, off unless GOOSE_CAPTAPI_RESEARCH=1 (never on the demo network's fixture provider).
+      otherAccounts: rt.provider?.isFixture ? null : (await import("@/server/providers/captapi-research")).otherAccountsFromEnv(),
       onStep,
     });
     g.__gooseResearchCache!.set(key, { at: Date.now(), result });

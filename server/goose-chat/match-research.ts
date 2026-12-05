@@ -16,6 +16,7 @@ import { DEFAULT_GOOSE_MODEL } from "./service";
 import type { Actor, Candidate } from "@/shared/contracts";
 import type { LinkedPage } from "@/server/discovery/swarm/link";
 import type { SocialProvider } from "@/server/providers/types";
+import { PLATFORM_LABEL, type OtherAccountsReader } from "@/server/providers/captapi-research";
 
 export const MatchResearch = z.object({
   summary: z.string().describe("One or two sentences on why this person fits what the sender is looking for."),
@@ -24,7 +25,7 @@ export const MatchResearch = z.object({
 });
 export type MatchResearch = z.infer<typeof MatchResearch>;
 
-export type ResearchSource = { kind: "shortlist_evidence" | "goose_profile" | "public_bio" | "recent_posts" | "linked_page"; count: number };
+export type ResearchSource = { kind: "shortlist_evidence" | "goose_profile" | "public_bio" | "recent_posts" | "linked_page" | "other_accounts"; count: number };
 
 /** One real step of the research, reported as it happens (never simulated). */
 export type ResearchStep = { id: string; label: string; status: "started" | "done" | "skipped" };
@@ -62,6 +63,11 @@ export type MatchResearchDeps = {
   onStep?: (step: ResearchStep) => void;
   /** False on the hosted demo network (GOOSE_DEMO_NETWORK=1): no "demo data" wording. Default true. */
   labelDemo?: boolean;
+  /**
+   * CaptAPI trial: the person's other public accounts, found from the links they published in their
+   * own bio (incl. Linktree). Null or missing = off (GOOSE_CAPTAPI_RESEARCH).
+   */
+  otherAccounts?: OtherAccountsReader | null;
 };
 
 export class ResearchNotFound extends Error {}
@@ -155,6 +161,19 @@ export async function researchMatch(
         step("recent_posts", `Read ${captions.length} recent public post${captions.length === 1 ? "" : "s"}${demo}`, "done");
       } else step("recent_posts", "No recent public posts to read", "skipped");
       if (profile.externalUrl) await readLinkedPage(profile.externalUrl);
+      if (deps.otherAccounts && !fixture) {
+        step("other_accounts", "Looking for their other public accounts", "started");
+        const accounts = await deps.otherAccounts({ bio: profile.bio, externalUrl: profile.externalUrl }).catch(() => []);
+        for (const a of accounts) {
+          const label = PLATFORM_LABEL[a.platform];
+          if (a.bio) material.push(`Their ${label} bio: ${scrub(a.bio, 300)}`);
+          material.push(...a.captions.map((t, i) => `Their ${label} post ${i + 1}: ${scrub(t, 280)}`));
+        }
+        if (accounts.length) {
+          sources.push({ kind: "other_accounts", count: accounts.length });
+          step("other_accounts", `Read their ${accounts.map((a) => PLATFORM_LABEL[a.platform]).join(" and ")}`, "done");
+        } else step("other_accounts", "No other public accounts linked from their bio", "skipped");
+      }
     } else {
       limitations.push("Couldn't reach their public profile right now.");
       step("public_bio", "Couldn't reach their public profile right now", "skipped");

@@ -107,10 +107,6 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
           opacity={researching ? 1 : selected ? 0.8 : 0.7}
         />
       )}
-      {/* a soft ring marks someone Goose found for you */}
-      {found && spot.strong && (
-        <ellipse cx="0" cy={depth * 0.55} rx={r * 1.28} ry={r * 0.78} fill="none" stroke="#ffd98a" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" opacity="0.95" className={reduced ? "" : "is-ring"} />
-      )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
       <image href={foamImg.src} x={-foamW / 2} y={base - foamH * 0.84} width={foamW} height={foamH} className={reduced ? "" : "is-ripple"} />
@@ -290,8 +286,6 @@ export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
 .is-ripple { animation: is-ripple 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.is-ring { animation: is-ring 6s linear infinite; }
-@keyframes is-ring { to { stroke-dashoffset: -120; } }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-flow { animation: is-flow 1.4s linear infinite; }
 .is-twinkle { animation: is-twinkle 3.2s ease-in-out infinite; }

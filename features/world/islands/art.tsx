@@ -25,6 +25,7 @@ import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
 import spriteFound from "@/assets/world/islands/found.webp";
 import bridgeImg from "@/assets/world/islands/bridge.webp";
+import postImg from "@/assets/world/islands/post.webp";
 import foamImg from "@/assets/world/islands/foam.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
@@ -222,11 +223,31 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
   const len = Math.hypot(dx, dy) || 1;
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
   const h = kind === "mutual" ? 34 : 46;
+  // Posts at the ends and evenly between them, on both rope rails, in the bridge's own frame.
+  const postW = h * 0.26, postH = postW * 2.72;
+  const count = Math.max(2, Math.round(len / 110)) + 1;
+  const rad = (deg * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+  const posts: Array<[number, number]> = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < count; i++) {
+      const lx = len * (0.1 + (0.8 * i) / (count - 1)), ly = side * h * 0.44;
+      // un-rotate into the frame the posts are drawn in (rotated back to upright)
+      posts.push([lx * cos - ly * sin, lx * sin + ly * cos]);
+    }
+  }
+  // far rail first, so the near rail's posts overlap it
+  posts.sort((p, q) => p[1] - q[1]);
   return (
     <g transform={`translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${deg.toFixed(2)})`} className={reduced ? "" : "is-reveal"}>
       <rect x="4" y={h * 0.2} width={len - 8} height={h * 0.5} rx={h * 0.25} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
       {active && <rect x="0" y={-h * 0.6} width={len} height={h * 1.2} rx={h * 0.5} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
       <image href={bridgeImg.src} x="0" y={-h / 2} width={len} height={h} preserveAspectRatio="none" opacity={kind === "mutual" ? 0.85 : 1} />
+      {/* posts stand upright whatever the bridge's angle, so they are drawn un-rotated at each rail point */}
+      <g transform={`rotate(${(-deg).toFixed(2)})`}>
+        {posts.map(([px, py], i) => (
+          <image key={i} href={postImg.src} x={px - postW / 2} y={py - postH * 0.9} width={postW} height={postH} />
+        ))}
+      </g>
     </g>
   );
 }

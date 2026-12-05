@@ -24,9 +24,12 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 
 **Rehearsal 2026-12-05:** the whole demo ran on `/` (dev identity switcher): release → Jay passes it on → the person he reached replies by invite link with an email code → an in-app person replies → the goose comes home → chat → Connect → accept → the new friend's island appears. #14, #21 and #23 are merged. Fixes from it touched J2 files (James, please pull): Connect hides once you're friends (`ConversationSummary.connected`), the chat shows the goose message it answers, and invite links fall back to the server's own port. J2's draft SQL is now migration `20261205060000_delivery_candidate_check.sql` (not applied).
 
+**Demo network 2026-12-05:** `/` in dev now runs on `shared/fixtures/demo-network.ts`: about fifty labeled demo people around five friends of the sender, three of them with demo Instagram mutuals. Most everyday requests find someone (see README "Demo accounts"). Tests still use `graph.ts`. This touched L1 (`runtime.ts` wiring) and J1 (`getAuthContext` seed); both only swap in the bigger fixture list.
+
 **Wajeeh (W1/W2)**
 1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
 2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).
+3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then real accounts for the three demo sessions. Production never reads `is_fixture` rows, so a hosted demo needs real people (or a decision to show labeled demo people there).
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.

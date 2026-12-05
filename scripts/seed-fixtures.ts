@@ -1,10 +1,10 @@
 /**
- * Seeds the synthetic fixture graph into LOCAL Supabase only.
+ * Seeds the synthetic demo network (shared/fixtures/demo-network.ts) into LOCAL Supabase only.
  * Refuses any non-local URL and only ever touches rows where is_fixture = true.
  *   pnpm db:start && pnpm db:seed:fixtures
  */
 import { createClient } from "@supabase/supabase-js";
-import { FIXTURE_BLOCKS, FIXTURE_FRIENDSHIPS, FIXTURE_PROFILES } from "../shared/fixtures/graph";
+import { DEMO_BLOCKS as FIXTURE_BLOCKS, DEMO_FRIENDSHIPS as FIXTURE_FRIENDSHIPS, DEMO_PROFILES as FIXTURE_PROFILES } from "../shared/fixtures/demo-network";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";

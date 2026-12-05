@@ -67,19 +67,25 @@ pnpm db:seed:fixtures
 
 ## Demo accounts
 
-All fixture people are demo data (`demo_*`, `is_fixture = true`, labeled "Fixture data" in the UI) and are never contacted. Names read like a real friend group; see `shared/fixtures/graph.ts`.
+All fixture people are demo data (`demo_*`, `is_fixture = true`, labeled "Fixture data" in the UI) and are never contacted.
+
+**The demo network** (`shared/fixtures/demo-network.ts`) is what `/` runs on in dev: the test graph (`shared/fixtures/graph.ts`) plus about forty more people, so most everyday requests find someone two edges away ("a running buddy", "a startup cofounder", "someone into photography", "a short-form content creator"…). `shared/fixtures/demo-network.test.ts` checks twenty such requests. The sender has five friends; three of them also have a demo Instagram account with a few mutuals, so research and forwarding have someone to find.
 
 | Id | Shown as | Role |
 |---|---|---|
 | `demo_sender` | Wajeeh A | You (dev sign-in default) |
-| `demo_friend_a` | James H | Friend: game design, board games |
-| `demo_friend_b` | Jay Chopra | Friend: side projects; also on Instagram (`jay.ships.things`) |
-| `demo_target_1` | Ricky P | Through James: indie games, bowling |
-| `demo_target_2` | Priya S | Through James: game design, bowling |
-| `demo_target_3` | Omar K | Through Jay: weird software |
+| `demo_friend_a` | James H | Friend: games. Reaches Ricky, Priya, Yuki (anime), Alex (chess), Ravi (esports), Ola (theatre), Sasha (coffee) |
+| `demo_friend_b` | Jay Chopra | Friend: code. Reaches Omar, Mei (web), Sean (security), Ana (mobile), Ivy (climate), Theo (music). Instagram `jay.ships.things` → `kai.makes.games`, `react.rowan` |
+| `demo_friend_c` | Maya L | Friend: creative. Reaches Aisha (short-form video), Leo (photography), Zara (fashion), Ben (film), Nadia (illustration), Isla (podcasts), Lucia (cooking), Noor (books), Ryan (guitar), Chloe. Instagram `maya.frames` → `dana.edits`, `35mm.oli`, `threads.by.tess`, `kofi.makes.beats` |
+| `demo_friend_d` | Daniel O | Friend: sports. Reaches Marcus (running), Chloe (climbing), Dev (basketball), Lina (yoga), Jordan (gym), Mateo (soccer), Grace (tennis), Kenji (cycling), Omari (volunteering), Jake (skate/snow), Karim (dance). Instagram `dan.runs.to` → `erin.runs.far`, `wall.rat.wes`, `nate.buckets`, `lu.plays.footy` |
+| `demo_friend_e` | Sofia R | Friend: startups. Reaches Ethan (founder), Rina (AI/ML), Samir (product/UX), Olivia (fintech), Tom (UI design), Amara (marketing), Felix (robotics), Hana (data), Elena (languages), Bea (pre-med). Instagram `sofia.builds` → `arjun.ships`, `june.designs.ux`, `ml.with.mo`, `fin.with.fatima` |
 | `demo_unrelated`, `demo_blank`, `demo_blocked`, `demo_third_hop`, `demo_loner` | Hannah W, Sam T, Tyler B, Noah R, Ines M | Edge cases (no match, empty profile, blocked, third hop, no friends) |
 
-The Instagram demo network (`server/providers/fixture-network.ts`) uses invented handles such as `cleo.pixels` and `eli.robots`.
+The dev switcher on `/` (top right) acts as the sender, any of the five friends (to pass a goose on), or a few recipients.
+
+**Swapping in real people:** nothing in the app depends on these rows. With Supabase set, real people sign up (email code → profile) and add each other by invite code; their profiles and friendships are what discovery reads. In production `is_fixture` rows are never read, so the demo network can stay seeded locally (`pnpm db:seed:fixtures`) without leaking into real runs. To change the in-memory demo, edit the lists in `demo-network.ts`; tests keep using `graph.ts`.
+
+The extended Instagram demo network for `/dev/discovery` (`server/providers/fixture-network.ts`) uses other invented handles such as `cleo.pixels` and `eli.robots`.
 
 ## Bottles and goose chat (W2)
 
@@ -98,12 +104,11 @@ The Instagram demo network (`server/providers/fixture-network.ts`) uses invented
 
 ## Known limitations
 
-- Only fixture adapters exist so far; real services land lane by lane.
-- RLS is deny-by-default with only self-profile policies; per-table policies are drafted in `supabase/migrations/20261205050000_rls_policies.sql` (J1), not yet a migration.
-- The Postgres repositories need the J1/J2 RPC drafts applied as a migration first (see "Storage" above).
+- The migrations (`supabase/migrations/`, including RLS policies and the J1/J2 RPCs) are written and tested on PGlite, but not applied to any hosted Supabase yet.
+- Without Supabase everything is in memory: accounts, bottles, chats and friendships reset when the dev server restarts.
 - Live events are relayed between instances by Supabase Realtime but aren't stored: an event published while no instance streams to that person is only picked up by the client's refetch (on reconnect and every 30 s). Durable replay would need `journey_events`.
 - Forwarded deliveries reference `discovery_candidates` rows, so discovery must persist its candidates before release.
-- No live HikerAPI or Claude calls yet.
+- No live HikerAPI run has been made yet; research runs on the labeled demo Instagram network.
 
 ## Discovery (Lucas: L1/L2)
 

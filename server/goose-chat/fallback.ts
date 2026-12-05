@@ -26,10 +26,37 @@ const TAG_RULES: Array<[RegExp, string]> = [
   [/\bclimb|\bboulder/, "climbing"],
   [/\bmoved away\b|\bhomesick|\bmiss (my )?(friends|home)\b/, "moved away from home"],
   [/\buniversity\b|\bcollege\b|\bstudent/, "university"],
-  [/\brun(ning)?\b|\bmarathon/, "running"],
+  [/\brun(ning|ners?)?\b|\bmarathon/, "running"],
   [/\bcook|\bbak(e|ing)\b/, "cooking"],
   [/\bbooks?\b|\bread(ing)?\b/, "reading"],
   [/\bbowl(ing|ers?)?\b/, "bowling"],
+  [/\bcontent creat|\bcreators?\b|\bshort[- ]form\b|\btiktok|\byoutube|\breels\b|\bvlog/, "content creation"],
+  [/\bstart-?ups?\b|\bco-?founders?\b|\bfounders?\b|\bentrepreneur/, "startups"],
+  [/\bfilm photograph/, "film photography"],
+  [/\bphotograph|\bphotos?\b|\bcameras?\b/, "photography"],
+  [/\bfilm ?mak|\bshort films?\b|\bmovies?\b|\bcinema/, "filmmaking"],
+  [/\bbasketball|\bhoops\b/, "basketball"],
+  [/\bsoccer\b|\bfootball\b/, "soccer"],
+  [/\bmachine learning\b|\bai\b|\bml\b|\bllms?\b/, "machine learning"],
+  [/\bui\b|\bux\b|\bfigma\b|\bproduct design/, "ui design"],
+  [/\bfashion|\bthrift|\bvintage\b/, "fashion"],
+  [/\bchess\b/, "chess"],
+  [/\banime\b|\bmanga\b|\bcosplay/, "anime"],
+  [/\byoga\b|\bpilates\b/, "yoga"],
+  [/\bgym\b|\bpowerlift|\bweightlift|\bworking out\b/, "gym"],
+  [/\brobot|\barduino\b|\b3d print|\bdrones?\b/, "robotics"],
+  [/\bvolunteer/, "volunteering"],
+  [/\blanguage exchange\b|\bspanish\b|\bfrench\b|\bpractice (a )?language/, "language exchange"],
+  [/\bdanc(e|ing|er)/, "dance"],
+  [/\bcycl(ing|ist)\b|\bbik(e|es|ing)\b/, "cycling"],
+  [/\bhik(e|es|ing)\b|\bcamping\b/, "hiking"],
+  [/\bpodcast/, "podcasting"],
+  [/\bcoffee\b|\bcafes?\b/, "coffee"],
+  [/\besports?\b|\bvalorant\b|\bleague of legends\b/, "esports"],
+  [/\btheat(re|er)\b|\bimprov\b|\bacting\b|\bmusicals?\b/, "theatre"],
+  [/\bfintech\b|\bfinance\b|\binvesting\b/, "finance"],
+  [/\bmarketing\b/, "marketing"],
+  [/\bdata scien|\bdata analy/, "data science"],
 ];
 
 /** Free-form interests: "who enjoy bowling", "into film photography", "interested in chess". */
@@ -58,7 +85,9 @@ const SENSITIVE = /\b(kill myself|suicid|self[- ]?harm|hurt myself|end my life|o
 
 export function extractTags(text: string): string[] {
   const t = text.toLowerCase();
-  const tags = TAG_RULES.filter(([re]) => re.test(t)).map(([, tag]) => tag);
+  const matched = TAG_RULES.filter(([re]) => re.test(t)).map(([, tag]) => tag);
+  // The specific tag wins: "film photography", not also "photography".
+  const tags = matched.filter((k) => !matched.some((j) => j !== k && j.endsWith(` ${k}`)));
   // A free-form phrase that only repeats a known tag adds nothing.
   for (const p of phraseTags(t)) if (!tags.some((k) => k.includes(p) || p.includes(k.split(" ")[0]))) tags.push(p);
   return [...new Set(tags)].slice(0, 6);

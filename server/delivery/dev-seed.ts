@@ -4,9 +4,14 @@
  * real DeliveryService.createDeliveries. Never called in production (the route 404s).
  */
 import type { Bottle } from "@/shared/contracts";
+import { fail } from "@/server/auth/errors";
 import type { DeliveryContext } from "./context";
 
+const devBottlesOf = (ctx: DeliveryContext) =>
+  ctx.devBottles ?? fail("conflict", "The fixture release runs on in-memory storage only. Set GOOSE_STORAGE=memory, or release through the composer.");
+
 export async function seedDevRelease(ctx: DeliveryContext, opts: { scenario?: "partial" | "sufficient"; expiresInMinutes?: number; body?: string } = {}) {
+  const devBottles = devBottlesOf(ctx);
   const fx = await import("@/shared/fixtures");
   const scenario = fx.SCENARIOS[opts.scenario ?? "partial"];
   const discovery = new fx.FakeDiscoveryService({ bus: new fx.InMemoryEventBus(ctx.auth.now) });
@@ -26,7 +31,7 @@ export async function seedDevRelease(ctx: DeliveryContext, opts: { scenario?: "p
     withdrawnAt: null,
     status: "active",
   };
-  ctx.bottles.put(bottle);
+  devBottles.put(bottle);
   ctx.auth.bus.publish({ type: "bottle.released", bottleId: bottle.id, scope: [sender.profileId], payload: { expiresAt: bottle.expiresAt!, deliveryCount: result.candidates.length } });
   const deliveries = await ctx.delivery.createDeliveries(bottle.id, result.candidates);
   return { bottle, deliveries, candidates: result.candidates.map((c) => ({ candidateRowId: c.candidateRowId, displayLabel: c.displayLabel, channel: c.deliveryChannel })) };
@@ -34,9 +39,10 @@ export async function seedDevRelease(ctx: DeliveryContext, opts: { scenario?: "p
 
 /** DEV ONLY: withdraw the fixture bottle (stands in for W2's BottleService.withdraw). */
 export async function withdrawDevBottle(ctx: DeliveryContext, bottleId: string) {
-  const b = await ctx.bottles.get(bottleId);
+  const devBottles = devBottlesOf(ctx);
+  const b = await devBottles.get(bottleId);
   if (!b) return;
-  ctx.bottles.put({ ...b, status: "withdrawn", withdrawnAt: ctx.auth.now().toISOString() });
+  devBottles.put({ ...b, status: "withdrawn", withdrawnAt: ctx.auth.now().toISOString() });
   await ctx.delivery.revokeForBottle(bottleId);
   ctx.auth.bus.publish({ type: "bottle.withdrawn", bottleId, scope: [b.senderId], payload: {} });
 }

@@ -55,6 +55,12 @@ describe("research this match", () => {
     expect(r.why.evidence[0]).toEqual({ sourceType: "bio", excerpt: "Shared interest: bowling" });
   });
 
+  it("on the unlabeled hosted demo network, says nothing about demo data", async () => {
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ labelDemo: false }));
+    expect(JSON.stringify(r.steps)).not.toContain("demo data");
+    expect(r.provider).toBeNull();
+  });
+
   it("respects private accounts", async () => {
     const p = provider({ getProfile: vi.fn(async () => ({ platform: "instagram" as const, externalId: "ext1", username: "x", fullName: null, bio: "hidden", externalUrl: null, isPrivate: true })) });
     const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ provider: p }));

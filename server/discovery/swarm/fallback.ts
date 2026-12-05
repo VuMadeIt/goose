@@ -19,6 +19,8 @@ export interface SwarmFallbackDeps {
   now?: () => Date;
   /** SSRF-guarded page reader for `research_link`; omit to keep it off. */
   fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
+  /** Add "Fixture data: not real people." when the provider is the fixture one. Default true; false on the hosted demo network. */
+  labelFixture?: boolean;
   /** Persists the run's provider ledger (`provider_requests`). Failures never fail the run. */
   recordLedger?: (runId: string, entries: readonly LedgerEntry[]) => Promise<void>;
 }
@@ -51,7 +53,7 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
       await deps.recordLedger?.(input.runId, ledger.snapshot()).catch((e) => console.warn("provider ledger not saved", e));
     });
     const limitations = out.limitations.map((l) => l.message);
-    if (deps.provider.isFixture) limitations.push("Fixture data: not real people.");
+    if (deps.provider.isFixture && deps.labelFixture !== false) limitations.push("Fixture data: not real people.");
     return {
       candidates: out.candidates,
       limitations,

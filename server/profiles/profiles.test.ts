@@ -83,7 +83,7 @@ describe("connection invites", () => {
     const { code } = await c.friendshipService.createInvite(as("demo_loner"));
     const { friendship, inviterName } = await c.friendshipService.redeemInvite(as("demo_target_1"), code);
     expect(friendship.status).toBe("accepted");
-    expect(inviterName).toBe("Demo Loner");
+    expect(inviterName).toBe("Ines M");
     await expect(c.friendshipService.redeemInvite(as("demo_target_2"), code)).rejects.toThrow(/already used/);
     // Redeeming twice by the same person is harmless.
     await expect(c.friendshipService.redeemInvite(as("demo_target_1"), code)).resolves.toBeTruthy();

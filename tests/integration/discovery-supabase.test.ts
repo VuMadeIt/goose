@@ -96,7 +96,7 @@ describe.skipIf(!local)("discovery on local Supabase", () => {
     expect(stored.result).toMatchObject({ status: live.status, source: "local", strongMatchCount: live.strongMatchCount });
     const extCandidate = stored.result.candidates.find((c) => c.ref.kind === "external")!;
     expect(extCandidate.paths).toEqual([{ intermediary: { kind: "profile", profileId: idOf.get("demo_friend_b") }, edgeKind: "observed_mutual", verified: false }]);
-    expect(stored.routeLabels[`p:${idOf.get("demo_friend_b")}`]).toBe("Demo Friend B");
+    expect(stored.routeLabels[`p:${idOf.get("demo_friend_b")}`]).toBe("Jay Chopra");
 
     const events = await other.storedEvents(sender, runId, 0);
     expect(events.map((e) => e.type)).toEqual(["discovery.started", "discovery.local.completed", "discovery.completed"]);

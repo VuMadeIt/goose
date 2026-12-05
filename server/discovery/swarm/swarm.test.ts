@@ -99,7 +99,7 @@ describe("swarm on the extended demo network", () => {
     const { svc } = setup({ extended: true });
     const { runId } = await svc.search(FIXTURE_ACTORS.sender, goal);
     await svc.wait(runId);
-    expect(await svc.routeLabels(FIXTURE_ACTORS.sender, runId)).toMatchObject({ "x:instagram:ig_cleo": "@demo.cleo", "x:instagram:ig_eli": "@demo.eli" });
+    expect(await svc.routeLabels(FIXTURE_ACTORS.sender, runId)).toMatchObject({ "x:instagram:ig_cleo": "@cleo.pixels", "x:instagram:ig_eli": "@eli.robots" });
   });
 
   it("survives a provider outage without inventing anyone", async () => {

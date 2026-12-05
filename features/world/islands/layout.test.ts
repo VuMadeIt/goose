@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate } from "@/shared/contracts";
-import { CENTER, foundInterests, layoutIslands, propFor } from "./layout";
+import { CENTER, foundInterests, layoutIslands, propFor, keptIndexes, mutualSpots, scoutSpots } from "./layout";
 
 const me = { id: "me", displayName: "Me", interests: ["indie games"] };
 const friends = [
@@ -52,5 +52,30 @@ describe("friend islands layout", () => {
     expect(propFor("indie games")).toBe("games");
     expect(propFor("film photography")).toBe("art");
     expect(propFor("birdwatching")).toBe("banner");
+  });
+});
+
+describe("swarm layout", () => {
+  it("puts one islet per person looked at, capped at 10, beyond the go-between", () => {
+    const anchor = { x: 800, y: 250, r: 100 };
+    expect(scoutSpots(anchor, 0)).toHaveLength(0);
+    expect(scoutSpots(anchor, 4)).toHaveLength(4);
+    const ten = scoutSpots(anchor, 40);
+    expect(ten).toHaveLength(10);
+    // anchor is behind you (smaller y), so islets go further back still
+    for (const p of ten) expect(p.y).toBeLessThan(anchor.y);
+  });
+  it("marks exactly the kept count, never more than shown", () => {
+    expect(keptIndexes(10, 2).size).toBe(2);
+    expect(keptIndexes(3, 5).size).toBe(3);
+    expect(keptIndexes(6, 0).size).toBe(0);
+    for (const i of keptIndexes(7, 3)) expect(i).toBeLessThan(7);
+  });
+  it("gives mutuals their own islands and footbridges without moving friends", () => {
+    const m = mutualSpots("p:me", [{ slot: 0, label: "@cleo" }, { slot: 1, label: "@avery" }], 2);
+    expect(m.islands.map((i) => i.kind)).toEqual(["mutual", "mutual"]);
+    expect(m.bridges.every((b) => b.from === "p:me" && b.kind === "mutual")).toBe(true);
+    const lonely = mutualSpots("p:me", [{ slot: 0, label: "@cleo" }], 0);
+    expect(lonely.islands[0]!.y).toBeLessThan(500); // with no friends they take the arc behind you
   });
 });

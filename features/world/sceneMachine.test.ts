@@ -173,3 +173,20 @@ describe("scene machine", () => {
     expect(s.mode).toBe("returning");
   });
 });
+
+describe("swarm counts on the islands", () => {
+  const ev = (type: string, payload: object, id: string, seq: number) =>
+    ({ type: "event", event: { id, type, seq, createdAt: new Date().toISOString(), scope: [], runId: "run1", payload } }) as unknown as SceneInput;
+  it("tracks people looked at and the worker's shortlist from its own progress events", () => {
+    let s = initialSceneState();
+    s = sceneReducer(s, ev("discovery.started", { goal: "x" }, "e1", 1));
+    s = sceneReducer(s, ev("discovery.worker.started", { workerId: "w0", slot: 0 }, "e2", 2));
+    s = sceneReducer(s, ev("discovery.worker.progress", { workerId: "w0", profilesScanned: 7, candidatesFound: 2, partialNetwork: false }, "e3", 3));
+    expect(s.islands[0]).toMatchObject({ status: "lit", scanned: 7, kept: 2 });
+    s = sceneReducer(s, ev("discovery.worker.progress", { workerId: "w0", profilesScanned: 5, candidatesFound: 1, partialNetwork: false }, "e4", 4));
+    expect(s.islands[0]).toMatchObject({ scanned: 7, kept: 1 });
+    s = sceneReducer(s, ev("discovery.worker.completed", { workerId: "w0", slot: 0, candidatesFound: 0 }, "e5", 5));
+    expect(s.islands[0]).toMatchObject({ status: "done", scanned: 7, kept: 1 });
+    expect(s.islands[1]).toMatchObject({ status: "dim", scanned: 0, kept: 0 });
+  });
+});

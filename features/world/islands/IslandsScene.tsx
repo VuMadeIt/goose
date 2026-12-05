@@ -7,14 +7,15 @@
  * Data: /api/goose/islands (you + accepted friends, shared interests only) and the sender's own
  * DiscoveryResult. Research glow follows real `discovery.*` events via the scene state.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import { AMBIENCE_CSS, Clouds } from "../Ambience";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel } from "./MatchResearchPanel";
-import { bounds, layoutIslands, SQUASH, type IslandSpot, type Person } from "./layout";
+import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
+import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
 type IslandsData = { me: Person; friends: Person[] };
 
@@ -25,6 +26,8 @@ type Props = {
   /** What the sender is looking for, to focus the research. */
   goal?: string | null;
   research: ResearchIsland[];
+  /** The discovery run `research` belongs to (the swarm clears once that run's results are in). */
+  researchRunId?: string | null;
   reduced: boolean;
   refreshKey?: number;
   onOpenFriends?: () => void;
@@ -32,7 +35,10 @@ type Props = {
 
 const VIEW = { w: 1600, h: 900 };
 
-export function IslandsScene({ found, foundRunId = null, goal = null, research, reduced, refreshKey = 0, onOpenFriends }: Props) {
+/** How long the keep/sink animation plays after a search's results land, before the swarm clears. */
+const SWARM_LINGER_MS = 3200;
+
+export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends }: Props) {
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -61,17 +67,47 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  const { islands, bridges } = useMemo(
-    () => (data ? layoutIslands(data.me, data.friends, found) : { islands: [], bridges: [] }),
-    [data, found],
-  );
-  const byKey = useMemo(() => new Map(islands.map((i) => [i.key, i])), [islands]);
+  // Which go-between each research worker went through: a friend island, or (Instagram mutuals,
+  // anyone not on Goose yet) an island of their own for this search.
+  const friendKeyFor = (label: string | null) => {
+    if (!data || !label) return null;
+    const l = label.toLowerCase();
+    const f = data.friends.find((p) => l === p.displayName.toLowerCase()) ?? data.friends.find((p) => l.includes(p.displayName.toLowerCase().split(" ")[0]!));
+    return f ? `p:${f.id}` : null;
+  };
+  const active = research.filter((r) => r.status !== "dim" && !!r.label);
+  const mutualKey = active.filter((r) => !friendKeyFor(r.label)).map((r) => `${r.slot}:${r.label}`).join("|");
+
+  const { islands, bridges } = buildArchipelago(data, found, mutualKey);
+  const byKey = new Map(islands.map((i) => [i.key, i]));
+  const anchorKey = (r: ResearchIsland) => friendKeyFor(r.label) ?? `m:${r.slot}`;
+
+  // The swarm shows while a search runs and briefly after its results land (keep/sink plays out).
+  const [settledRun, setSettledRun] = useState<string | null>(null);
+  const resultsIn = !!researchRunId && foundRunId === researchRunId;
+  useEffect(() => {
+    if (!resultsIn) return;
+    const t = setTimeout(() => setSettledRun(researchRunId), SWARM_LINGER_MS);
+    return () => clearTimeout(t);
+  }, [resultsIn, researchRunId]);
+  const me = data ? byKey.get(`p:${data.me.id}`) : undefined;
+  const anchors: SwarmAnchor[] =
+    me && researchRunId !== settledRun
+      ? active.flatMap((r) => {
+          const A = byKey.get(anchorKey(r));
+          if (!A) return [];
+          return [{ slot: r.slot, x: A.x, y: A.y, r: A.r, status: r.status as SwarmAnchor["status"], scanned: r.scanned, kept: r.kept, from: edge(me, A), to: edge(A, me) }];
+        })
+      : [];
 
   // Fit the camera whenever the set of islands changes.
-  const fitKey = islands.map((i) => i.key).join("|");
+  // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
+  const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
+  const fitKey = islands.map((i) => i.key).join("|") + "#" + anchorFit;
   useEffect(() => {
     if (!islands.length) return;
-    const b = bounds(islands);
+    const scouts = anchors.flatMap((a) => scoutSpots(a, 10)).map((p) => ({ ...p, key: "", kind: "found" as const, label: "", interests: [], seed: 0 }));
+    const b = bounds([...islands, ...scouts]);
     // Keep the archipelago between the horizon (y≈230) and the composer (bottom ~110px).
     const z = Math.max(0.42, Math.min(1.05, (VIEW.w - 160) / (b.maxX - b.minX), (VIEW.h - 380) / (b.maxY - b.minY + 70)));
     const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
@@ -80,8 +116,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 
-  const researching = (s: IslandSpot) =>
-    s.kind === "friend" && research.some((r) => r.status === "lit" && !!r.label && r.label.toLowerCase().includes(s.label.toLowerCase().split(" ")[0]));
+  const researching = (s: IslandSpot) => active.some((r) => r.status === "lit" && anchorKey(r) === s.key);
   const anyResearch = research.some((r) => r.status === "lit");
 
   const toScene = (clientX: number, clientY: number) => {
@@ -136,7 +171,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         onWheel={(e) => zoomBy(e.deltaY > 0 ? 0.92 : 1.08)}
       >
         <IslandDefs />
-        <style>{ISLAND_CSS + AMBIENCE_CSS}</style>
+        <style>{ISLAND_CSS + AMBIENCE_CSS + SWARM_CSS}</style>
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
@@ -191,6 +226,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
               </Island>
             </g>
           ))}
+          <SwarmLayer anchors={anchors} reduced={reduced} />
         </g>
       </svg>
 
@@ -203,12 +239,18 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       {/* legend */}
       <div className="pointer-events-none absolute bottom-24 left-4 hidden rounded-2xl border border-white/60 bg-white/70 px-3 py-2 text-xs text-ui-ink shadow-sm backdrop-blur-sm sm:block">
         <p className="flex items-center gap-2"><span className="inline-block h-1.5 w-6 rounded bg-[#c69a78]" /> Bridge: you&apos;re friends</p>
+        {islands.some((i) => i.kind === "mutual") && (
+          <p className="mt-1 flex items-center gap-2"><span className="inline-block h-1 w-6 rounded bg-[#e2c3a0]" /> Footbridge: someone you know off Goose</p>
+        )}
         <p className="mt-1 flex items-center gap-2"><span className="inline-block w-6 border-t-2 border-dotted border-[#f2b99a]" /> Rope: someone Goose found</p>
+        {anchors.length > 0 && (
+          <p className="mt-1 flex items-center gap-2"><span className="inline-block size-2 rounded-full bg-[#cfd9cf] ring-1 ring-[#a79fbd]" /> Islet: someone checked. Matches stay, the rest sink and aren&apos;t kept</p>
+        )}
       </div>
 
       {/* accessible list + details for the selected island */}
       <IslandCard spot={sel} byKey={byKey} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
-      {data && data.friends.length === 0 && !sel && (
+      {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 text-center text-sm text-ui-ink shadow-md backdrop-blur-md">
           <p className="font-medium">Your island is a little lonely.</p>
           <p className="mt-1 text-ui-muted">Bridges appear when friends accept your invite.</p>
@@ -233,6 +275,14 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   );
 }
 
+function buildArchipelago(data: IslandsData | null, found: Candidate[], mutualKey: string) {
+  if (!data) return { islands: [] as IslandSpot[], bridges: [] as ReturnType<typeof layoutIslands>["bridges"] };
+  const base = layoutIslands(data.me, data.friends, found);
+  const mutuals = mutualKey ? mutualKey.split("|").map((k) => ({ slot: Number(k.split(":")[0]), label: k.slice(k.indexOf(":") + 1) })) : [];
+  const m = mutualSpots(`p:${data.me.id}`, mutuals, data.friends.length);
+  return { islands: [...base.islands, ...m.islands], bridges: [...m.bridges, ...base.bridges] };
+}
+
 /** Point on island A's rim facing island B (where a bridge lands). */
 function edge(A: IslandSpot, B: IslandSpot) {
   const dx = B.x - A.x, dy = B.y - A.y;
@@ -246,6 +296,7 @@ function edge(A: IslandSpot, B: IslandSpot) {
 function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   if (s.kind === "me") return `Your island${s.interests.length ? `: ${s.interests.join(", ")}` : ""}`;
   if (s.kind === "friend") return `${s.label}, your friend${s.interests.length ? `, into ${s.interests.join(", ")}` : ""}`;
+  if (s.kind === "mutual") return `${s.label}, someone you know off Goose. Goose looked through their network for this search`;
   const via = s.via ? byKey.get(s.via)?.label : null;
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
@@ -254,7 +305,7 @@ function IslandCard({ spot, byKey, runId, goal, onClose }: { spot: IslandSpot | 
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const kindLine =
-    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : `Found by Goose${via ? ` · through ${via}` : ""}`;
+    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : spot.kind === "mutual" ? "You know them off Goose" : `Found by Goose${via ? ` · through ${via}` : ""}`;
   return (
     <section
       aria-label="Island details"

@@ -125,3 +125,18 @@ describe("HikerApiProvider", () => {
     expect(() => new HikerApiProvider({ accessKey: "" })).toThrow(ProviderError);
   });
 });
+
+describe("forgetting a run", () => {
+  it("deletes everything the run fetched once the search ends, and caches nothing after", async () => {
+    const store = new MemoryCacheStore();
+    const p = svc(undefined, undefined, store);
+    const mutuals = await p.getMutuals("ig_eli");
+    await p.getProfile(mutuals.ids[0]!, { counter: "firstDegreeBios" });
+    expect(store.size).toBeGreaterThan(0);
+    await p.forgetRun();
+    expect(store.size).toBe(0);
+    // a late reply after the run closed is still returned, but not stored
+    await p.getProfile(mutuals.ids[1]!, { counter: "firstDegreeBios" });
+    expect(store.size).toBe(0);
+  });
+});

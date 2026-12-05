@@ -115,14 +115,14 @@ describe("swarm on the extended demo network", () => {
     expect(result.candidates.some((c) => c.ref.kind === "profile")).toBe(true);
   });
 
-  it("reuses the 24h cache on the next run", async () => {
+  it("forgets what it fetched when the search ends; the next run finds the same people again", async () => {
     const store = new MemoryCacheStore();
     const provider = new FixtureProvider({ network: EXTENDED_FIXTURE_NETWORK });
     const a = await setup({ extended: true, provider, store }).run();
+    // Nothing about the people it looked at outlives the run: matches live in the results.
+    expect(store.size).toBe(0);
     const b = await setup({ extended: true, provider, store }).run();
-    // Only misses (a profile the provider doesn't know) are re-requested.
-    expect(b.result.usage.providerRequests).toBeLessThanOrEqual(1);
-    expect(b.result.usage.providerRequests).toBeLessThan(a.result.usage.providerRequests);
+    expect(b.result.usage.providerRequests).toBeGreaterThan(0);
     expect(extIds(b.result).sort()).toEqual(extIds(a.result).sort());
   });
 

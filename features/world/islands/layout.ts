@@ -14,7 +14,8 @@ import type { Candidate } from "@/shared/contracts";
 
 export type Person = { id: string; displayName: string; interests: string[] };
 
-export type IslandKind = "me" | "friend" | "found";
+/** "mutual": someone a search went through who isn't a Goose friend yet (e.g. an Instagram mutual). */
+export type IslandKind = "me" | "friend" | "mutual" | "found";
 
 export type IslandSpot = {
   key: string;
@@ -34,7 +35,7 @@ export type IslandSpot = {
   forwarded?: boolean;
 };
 
-export type Bridge = { key: string; from: string; to: string; kind: "built" | "possible" };
+export type Bridge = { key: string; from: string; to: string; kind: "built" | "possible" | "mutual" };
 
 export const CENTER = { x: 800, y: 500 };
 /** Vertical squash of the ground plane. */
@@ -102,6 +103,54 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
   // A touch of perspective: islands further back are a little smaller.
   for (const i of islands) i.r = Math.round(i.r * Math.min(1, Math.max(0.72, 1 - (CENTER.y - i.y) / 1400)));
   return { islands, bridges };
+}
+
+/**
+ * Islands for a search's go-betweens who aren't on the friend ring (Instagram mutuals). With no
+ * Goose friends they take the friends' arc behind you; otherwise they sit off to your sides, so
+ * friend islands never move when a search starts.
+ */
+export function mutualSpots(meKey: string, mutuals: { slot: number; label: string }[], friendCount: number): { islands: IslandSpot[]; bridges: Bridge[] } {
+  const R1 = Math.max(500, 100 * friendCount);
+  const SIDES = [12, 168, 40].map((d) => (d * Math.PI) / 180);
+  const islands: IslandSpot[] = [];
+  const bridges: Bridge[] = [];
+  mutuals.forEach((m, i) => {
+    const a = friendCount === 0 ? (-170 * Math.PI) / 180 + ((i + 0.5) * (160 * Math.PI)) / 180 / mutuals.length : SIDES[i % 3]!;
+    const R = friendCount === 0 || i < 2 ? R1 : R1 * 1.25;
+    const key = `m:${m.slot}`;
+    const spot: IslandSpot = { key, kind: "mutual", ...ring(a, R), r: 100, label: m.label, interests: [], seed: seedOf(m.label) };
+    spot.r = Math.round(spot.r * Math.min(1, Math.max(0.72, 1 - (CENTER.y - spot.y) / 1400)));
+    islands.push(spot);
+    bridges.push({ key: `bm:${m.slot}`, from: meKey, to: key, kind: "mutual" });
+  });
+  return { islands, bridges };
+}
+
+/**
+ * Where a worker's scouting islets go: a fan beyond its go-between's island, facing away from you.
+ * One islet per person looked at (up to `max`); which ones are kept is decided by `keptIndexes`.
+ */
+export function scoutSpots(anchor: { x: number; y: number; r: number }, n: number, max = 10): { x: number; y: number; r: number }[] {
+  const count = Math.min(n, max);
+  // Direction away from you on the ground plane (undo the squash, then reapply).
+  const gx = anchor.x - CENTER.x, gy = (anchor.y - CENTER.y) / SQUASH;
+  const base = Math.atan2(gy, gx) || -Math.PI / 2;
+  return Array.from({ length: count }, (_, i) => {
+    const row = i < 5 ? 0 : 1;
+    const k = row ? i - 5 : i;
+    const inRow = row ? count - 5 : Math.min(count, 5);
+    const spread = inRow <= 1 ? 0 : -0.75 + (1.5 * k) / (inRow - 1);
+    const d = anchor.r * 1.5 + 80 + row * 95;
+    const a = base + spread + (row ? 0.15 : 0);
+    return { x: anchor.x + Math.cos(a) * d, y: anchor.y + Math.sin(a) * d * SQUASH, r: 22 - row * 3 };
+  });
+}
+
+/** Which of `n` islets stand for kept people: spread out evenly so it doesn't look like a ranking. */
+export function keptIndexes(n: number, kept: number): Set<number> {
+  const k = Math.min(n, Math.max(0, kept));
+  return new Set(Array.from({ length: k }, (_, j) => Math.min(n - 1, Math.floor(((j + 0.5) * n) / k))));
 }
 
 /** Bounding box of everything, for fitting the camera. */

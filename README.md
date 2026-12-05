@@ -87,6 +87,18 @@ The dev switcher on `/` (top right) acts as the sender, any of the five friends 
 
 The extended Instagram demo network for `/dev/discovery` (`server/providers/fixture-network.ts`) uses other invented handles such as `cleo.pixels` and `eli.robots`.
 
+## Running the demo (three sessions)
+
+Rehearsed 2026-12-05 on `/` with three browser sessions: sender, Maya (intermediary) and a guest on a phone-sized screen.
+
+1. **Open Goose at the laptop's network address**, not `localhost`: `pnpm dev`, then `http://<laptop-ip>:3000` (`ipconfig getifaddr en0` on a Mac). Invite links and QR codes use the page's own address when the server's is a loopback one, so a phone on the same Wi-Fi can open them. Hosted, set `NEXT_PUBLIC_APP_URL` to the public URL. `next.config.ts` allows LAN addresses (`192.168.*.*`, `10.*.*.*`, `*.local`, `127.0.0.1`) for the dev server only; another network range needs adding there.
+2. **Sender** asks for someone ("a short-form content creator to film collabs with"), opens **Why?** on a match and taps **Research this match** (below), then releases. The **Sent** panel opens by itself and says, per route, what happens next: *Delivered to … in Goose* (nothing to do), *Waiting for Maya to pass it on to …*, *Maya made an invitation for …*, *… opened the invitation*, *… replied*.
+3. **Maya** (dev switcher, or her own account) sees the request in her inbox, confirms she knows them, and gets the invitation: **Copy message + link** (a personal hello plus the invite text and link), **Copy link**, or **Show QR code** for someone standing next to her. The link stays under **Invitations you passed on** in her inbox, on that device, so she can share it again.
+4. **Recipient** opens the link on a phone, reads without an account, verifies an email code (shown on screen in dev) and replies.
+5. **Sender's screen, no refresh:** the route turns to *replied*, the goose flies home with an envelope, and tapping it shows the route (You → Maya → them) and the reply, with **Open the chat**.
+
+**Research this match** is one Claude call (`GOOSE_WORKER_MODEL`) over what Goose reads for that one person: their match evidence, their Goose profile (Goose users), or their public bio and up to 12 recent posts through the provider (the labeled demo network in dev, HikerAPI when `HIKERAPI_ACCESS_KEY` is set) and, with `GOOSE_RESEARCH_LINKS=1`, the page they link to. Each step streams to the card as it runs. Without a model it falls back to a plain summary of the evidence and says so. The result (summary only, never raw posts) is kept in server memory for 30 minutes for that sender, so reopening is instant and free; 15 fresh looks per sender per hour.
+
 ## Bottles and goose chat (W2)
 
 - `server/bottles/`: `RealBottleService` (idempotent, retry-safe release; server-time expiry; sender-only withdraw; `checkLive(bottleId)` for delivery to call on every redeem and first reply; `expireDue()` sweep).
@@ -109,6 +121,9 @@ The extended Instagram demo network for `/dev/discovery` (`server/providers/fixt
 - Live events are relayed between instances by Supabase Realtime but aren't stored: an event published while no instance streams to that person is only picked up by the client's refetch (on reconnect and every 30 s). Durable replay would need `journey_events`.
 - Forwarded deliveries reference `discovery_candidates` rows, so discovery must persist its candidates before release.
 - No live HikerAPI run has been made yet; research runs on the labeled demo Instagram network.
+- Invite links are only stored as hashes and `share_links.delivery_id` is unique, so a lost link can't be reissued; it is kept on the intermediary's device (localStorage) instead. A link the server no longer knows (e.g. after a dev restart) shows as "No longer valid".
+- For an intermediary who isn't on Goose, the sender gets their forward link from `POST /api/forward/link`; there is no button for it on `/` yet. The demo's intermediaries are Goose users.
+- Without Postgres, live events are process-local: the sender's screen updates live only when every session talks to the same dev server.
 
 ## Discovery (Lucas: L1/L2)
 

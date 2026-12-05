@@ -208,6 +208,16 @@ export const DEMO_BLOCKS = FIXTURE_BLOCKS;
 export const DEMO_EXTERNAL_PROFILES: ExternalProfile[] = [...FIXTURE_EXTERNAL_PROFILES, ...MORE_EXTERNAL_PROFILES];
 export const DEMO_SOCIAL_EDGES: SocialEdge[] = [...FIXTURE_SOCIAL_EDGES, ...MORE_SOCIAL_EDGES];
 /** Goose profile → its (fixture) Instagram account. */
+/**
+ * The link in a real person's own public Instagram bio (fetched once with HikerAPI, 2026-12-05).
+ * Research this match reads it only with GOOSE_RESEARCH_LINKS=1. Ricky, James, Lucas, Fiona and
+ * Wajeeh have no link in their bio.
+ */
+export const DEMO_PUBLIC_LINKS: Record<string, string> = {
+  barsoapang: "https://www.barsoapang.dev/",
+  imsunnywu: "https://www.askoro.now/",
+};
+
 export const DEMO_IDENTITIES: Record<string, string> = {
   // Jay's real account is private, so his graph.ts Instagram account (and its mutuals) is left out.
   ...Object.fromEntries(Object.entries(FIXTURE_IDENTITIES).filter(([id]) => id !== "demo_friend_b")),

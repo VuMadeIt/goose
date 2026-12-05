@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { devActor, getDiscoveryRuntime } from "@/server/discovery/local/runtime";
 
-export const dynamic = "force-dynamic";
 
 /** POST /api/discovery/[id]/cancel. Partial results are kept. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { DiscoveryGoal } from "@/shared/contracts";
 import { devActor, getDiscoveryRuntime } from "@/server/discovery/local/runtime";
 
-export const dynamic = "force-dynamic";
 
 /** POST /api/discovery → { runId }. Progress streams from /api/discovery/[id]/events. */
 export async function POST(req: Request) {

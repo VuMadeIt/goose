@@ -54,6 +54,21 @@ pnpm db:seed:fixtures
 
 All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never contacted. See `shared/fixtures/graph.ts`.
 
+## Bottles and goose chat (W2)
+
+- `server/bottles/`: `RealBottleService` (idempotent, retry-safe release; server-time expiry; sender-only withdraw; `checkLive(bottleId)` for delivery to call on every redeem and first reply; `expireDue()` sweep).
+- `server/goose-chat/`: one clarifying question, then a draft plus audience intent. Uses Claude (`GOOSE_ORCHESTRATOR_MODEL`, default `claude-opus-5-5`) only when `ANTHROPIC_API_KEY` is set; otherwise, or on any model error or refusal, a deterministic fallback.
+- `features/compose/`: composer, release card (editable message, audience, recipients, 1h/6h/24h/48h/custom expiry), `useComposeFlow`, and `features/compose/dev/fixtureAdapter.ts` (dev/tests only).
+- Migration `20261205010000_bottle_lifecycle.sql`: `bottle_is_live`, `expire_due_bottles`, `withdraw_bottle` (revoke open forward requests and unredeemed links), expiry clamping for links and forward requests. Not applied anywhere yet.
+- `/api/bottles/*` answer `503` until auth (J1), real discovery (L1/L2), real delivery (J2) and a Postgres bottle repo are wired in `server/bottles/runtime.ts`. `/api/goose/chat` allows anonymous use only outside production.
+
+## World, goose and sound (W1)
+
+- `features/world/sceneMachine.ts`: the goose state machine. Only canonical events move the goose; clips end on timers (`choreography.ts`), so state is right with animation off. Opened arrivals persist in `localStorage` (`goose.scene.played.*`) and never replay.
+- `features/world/GooseWorld.tsx`: scene + composer + release card. `WorkspaceShell.tsx`: activity rail and one panel; other lanes pass their panels in (`inbox`, `network`, `me`).
+- `lib/audio/`: one `AudioManager` (synthesized cues, SFX/ambient channels, persisted mute, unlock on first press of the sound button). `AudioProvider`, `useAudio`, `SoundToggle` in `lib/audio/react.tsx`.
+- `/dev/world`: the full loop on fixtures. "auto-reply" makes the fixture recipient reply after 4 s; "+1h clock" moves the dev clock forward to show expiry.
+
 ## Known limitations
 
 - Only fixture adapters exist so far; real services land lane by lane.

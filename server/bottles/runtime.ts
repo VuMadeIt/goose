@@ -1,19 +1,30 @@
 /**
- * Production wiring for the bottle routes.
+ * Wiring for the bottle routes.
  *
- * Deliberately returns null until the real adapters exist:
- *   - actor resolution: J1 publishes the session helper in server/auth/
- *   - discovery:        L1/L2 real DiscoveryService
- *   - delivery:         J2 real DeliveryService
- *   - persistence:      ready: createSupabaseBottleRepo() (server/bottles/supabase.ts), PgBottleRepo over
- *                       migration 20261205020000. Needs NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
- * Until then the routes answer 503 instead of faking anything. Dev routes run the same
- * service in the browser against fixtures.
+ * Development: the real RealBottleService over J1 sessions + J2's real DeliveryService
+ * (in-memory), with labeled fixture discovery until L1/L2 land (see dev-runtime.ts).
+ *
+ * Production: returns null (routes answer 503) until all of these exist:
+ *   - discovery:   L1/L2 real DiscoveryService
+ *   - auth/delivery storage: J1/J2 Supabase repositories (their contexts refuse in-memory in production)
+ *   - persistence: createSupabaseBottleRepo() (ready; migration 20261205020000)
+ * Nothing is faked in production.
  */
-import type { BottleHttpDeps } from "./http";
+import type { DevBottleRuntime } from "./dev-runtime";
 
-export function getBottleRuntime(): BottleHttpDeps | null {
-  return null;
+const g = globalThis as typeof globalThis & { __gooseBottles?: Promise<DevBottleRuntime> };
+
+export async function getBottleRuntime(): Promise<DevBottleRuntime | null> {
+  if (process.env.NODE_ENV === "production") return null;
+  g.__gooseBottles ??= (async () => {
+    const [{ getDeliveryContext }, { currentSession }, { buildDevBottleRuntime }] = await Promise.all([
+      import("@/server/delivery/context"),
+      import("@/server/auth/http"),
+      import("./dev-runtime"),
+    ]);
+    return buildDevBottleRuntime(await getDeliveryContext(), async () => (await currentSession()).actor);
+  })();
+  return g.__gooseBottles;
 }
 
 export const notConfigured = () =>

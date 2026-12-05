@@ -41,6 +41,15 @@ pnpm db:seed:fixtures
 - `GOOSE_SESSION_SECRET` (32+ chars) is required in production.
 - RLS: the proposed per-table policies are in `server/auth/rls-policies.draft.sql` (tested in `rls-draft.test.ts`), waiting for Wajeeh to turn into a migration.
 
+## Delivery, forwarding and messaging (J2)
+
+- `DeliveryService` (`server/delivery/service.ts`) implements the shared contract. Release calls `createDeliveries`: in-app delivery for opted-in profiles, otherwise one forward request per intermediary.
+- **Forwarding:** the intermediary sees it in their inbox (or at `/forward/<token>` if they aren't on Goose yet; the sender gets that link from `POST /api/forward/link`). They confirm who they know and get one single-use link per person at `/invite/<token>`, with copyable invite text. Goose never sends anything.
+- **Invite page** `/invite/<token>`: read without an account; replying needs email verification (guest session). The reply opens a private conversation.
+- **Inbox and chat:** `/api/conversations`, `/api/deliveries`, live events over SSE at `/api/deliveries/events`, with a polling fallback.
+- W2 hooks: bottles are read through `BottleReader`, and withdraw/expiry should call `delivery.revokeForBottle(bottleId)`.
+- **Try it:** `pnpm dev`, open `/dev/messaging`, act as Sender → *Release fixture bottle* → act as Friend B → *Pass it on* → open the invite link in a private window → verify (the dev code is shown) → reply → act as Sender.
+
 ## Demo accounts
 
 All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never contacted. See `shared/fixtures/graph.ts`.
@@ -49,5 +58,6 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 
 - Only fixture adapters exist so far; real services land lane by lane.
 - RLS is deny-by-default with only self-profile policies; per-table policies are drafted in `server/auth/rls-policies.draft.sql` (J1), not yet a migration.
+- Delivery and messaging storage is in-memory too (`InMemoryDeliveryStore`); the Supabase adapter maps onto the existing tables. Live events are process-local (one server instance).
 - Auth, profile and friendship repositories are in-memory (dev seeds the fixture graph). Supabase adapters are the next J1 milestone; production refuses to start on in-memory storage.
 - No live HikerAPI or Claude calls yet.

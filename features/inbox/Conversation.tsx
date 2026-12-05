@@ -94,7 +94,7 @@ export function Conversation({
         <div className="flex items-center gap-2">
           {onBack && <button onClick={onBack} className="rounded px-1 text-lg text-ui-muted hover:text-ui-ink" aria-label="Back to inbox">←</button>}
           <h3 className="flex-1 truncate font-display text-3xl">{title}</h3>
-          {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-chip px-3 py-1 text-xs">Connect</button>}
+          {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-btn paper-btn-teal px-3.5 py-1.5 text-xs">Connect</button>}
         </div>
         <div className={`mt-1 flex gap-4 text-sm text-ui-muted ${onBack ? "pl-7" : ""}`}>
           <button onClick={() => setReporting((r) => !r)} className="underline hover:text-ui-ink">Report</button>

@@ -200,7 +200,7 @@ function glyphFor(label: string): string {
 /** One post, at most two planks, each up to two lines tall, so labels stay narrow and never overlap. */
 function Signpost({ x, y, labels }: { x: number; y: number; labels: string[] }) {
   const planks = labels.map((l) => wrap(l));
-  const heights = planks.map((lines) => Math.max(14, 6 + lines.length * 8.5));
+  const heights = planks.map((lines) => Math.max(18, 8 + lines.length * 10.5));
   const h = 14 + heights.reduce((a, b) => a + b + 3, 0);
   const tops = heights.map((_, i) => -h + 3 + heights.slice(0, i).reduce((a, b) => a + b + 3, 0));
   return (
@@ -209,21 +209,21 @@ function Signpost({ x, y, labels }: { x: number; y: number; labels: string[] }) 
       <ellipse cx="2" cy="1" rx="12" ry="4" fill="#4f7d5a" opacity="0.25" />
       <rect x="-1.5" y={-h} width="3" height={h} rx="1" fill="#8f6a52" />
       {planks.map((lines, i) => {
-        const w = Math.max(...lines.map((l) => l.length)) * 4.3 + 24;
+        const w = Math.max(...lines.map((l) => l.length)) * 5.6 + 28;
         const ph = heights[i];
         const top = tops[i];
         const glyph = glyphFor(labels[i]);
-        const textTop = top + ph / 2 - ((lines.length - 1) * 8.5) / 2 + 2.6;
+        const textTop = top + ph / 2 - ((lines.length - 1) * 10.5) / 2 + 3.4;
         return (
           <g key={i}>
             <image href={plankImg.src} x="0" y={top - 0.5} width={w + 6} height={ph + 1} preserveAspectRatio="none" transform={i % 2 ? `translate(${w + 6} 0) scale(-1 1)` : undefined} />
             {/* carved symbol: dark groove with a light lower edge */}
-            <g transform={`translate(10 ${top + ph / 2}) scale(0.78)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <g transform={`translate(12 ${top + ph / 2}) scale(0.95)`} fill="none" strokeLinecap="round" strokeLinejoin="round">
               <path d={glyph} stroke="#f3d3a8" strokeWidth="1.6" opacity="0.7" transform="translate(0.5 0.6)" />
               <path d={glyph} stroke="#5e3b26" strokeWidth="1.4" />
             </g>
             {lines.map((l, j) => (
-              <text key={j} x="18" y={textTop + j * 8.5} fontSize="7.5" fontWeight="650" fill="#3f2a1c">
+              <text key={j} x="21" y={textTop + j * 10.5} fontSize="10" fontWeight="650" fill="#3f2a1c">
                 {l}
               </text>
             ))}

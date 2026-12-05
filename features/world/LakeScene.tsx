@@ -12,6 +12,12 @@ import lakeStill from "@/assets/world/lake-still.webp";
 import { NATURE_CSS, NatureDefs } from "./art/nature";
 import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
+import { useLab } from "@/features/lab/lab";
+import reedCattailTall from "@/assets/world/reeds/cattail-tall.webp";
+import reedTall from "@/assets/world/reeds/reed-tall.webp";
+import reedCattailMid from "@/assets/world/reeds/cattail-mid.webp";
+import reedGrass from "@/assets/world/reeds/grass.webp";
+import reedMid from "@/assets/world/reeds/reed-mid.webp";
 import type { Island, SceneState } from "./sceneMachine";
 
 type Props = {
@@ -91,6 +97,7 @@ const HONKS = ["Honk!", "Honk honk!", "Hm?", "Honk."];
 export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const viewBox = useViewBox(svgRef);
+  const paintedReeds = useLab("reeds") === "v1";
   const gooseRef = useRef<SVGGElement>(null);
   const pos = useRef<Spot>(SPOTS.dock);
   const [facing, setFacing] = useState<1 | -1>(1);
@@ -333,6 +340,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         </g>
       )}
       {/* foreground reeds */}
+      {paintedReeds ? <PaintedReeds reduced={reduced} /> : (
       <g aria-hidden="true">
         {[[60, 900, 120], [86, 900, 150], [110, 900, 110], [1490, 900, 130], [1520, 900, 160], [1548, 900, 120], [1572, 900, 140]].map(([x, y, h], i) => (
           <g key={i} className={`lk-sway ${i % 2 ? "lk-d2" : ""}`} style={{ transformOrigin: `${x}px ${y}px` }}>
@@ -341,7 +349,39 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
           </g>
         ))}
       </g>
+      )}
     </svg>
+  );
+}
+
+/** Painted watercolor reeds (lab "reeds" v1): each sprite is centred on its root, so it sways from the base. */
+const REEDS = [
+  { img: reedCattailTall, x: 150 },
+  { img: reedTall, x: 180 },
+  { img: reedGrass, x: 206 },
+  { img: reedCattailMid, x: 230 },
+  { img: reedMid, x: 1318 },
+  { img: reedCattailTall, x: 1346 },
+  { img: reedGrass, x: 1372 },
+  { img: reedCattailMid, x: 1396 },
+  { img: reedTall, x: 1424 },
+];
+const REED_SCALE = 0.26;
+
+function PaintedReeds({ reduced }: { reduced: boolean }) {
+  const base = 906;
+  return (
+    <g aria-hidden="true" pointerEvents="none">
+      {REEDS.map(({ img, x }, i) => {
+        const w = img.width * REED_SCALE;
+        const h = img.height * REED_SCALE;
+        return (
+          <g key={i} className={reduced ? "" : `lk-sway ${["", "lk-d2", "lk-d3"][i % 3]}`} style={{ transformOrigin: `${x}px ${base}px` }}>
+            <image href={img.src} x={x - w / 2} y={base - h} width={w} height={h} />
+          </g>
+        );
+      })}
+    </g>
   );
 }
 

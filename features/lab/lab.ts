@@ -10,6 +10,15 @@ export type Experiment = { id: string; title: string; issue: string; versions: {
 
 export const EXPERIMENTS: Experiment[] = [
   {
+    id: "reeds",
+    title: "Lake reeds",
+    issue: "The shore reeds are flat vector sticks next to the painted lake.",
+    versions: [
+      { id: "v0", label: "Current: vector reeds" },
+      { id: "v1", label: "Painted watercolor reeds and cattails" },
+    ],
+  },
+  {
     id: "goose-look",
     title: "The goose",
     issue: "The vector goose doesn't match the new painted goose character.",

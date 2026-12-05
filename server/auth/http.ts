@@ -1,8 +1,10 @@
 /** Route-handler helpers: session lookup, body validation and error mapping. */
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import type { Actor } from "@/shared/contracts";
 import { getAuthContext } from "./context";
+import { flushRelays, relaysPending } from "./event-bus";
 import { asServiceError, fail } from "./errors";
 import { COOKIE, isProduction, resolveSession, signGuestCookie, type Session } from "./session";
 import { supabaseConfigured, supabaseUserIdFromCookies } from "./supabase";
@@ -55,6 +57,16 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
       return await fn(...args);
     } catch (e) {
       return errorResponse(e);
+    } finally {
+      // Events published during this request are relayed to other instances in the background;
+      // `after` keeps a serverless function alive until that finishes.
+      if (relaysPending()) {
+        try {
+          after(flushRelays);
+        } catch {
+          void flushRelays(); // outside a request scope (tests, scripts)
+        }
+      }
     }
   };
 }

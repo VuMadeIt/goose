@@ -56,6 +56,14 @@ pnpm db:seed:fixtures
 - `GOOSE_STORAGE=memory` forces in-memory storage in dev (for example to use `/dev/messaging`'s fixture release while Supabase vars are set). Ignored, and refused, in production.
 - The SQL functions are **drafts pending a migration** (Wajeeh): `supabase/migrations/20261205030000_auth_profile_repo_rpc.sql` and `supabase/migrations/20261205040000_delivery_store_rpc.sql`. Until they are applied, Postgres mode fails on the first call. Tests apply them to in-process Postgres after the migrations: `pnpm test` covers both storage modes.
 
+## Live events across instances (J1/J2)
+
+- Browsers use the SSE stream at `/api/deliveries/events` (authorized by the session, filtered by scope on the server). They never connect to Realtime.
+- With Postgres storage, each server instance relays its events to the others over **Supabase Realtime Broadcast**: one REST call per event, one message per person in scope. Each instance joins the channels of the people it's currently streaming to.
+- Channels are **private**, and with no RLS policies on `realtime.messages`, only the service role can join. Topic names are an HMAC (`GOOSE_SESSION_SECRET`) of the person's id. In the Supabase dashboard, turn off Realtime's "Allow public access" so only private channels exist.
+- `GOOSE_REALTIME=off` disables the relay (single instance). Without Postgres storage the bus is process-local, as before.
+- Live check (needs a Supabase stack): `GOOSE_REALTIME_LIVE=1 pnpm vitest run server/auth/realtime.live.test.ts`.
+
 ## Demo accounts
 
 All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never contacted. See `shared/fixtures/graph.ts`.
@@ -80,6 +88,6 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 - Only fixture adapters exist so far; real services land lane by lane.
 - RLS is deny-by-default with only self-profile policies; per-table policies are drafted in `supabase/migrations/20261205050000_rls_policies.sql` (J1), not yet a migration.
 - The Postgres repositories need the J1/J2 RPC drafts applied as a migration first (see "Storage" above).
-- Live events are process-local. With several server instances an open stream can miss an event; the inbox also refetches every 30 s and polls if the stream drops. A shared channel (Supabase Realtime or `journey_events`) is the follow-up.
+- Live events are relayed between instances by Supabase Realtime but aren't stored: an event published while no instance streams to that person is only picked up by the client's refetch (on reconnect and every 30 s). Durable replay would need `journey_events`.
 - Forwarded deliveries reference `discovery_candidates` rows, so discovery must persist its candidates before release.
 - No live HikerAPI or Claude calls yet.

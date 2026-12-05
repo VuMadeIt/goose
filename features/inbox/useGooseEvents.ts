@@ -36,7 +36,11 @@ export function useGooseEvents(onEvent: (e: GooseEvent | null) => void, opts: { 
       if (!poll) cb.current(null);
     }, backstopMs);
     const es = new EventSource("/api/deliveries/events");
+    let opened = false;
     es.addEventListener("open", () => {
+      // A reconnect may land on another server instance that can't replay what we missed: refetch.
+      if (opened) cb.current(null);
+      opened = true;
       setMode("live");
       if (poll) {
         clearInterval(poll);

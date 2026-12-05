@@ -51,6 +51,8 @@ export type SceneState = {
   instant: boolean;
   /** Bottle ids that got at least one real reply. */
   replied: string[];
+  /** Bottle ids this actor released. A reply only comes home to the goose that carried it out. */
+  sent: string[];
   /** Bottle ids whose quiet expiry ripple should show once. */
   ripples: string[];
 };
@@ -68,12 +70,12 @@ export type SceneInput =
 
 const darkIslands = (): Island[] => [0, 1, 2].map((slot) => ({ slot: slot as 0 | 1 | 2, status: "dim", label: null, workerId: null, scanned: 0, kept: 0 }));
 
-export type PersistedScene = { played: string[]; opened: string[] };
+export type PersistedScene = { played: string[]; opened: string[]; sent?: string[] };
 
 export function initialSceneState(persisted: Partial<PersistedScene> = {}): SceneState {
   return {
     mode: "idle", activeBottles: [], queue: [], current: null, islands: darkIslands(), runId: null, seen: [],
-    played: persisted.played ?? [], opened: persisted.opened ?? [], instant: false, replied: [], ripples: [],
+    played: persisted.played ?? [], opened: persisted.opened ?? [], instant: false, replied: [], ripples: [], sent: persisted.sent ?? [],
   };
 }
 
@@ -170,7 +172,7 @@ function applyEvent(s0: SceneState, e: GooseEvent, replay: boolean): SceneState 
 
     case "bottle.released": {
       if (s.activeBottles.includes(e.bottleId)) return s;
-      const next = { ...s, activeBottles: [...s.activeBottles, e.bottleId] };
+      const next = { ...s, activeBottles: [...s.activeBottles, e.bottleId], sent: remember(s.sent, e.bottleId) };
       if (replay) return atHome(s.mode) ? { ...next, mode: "away" } : next;
       return atHome(s.mode) ? { ...next, mode: "departing" } : next;
     }
@@ -188,6 +190,8 @@ function applyEvent(s0: SceneState, e: GooseEvent, replay: boolean): SceneState 
       return withRipple;
     }
     case "reply.received": {
+      // The recipient gets this event too (their inbox updates); only the sender's goose flies home.
+      if (!s.sent.includes(e.bottleId)) return s;
       const arrival: Arrival = { eventId: e.id, bottleId: e.bottleId, deliveryId: e.payload.deliveryId, conversationId: e.payload.conversationId };
       s = { ...s, replied: remember(s.replied, e.bottleId) };
       if (s.opened.includes(e.id)) return s; // already opened or read: the inbox has it, no animation

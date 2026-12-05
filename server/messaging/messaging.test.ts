@@ -63,8 +63,12 @@ describe("messaging", () => {
     const { friendshipId, status } = await h.ctx.messaging.requestConnection(FIXTURE_ACTORS.sender, conversationId);
     expect(status).toBe("pending");
     expect(await h.auth.friendshipService.areFriends("demo_sender", "demo_target_2")).toBe(false);
+    expect((await h.ctx.messaging.listConversations(FIXTURE_ACTORS.sender))[0].connected).toBe(false);
     await h.auth.friendshipService.accept(target, friendshipId);
     expect(await h.auth.friendshipService.areFriends("demo_sender", "demo_target_2")).toBe(true);
+    // Both sides' inboxes stop offering "Connect" once it's accepted.
+    expect((await h.ctx.messaging.listConversations(FIXTURE_ACTORS.sender))[0].connected).toBe(true);
+    expect((await h.ctx.messaging.listConversations(target))[0].connected).toBe(true);
   });
 
   it("a guest can't connect until they create an account", async () => {

@@ -71,4 +71,18 @@ describe("research this match", () => {
     expect(req.system).toMatch(/untrusted/);
     expect(req.messages[0].content).toContain("League bowler");
   });
+
+  it("for a Goose user, reads the one page their own bio links to, only when link reading is on", async () => {
+    const goose: Candidate = { ...cand, ref: { kind: "profile", profileId: "angela" }, deliveryChannel: "in_app" };
+    const fetchLink = vi.fn(async (url: string) => ({ url, title: "Angela's World", text: "SWE, loves food and coding sites" }));
+    const linkForProfile = vi.fn(async () => "https://www.barsoapang.dev/");
+    const base = { findCandidate: async () => goose, gooseProfile: async () => ({ bio: "Founder", interests: ["startups"] }), linkForProfile };
+    const on = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ ...base, fetchLink }));
+    expect(on.sources.map((s) => s.kind)).toEqual(["shortlist_evidence", "goose_profile", "linked_page"]);
+    expect(fetchLink).toHaveBeenCalledWith("https://www.barsoapang.dev/");
+    linkForProfile.mockClear();
+    const off = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps(base));
+    expect(off.sources.map((s) => s.kind)).toEqual(["shortlist_evidence", "goose_profile"]);
+    expect(linkForProfile).not.toHaveBeenCalled();
+  });
 });

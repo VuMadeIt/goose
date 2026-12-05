@@ -4,7 +4,8 @@ import { FIXTURE_ACTORS, FIXTURE_NOW, InMemoryEventBus, SCENARIOS } from "@/shar
 import { fixtureDiscoveryGraph } from "./fixture-graph";
 import { scoreAgainstAudience } from "./scoring";
 import { searchLocal } from "./search";
-import { DiscoveryBusyError, GooseDiscoveryService, MAX_RUNNING_PER_SENDER } from "./service";
+import { DiscoveryBusyError, GooseDiscoveryService, MAX_RUNNING_PER_SENDER, RETAIN_FINISHED_MS } from "./service";
+import { MemoryEventLog } from "./events";
 
 const now = new Date(FIXTURE_NOW);
 const ids = (r: { candidates: DiscoveryResult["candidates"] }) => r.candidates.map((c) => (c.ref.kind === "profile" ? c.ref.profileId : c.ref.externalId));
@@ -103,5 +104,21 @@ describe("concurrent searches", () => {
     release();
     await svc.wait(a.runId);
     expect((await svc.search(FIXTURE_ACTORS.sender, input)).runId).not.toBe(a.runId);
+  });
+});
+
+describe("memory retention", () => {
+  it("drops finished runs and their events after the retention window", async () => {
+    let t = now.getTime();
+    const events = new MemoryEventLog(() => new Date(t));
+    const svc = new GooseDiscoveryService({ graph: fixtureDiscoveryGraph(), events, now: () => new Date(t) });
+    const old = await svc.search(FIXTURE_ACTORS.sender, SCENARIOS.sufficient.input);
+    await svc.wait(old.runId);
+    t += RETAIN_FINISHED_MS + 1;
+    const fresh = await svc.search(FIXTURE_ACTORS.sender, SCENARIOS.partial.input);
+    await svc.wait(fresh.runId);
+    expect(await svc.find(FIXTURE_ACTORS.sender, old.runId)).toBeNull();
+    expect(events.all().some((e) => "runId" in e && e.runId === old.runId)).toBe(false);
+    expect(await svc.find(FIXTURE_ACTORS.sender, fresh.runId)).not.toBeNull();
   });
 });

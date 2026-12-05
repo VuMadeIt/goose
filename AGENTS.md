@@ -30,6 +30,8 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 
 **Real people 2026-12-05:** in the dev demo network the sender (Wajeeh Alam), the five friends (James Hong, Jay Chopra, Sunny Wu, Lucas Vu, Fiona) and Angela and Ricky Patel are real people, with their consent. Their info comes only from their own public Instagram bios, what Wajeeh said, or Stan's blog; see README "Demo accounts". Their crowds stay invented and labeled. Tests still use `graph.ts` (unchanged). The HikerAPI key is in `.env.local` (100 credits, 7 used); dev without Supabase still never calls it.
 
+**Hosted bottles 2026-12-05 (lane/w2-hosted-bottles):** the Render site (goose-5fsb.onrender.com) answered 503 on every bottle route because production had no bottle wiring. Production now runs the real `RealBottleService` on Postgres (`PgBottleRepo`, J2's Postgres delivery store), and release is checked only against the sender's own real discovery run. Still 503 if storage isn't Postgres.
+
 **Wajeeh (W1/W2)**
 1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
 2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).

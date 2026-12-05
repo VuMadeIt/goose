@@ -13,6 +13,7 @@ import { ScopedEventBus } from "./event-bus";
 import { DevGuestVerifier, GuestService, InMemoryGuestSessionRepo, SupabaseEmailOtpVerifier, type GuestSessionRepo } from "./guest";
 import { createServiceRpc, serviceRoleConfigured, type Rpc } from "./pg";
 import { PgGuestSessionRepo } from "./pg-guest-repo";
+import { SupabaseRealtimeRelay, type EventRelay } from "./realtime";
 import { sessionSecret } from "./session";
 import { supabaseConfigured } from "./supabase";
 import { FriendshipService } from "@/server/profiles/friendship-service";
@@ -44,15 +45,26 @@ export type AuthContextOptions = {
   devVerifier?: boolean;
   /** Use the Postgres repositories over this RPC caller (service role, or a PGlite shim in tests). */
   rpc?: Rpc;
+  /** Relay events to other server instances (Supabase Realtime in production). */
+  relay?: EventRelay;
 };
 
 type Repos = {
   profiles: ProfileRepo; friendships: FriendshipRepo; blocks: BlockRepo; invites: ConnectionInviteRepo; reports: ReportRepo; guests: GuestSessionRepo;
 };
 
+/**
+ * Supabase Realtime relay for live events across server instances. On with Postgres storage;
+ * GOOSE_REALTIME=off disables it (single instance, or Realtime not enabled on the project).
+ */
+export function createRealtimeRelay(env: Record<string, string | undefined> = process.env): SupabaseRealtimeRelay | null {
+  if (env.GOOSE_REALTIME === "off" || !serviceRoleConfigured(env)) return null;
+  return new SupabaseRealtimeRelay({ url: env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY!, topicSecret: sessionSecret() });
+}
+
 export function createAuthContext(opts: AuthContextOptions = {}) {
   const now = opts.now ?? (() => new Date());
-  const bus = new ScopedEventBus(now);
+  const bus = new ScopedEventBus(now, opts.relay ?? null);
   const rpc = opts.rpc ?? null;
   if (rpc && opts.seed) throw new Error("fixture seeds are for in-memory storage; use pnpm db:seed:fixtures for Postgres");
   const repos: Repos = rpc
@@ -87,7 +99,7 @@ const g = globalThis as typeof globalThis & { __gooseAuth?: Promise<AuthContext>
 
 export function getAuthContext(): Promise<AuthContext> {
   g.__gooseAuth ??= (async () => {
-    if (storageMode() === "postgres") return createAuthContext({ rpc: createServiceRpc()! });
+    if (storageMode() === "postgres") return createAuthContext({ rpc: createServiceRpc()!, relay: createRealtimeRelay() ?? undefined });
     // Labeled synthetic fixtures, dev only. Loaded lazily so production bundles never depend on them.
     const fx = await import("@/shared/fixtures/graph");
     return createAuthContext({ seed: { profiles: fx.FIXTURE_PROFILES, friendships: fx.FIXTURE_FRIENDSHIPS, blocks: fx.FIXTURE_BLOCKS } });

@@ -13,14 +13,16 @@ const TYPES: GooseEventType[] = [
 
 /**
  * DeliveryService.subscribe(userId) as Server-Sent Events. Only events whose scope includes me.
- * Reconnects replay from Last-Event-ID (the event seq), so the goose never replays an arrival twice.
+ * Reconnects replay from Last-Event-ID (the event id) when this instance has it; otherwise
+ * nothing is replayed and the client refetches on reconnect. Events are de-duplicated by id
+ * client-side too, so the goose never replays an arrival twice.
  */
 export const GET = handle(async (req: Request) => {
   const actor = await requireActor();
   const ctx = await getDeliveryContext();
   const ids = await identitiesOf(actor, ctx.auth.repos.guests);
-  const last = Number(req.headers.get("last-event-id") ?? new URL(req.url).searchParams.get("after") ?? "");
-  const afterSeq = Number.isFinite(last) && last > 0 ? last : undefined;
+  const last = (req.headers.get("last-event-id") ?? new URL(req.url).searchParams.get("after") ?? "").trim();
+  const afterId = last && last.length <= 64 ? last : undefined;
   const enc = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -29,10 +31,10 @@ export const GET = handle(async (req: Request) => {
       const send = (e: GooseEvent) => {
         if (seen.has(e.id)) return;
         seen.add(e.id);
-        controller.enqueue(enc.encode(`id: ${e.seq}\nevent: goose\ndata: ${JSON.stringify(e)}\n\n`));
+        controller.enqueue(enc.encode(`id: ${e.id}\nevent: goose\ndata: ${JSON.stringify(e)}\n\n`));
       };
       // identitiesOf returns the actor first, then guest sessions this profile upgraded from.
-      const unsubs = ids.map((id, i) => ctx.auth.bus.subscribe(i === 0 ? actor : { kind: "guest", guestId: id }, { types: TYPES, afterSeq }, send));
+      const unsubs = ids.map((id, i) => ctx.auth.bus.subscribe(i === 0 ? actor : { kind: "guest", guestId: id }, { types: TYPES, afterId }, send));
       const ping = setInterval(() => controller.enqueue(enc.encode(`: ping\n\n`)), 25_000);
       req.signal.addEventListener("abort", () => {
         clearInterval(ping);

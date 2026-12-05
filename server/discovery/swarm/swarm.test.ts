@@ -7,7 +7,7 @@ import type { BudgetLimits } from "@/server/providers/budget";
 import { MemoryCacheStore } from "@/server/providers/cache";
 import { FixtureProvider, type FixtureProviderOptions } from "@/server/providers/fixture";
 import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
-import { createSwarmFallback } from "./fallback";
+import { createSwarmFallback, type SwarmFallbackDeps } from "./fallback";
 import type { ModelClient, ModelRequest, ModelResponse } from "./model";
 
 const now = new Date(FIXTURE_NOW);
@@ -23,6 +23,7 @@ interface Setup {
   model?: ModelClient | null;
   store?: MemoryCacheStore;
   provider?: FixtureProvider;
+  recordLedger?: SwarmFallbackDeps["recordLedger"];
 }
 
 /** extended: the sender links Instagram (ig_sender) and nothing is cached, so the swarm does the work. */
@@ -38,7 +39,7 @@ function setup(o: Setup = {}) {
   const provider = o.provider ?? new FixtureProvider({ network, ...o.providerOpts });
   const bus = new InMemoryEventBus(() => now);
   const model = o.model ? { client: o.model, orchestratorModel: "test-orch", workerModel: "test-worker" } : null;
-  const fallback = createSwarmFallback({ graph, provider, model, limits: o.limits, cacheStore: o.store ?? new MemoryCacheStore(), now: () => now });
+  const fallback = createSwarmFallback({ graph, provider, model, limits: o.limits, cacheStore: o.store ?? new MemoryCacheStore(), now: () => now, recordLedger: o.recordLedger });
   const svc = new GooseDiscoveryService({ graph, events: bus, fallback, now: () => now, deadlineMs: o.limits?.deadlineMs });
   const run = async (input = goal, actor: Actor = FIXTURE_ACTORS.sender) => {
     const { runId } = await svc.search(actor, input);
@@ -203,5 +204,16 @@ describe("swarm with a model", () => {
     const blob = JSON.stringify(model.requests);
     expect(blob).not.toMatch(/x-access-key|HIKERAPI|ANTHROPIC/i);
     expect(blob).not.toContain(goal.goal);
+  });
+});
+
+describe("provider ledger persistence", () => {
+  it("hands the run's ledger to recordLedger, and a failing sink never fails the run", async () => {
+    const saved: { runId: string; requests: number }[] = [];
+    const ok = setup({ extended: true, recordLedger: async (runId, entries) => void saved.push({ runId, requests: entries.filter((e) => !e.cacheHit).length }) });
+    const { runId, result } = await ok.run();
+    expect(saved).toEqual([{ runId, requests: result.usage.providerRequests }]);
+    const broken = setup({ extended: true, recordLedger: async () => Promise.reject(new Error("db down")) });
+    expect((await broken.run()).result.status).not.toBe("failed");
   });
 });

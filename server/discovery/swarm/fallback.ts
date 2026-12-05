@@ -1,3 +1,4 @@
+import type { LedgerEntry } from "@/server/providers/budget";
 import type { LinkedPage } from "./link";
 import type { DiscoveryFallback } from "@/server/discovery/local/service";
 import type { DiscoveryGraph } from "@/server/discovery/local/graph";
@@ -18,6 +19,8 @@ export interface SwarmFallbackDeps {
   now?: () => Date;
   /** SSRF-guarded page reader for `research_link`; omit to keep it off. */
   fetchLink?: ((url: string) => Promise<LinkedPage>) | null;
+  /** Persists the run's provider ledger (`provider_requests`). Failures never fail the run. */
+  recordLedger?: (runId: string, entries: readonly LedgerEntry[]) => Promise<void>;
 }
 
 /** The research swarm as the local service's fallback: fills only the shortfall. */
@@ -42,7 +45,7 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
       signal: input.signal,
       now: deps.now ?? (() => new Date()),
       fetchLink: deps.fetchLink ?? null,
-    });
+    }).finally(() => deps.recordLedger?.(input.runId, ledger.snapshot()).catch((e) => console.warn("provider ledger not saved", e)));
     const limitations = out.limitations.map((l) => l.message);
     if (deps.provider.isFixture) limitations.push("Fixture data: not real people.");
     return {

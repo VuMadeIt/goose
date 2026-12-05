@@ -87,7 +87,8 @@ function supabaseBacking(): Backing | null {
     provider: demo ? demoNetworkProvider() : providerFromEnv(),
     store: new SupabaseRunStore(db),
     cacheStore: new SupabaseCacheStore(db),
-    limits: liveProviderLimits(),
+    // The 20-request cap saves live HikerAPI credits; the demo network costs nothing, so it keeps the normal caps.
+    limits: demo ? undefined : liveProviderLimits(),
   };
 }
 

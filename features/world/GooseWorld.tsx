@@ -175,7 +175,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           </div>
         )}
         {phase === "searching" && (
-          <p className="paper mx-auto rounded-full px-4 py-1.5 text-sm font-medium text-ui-ink" role="status">
+          <p className="paper-flat mx-auto rounded-full px-4 py-1.5 text-sm font-medium text-ui-ink" role="status">
             Goose is asking around your friends&apos; islands…
           </p>
         )}

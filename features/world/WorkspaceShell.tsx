@@ -69,7 +69,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
             aria-pressed={active === id}
             aria-label={attention[id] ? `${LABELS[id]} (new)` : LABELS[id]}
             title={LABELS[id]}
-            className={`group relative grid size-10 place-items-center rounded-xl transition ${active === id ? "paper text-ui-ink" : "text-ui-muted hover:bg-goose-cream/70 hover:text-ui-ink"} ${id === "me" ? "md:mt-auto" : ""}`}
+            className={`group relative grid size-10 place-items-center rounded-xl transition ${active === id ? "paper-flat text-ui-ink" : "text-ui-muted hover:bg-goose-cream/70 hover:text-ui-ink"} ${id === "me" ? "md:mt-auto" : ""}`}
           >
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {ICONS[id]}

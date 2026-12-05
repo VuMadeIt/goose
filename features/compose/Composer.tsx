@@ -50,7 +50,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
           {recent.map((l, i) => (
             <li
               key={transcript.length - recent.length + i}
-              className={`paper max-w-[85%] rounded-2xl px-3.5 py-2 text-sm text-ui-ink ${
+              className={`paper-flat max-w-[85%] rounded-2xl px-3.5 py-2 text-sm text-ui-ink ${
                 l.role === "user" ? "self-end !bg-[#f6dccd]" : "self-start"
               }`}
             >

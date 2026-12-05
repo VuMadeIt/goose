@@ -9,6 +9,8 @@ const TYPES: GooseEventType[] = [
   "forward.requested", "forward.accepted", "forward.declined",
   "delivery.link_issued", "delivery.sent", "delivery.opened", "reply.received", "message.received",
   "friendship.requested", "friendship.accepted",
+  // Research progress for the world scene; L2 copies these onto the scoped bus.
+  "discovery.started", "discovery.intermediary.selected", "discovery.worker.started", "discovery.worker.completed", "discovery.worker.failed",
 ];
 
 /**

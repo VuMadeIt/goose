@@ -1,4 +1,5 @@
 "use client";
+import { Cloud } from "./art/nature";
 /**
  * Decorative life on the lake (W1): drifting clouds and a small flock that passes now and then.
  * Pure presentation: no state, no events. Paused with the rest of the scene when the tab is
@@ -21,11 +22,7 @@ export function Clouds({ onPoke }: { onPoke?: () => void }) {
         <g key={i} className="lk-cloud" style={{ animationDuration: `${secs}s`, animationDelay: `${-secs * offset}s` }}>
           <g transform={`translate(0 ${y}) scale(${s})`} onClick={onPoke} className="lk-poke">
             <g className="lk-puff">
-              <ellipse cx="0" cy="0" rx="120" ry="24" fill="#f6e2dc" opacity="0.75" />
-              <circle cx="-40" cy="-14" r="30" fill="#f8e7e1" opacity="0.8" />
-              <circle cx="10" cy="-24" r="38" fill="#fbeee8" opacity="0.85" />
-              <circle cx="55" cy="-10" r="26" fill="#f6e0da" opacity="0.8" />
-              <ellipse cx="0" cy="10" rx="110" ry="10" fill="#e9c9c6" opacity="0.45" />
+              <Cloud w={240} seed={0.17 + i * 0.23} />
             </g>
           </g>
         </g>

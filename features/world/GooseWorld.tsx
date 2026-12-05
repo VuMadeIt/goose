@@ -3,7 +3,7 @@
  * The home scene: lake + goose + composer + release card, wired to real events.
  * Animation and sound are presentation only; the live region and buttons work without them.
  */
-import { useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import type { Actor, Candidate, EventStream, GooseEvent } from "@/shared/contracts";
 import { Composer, ReleaseCard, useComposeFlow, type ComposeAdapter } from "@/features/compose";
@@ -40,7 +40,15 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
   const onDiscoveryEvent = useCallback((event: GooseEvent) => dispatch({ type: "event", event }), [dispatch]);
   const compose = useComposeFlow(adapter, { onReleased, onDiscoveryEvent });
   const { phase } = compose.state;
-  const [view, setView] = useState<WorldView>("lake");
+  // One world: the lake zooms out to your friends' islands while Goose searches and you pick who to
+  // reach, and back to the lake when Goose flies off. When idle you can peek at the islands yourself.
+  const [peek, setPeek] = useState(false);
+  const view: WorldView = phase === "searching" || phase === "review" || (peek && (phase === "idle" || phase === "thinking" || phase === "clarifying")) ? "islands" : "lake";
+  const release = compose.release;
+  const onRelease = useCallback(() => {
+    setPeek(false);
+    release();
+  }, [release]);
   // The islands keep showing who the latest search found after the release card closes.
   const latestResult = compose.state.result;
   const latestGoal = compose.state.goal?.goal ?? null;
@@ -78,18 +86,48 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
 
   return (
     <div className="absolute inset-0 overflow-hidden">
-      {view === "lake" ? (
-        <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
-      ) : (
-        <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} />
-      )}
+      <AnimatePresence initial={false}>
+        {view === "lake" ? (
+          <motion.div key="lake" className="absolute inset-0" {...zoom("lake", reduced)}>
+            <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
+          </motion.div>
+        ) : (
+          <motion.div key="islands" className="absolute inset-0" {...zoom("islands", reduced)}>
+            <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} rightPanel={phase === "review" || phase === "releasing"} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* the start screen: just the promise, the goose on the dock and the composer */}
+      <AnimatePresence>
+        {view === "lake" && phase === "idle" && compose.state.transcript.length === 0 && scene.mode === "idle" && (
+          <motion.h1
+            key="headline"
+            initial={{ opacity: 0, y: reduced ? 0 : -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.6 }}
+            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center text-[clamp(2rem,5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-white [text-shadow:0_2px_18px_rgba(90,60,90,0.45),0_1px_2px_rgba(90,60,90,0.35)]"
+          >
+            Good people are closer
+            <br />
+            than you think.
+          </motion.h1>
+        )}
+      </AnimatePresence>
 
       <p className="sr-only" role="status" aria-live="polite">
         {MODE_TEXT[scene.mode]}
       </p>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-        <ViewSwitch view={view} onChange={setView} />
+        {view === "lake" && (phase === "idle" || phase === "clarifying") && !delivering ? (
+          <PeekButton onClick={() => setPeek(true)} label="Your islands" icon="islands" />
+        ) : view === "islands" && peek && phase !== "searching" && phase !== "review" ? (
+          <PeekButton onClick={() => setPeek(false)} label="Back to the lake" icon="lake" />
+        ) : (
+          <span />
+        )}
         <div className="pointer-events-auto flex items-center gap-2">
           {corner}
           <SoundToggle />
@@ -97,28 +135,46 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
       </div>
 
       {/* Keyboard/no-animation equivalent of the envelope hotspot. */}
-      {delivering && (
-        <div className="pointer-events-none absolute inset-x-0 top-14 flex justify-center px-4">
-          <button
-            type="button"
-            onClick={openEnvelope}
-            className="pointer-events-auto rounded-full bg-white/85 px-4 py-1.5 text-sm font-medium text-ui-ink shadow-md backdrop-blur-md hover:bg-white"
+      <AnimatePresence>
+        {delivering && (
+          <motion.div
+            key="reply"
+            initial={{ opacity: 0, y: reduced ? 0 : -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-4"
           >
-            Goose brought a reply · Open it
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={openEnvelope}
+              className="pointer-events-auto flex items-center gap-3 rounded-[1.25rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 py-2.5 pl-3 pr-4 text-left text-ui-ink shadow-[0_14px_40px_-10px_rgba(60,40,70,0.5)] backdrop-blur-md transition hover:brightness-105"
+            >
+              <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-[#ffe7cf]">
+                <svg viewBox="0 0 24 24" className="size-6">
+                  <rect x="2.5" y="5.5" width="19" height="13" rx="2" fill="#fffaf2" stroke="#d9a77e" strokeWidth="1.4" />
+                  <path d="M3 6.5 12 13l9-6.5" fill="none" stroke="#d9a77e" strokeWidth="1.4" strokeLinejoin="round" />
+                  <circle cx="12" cy="13" r="2" fill="#f08a6c" />
+                </svg>
+              </span>
+              <span>
+                <span className="block text-base font-semibold">Goose brought you a reply.</span>
+                <span className="block text-xs text-ui-muted">Tap to open it</span>
+              </span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 md:pb-8">
         {(phase === "review" || phase === "releasing") && (
           // Sits to the right on wide screens so it never covers the goose on the dock (spec §3).
           <div className="w-full md:ml-auto md:mr-[3%] md:w-[min(30rem,52%)]">
-            <ReleaseCard state={compose.state} dispatch={compose.dispatch} onRelease={compose.release} blocker={compose.blocker} />
+            <ReleaseCard state={compose.state} dispatch={compose.dispatch} onRelease={onRelease} blocker={compose.blocker} />
           </div>
         )}
         {phase === "searching" && (
-          <p className="mx-auto rounded-full bg-white/70 px-3 py-1 text-sm text-ui-ink backdrop-blur-sm" role="status">
-            Goose is looking around the lake…
+          <p className="mx-auto rounded-full bg-[#fffaf2]/85 px-4 py-1.5 text-sm font-medium text-ui-ink shadow-md backdrop-blur-sm" role="status">
+            Goose is asking around your friends&apos; islands…
           </p>
         )}
         <Composer
@@ -134,24 +190,25 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
   );
 }
 
-/** Lake ⇄ Islands. The lake is where Goose carries letters; the islands show who you're connected to. */
-function ViewSwitch({ view, onChange }: { view: WorldView; onChange: (v: WorldView) => void }) {
-  const opt = (v: WorldView, label: string, icon: React.ReactNode) => (
+/** Lake ⇄ islands camera move: the lake falls away into the distance as the archipelago comes in. */
+function zoom(which: WorldView, reduced: boolean) {
+  const away = which === "lake" ? { opacity: 0, scale: reduced ? 1 : 0.72 } : { opacity: 0, scale: reduced ? 1 : 1.14 };
+  return { initial: away, animate: { opacity: 1, scale: 1 }, exit: away, transition: { duration: reduced ? 0.3 : 0.95, ease: [0.4, 0, 0.2, 1] as const } };
+}
+
+function PeekButton({ onClick, label, icon }: { onClick: () => void; label: string; icon: WorldView }) {
+  return (
     <button
       type="button"
-      role="radio"
-      aria-checked={view === v}
-      onClick={() => onChange(v)}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition ${view === v ? "bg-deep-water text-white shadow-sm" : "text-ui-ink hover:bg-white"}`}
+      onClick={onClick}
+      className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/70 bg-[#fffaf2]/80 px-3 py-1.5 text-xs font-medium text-ui-ink shadow-sm backdrop-blur-sm transition hover:bg-white"
     >
-      {icon}
+      {icon === "islands" ? (
+        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>
+      ) : (
+        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M1 10q2-2 4 0t4 0 4 0 2 0M1 13q2-2 4 0t4 0 4 0 2 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>
+      )}
       {label}
     </button>
-  );
-  return (
-    <div role="radiogroup" aria-label="World view" className="pointer-events-auto flex gap-0.5 rounded-full border border-white/70 bg-white/75 p-0.5 shadow-sm backdrop-blur-sm">
-      {opt("lake", "Lake", <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M1 10q2-2 4 0t4 0 4 0 2 0M1 13q2-2 4 0t4 0 4 0 2 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>)}
-      {opt("islands", "Islands", <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>)}
-    </div>
   );
 }

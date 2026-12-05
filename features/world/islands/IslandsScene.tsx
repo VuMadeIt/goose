@@ -10,6 +10,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import { AMBIENCE_CSS, Clouds } from "../Ambience";
+import { NATURE_CSS, NatureDefs, Sun } from "../art/nature";
+import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
@@ -31,6 +33,8 @@ type Props = {
   reduced: boolean;
   refreshKey?: number;
   onOpenFriends?: () => void;
+  /** A card sits on the right (wide screens): fit the islands into the space left of it. */
+  rightPanel?: boolean;
 };
 
 const VIEW = { w: 1600, h: 900 };
@@ -38,7 +42,7 @@ const VIEW = { w: 1600, h: 900 };
 /** How long the keep/sink animation plays after a search's results land, before the swarm clears. */
 const SWARM_LINGER_MS = 3200;
 
-export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends }: Props) {
+export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends, rightPanel = false }: Props) {
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -96,22 +100,30 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       ? active.flatMap((r) => {
           const A = byKey.get(anchorKey(r));
           if (!A) return [];
-          return [{ slot: r.slot, x: A.x, y: A.y, r: A.r, status: r.status as SwarmAnchor["status"], scanned: r.scanned, kept: r.kept, from: edge(me, A), to: edge(A, me) }];
+          return [{ slot: r.slot, x: A.x, y: A.y, r: A.r, status: r.status as SwarmAnchor["status"], label: r.label ?? "a friend", scanned: r.scanned, kept: r.kept, from: edge(me, A), to: edge(A, me) }];
         })
       : [];
 
   // Fit the camera whenever the set of islands changes.
   // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
   const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
-  const fitKey = islands.map((i) => i.key).join("|") + "#" + anchorFit;
+  const fitKey = islands.map((i) => i.key).join("|") + "#" + anchorFit + (rightPanel ? "#panel" : "");
   useEffect(() => {
     if (!islands.length) return;
     const scouts = anchors.flatMap((a) => scoutSpots(a, 10)).map((p) => ({ ...p, key: "", kind: "found" as const, label: "", interests: [], seed: 0 }));
     const b = bounds([...islands, ...scouts]);
     // Keep the archipelago between the horizon (y≈230) and the composer (bottom ~110px).
-    const z = Math.max(0.42, Math.min(1.05, (VIEW.w - 160) / (b.maxX - b.minX), (VIEW.h - 380) / (b.maxY - b.minY + 70)));
+    // The part of the scene actually on screen (the svg is cropped to fill), minus the card if any.
+    const el = svgRef.current;
+    const aspect = el && el.clientHeight ? el.clientWidth / el.clientHeight : VIEW.w / VIEW.h;
+    const vw = Math.min(VIEW.w, VIEW.h * aspect);
+    const x0 = (VIEW.w - vw) / 2;
+    const panel = rightPanel && !!el && el.clientWidth >= 768;
+    const room = panel ? vw * 0.5 : vw - 160;
+    const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
+    const z = Math.max(0.42, Math.min(1.05, room / (b.maxX - b.minX), (VIEW.h - 380) / (b.maxY - b.minY + 70)));
     const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
-    const t = setTimeout(() => setCam({ x: VIEW.w / 2 - cx * z, y: 525 - cy * z, z }), 0);
+    const t = setTimeout(() => setCam({ x: midX - cx * z, y: 525 - cy * z, z }), 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
@@ -171,13 +183,15 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         onWheel={(e) => zoomBy(e.deltaY > 0 ? 0.92 : 1.08)}
       >
         <IslandDefs />
-        <style>{ISLAND_CSS + AMBIENCE_CSS + SWARM_CSS}</style>
+        <NatureDefs />
+        <style>{ISLAND_CSS + AMBIENCE_CSS + SWARM_CSS + NATURE_CSS}</style>
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
           <rect width={VIEW.w} height="230" fill="url(#is-sky)" />
-          <circle cx="1210" cy="226" r="230" fill="url(#is-sun)" />
-          <circle cx="1210" cy="230" r="46" fill="#fff4e4" opacity="0.95" />
+          <g transform="translate(1210 222)">
+            <Sun r={46} reduced={reduced} />
+          </g>
           <path d="M 0 222 Q 140 200 300 216 Q 380 206 470 222 Z" fill="#b9a9c3" opacity="0.6" />
           <path d="M 1380 224 Q 1470 204 1600 214 L 1600 226 Z" fill="#b9a9c3" opacity="0.55" />
           <rect y="226" width={VIEW.w} height={VIEW.h - 226} fill="url(#is-sea)" />
@@ -237,19 +251,19 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </div>
 
       {/* legend */}
-      <div className="pointer-events-none absolute bottom-24 left-4 hidden rounded-2xl border border-white/60 bg-white/70 px-3 py-2 text-xs text-ui-ink shadow-sm backdrop-blur-sm sm:block">
+      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} border border-white/60 bg-white/70 px-3 py-2 text-xs text-ui-ink shadow-sm backdrop-blur-sm`}>
         <p className="flex items-center gap-2"><span className="inline-block h-1.5 w-6 rounded bg-[#c69a78]" /> Bridge: you&apos;re friends</p>
         {islands.some((i) => i.kind === "mutual") && (
           <p className="mt-1 flex items-center gap-2"><span className="inline-block h-1 w-6 rounded bg-[#e2c3a0]" /> Footbridge: someone you know off Goose</p>
         )}
         <p className="mt-1 flex items-center gap-2"><span className="inline-block w-6 border-t-2 border-dotted border-[#f2b99a]" /> Rope: someone Goose found</p>
         {anchors.length > 0 && (
-          <p className="mt-1 flex items-center gap-2"><span className="inline-block size-2 rounded-full bg-[#cfd9cf] ring-1 ring-[#a79fbd]" /> Islet: someone checked. Matches stay, the rest sink and aren&apos;t kept</p>
+          <p className="mt-1 flex items-center gap-2"><span className="inline-block size-2 rounded-full bg-[#cfd9cf] ring-1 ring-[#a79fbd]" /> Goose keeps only the people who fit</p>
         )}
       </div>
 
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 text-center text-sm text-ui-ink shadow-md backdrop-blur-md">
           <p className="font-medium">Your island is a little lonely.</p>
@@ -301,40 +315,46 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, runId, goal, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; runId: string | null; goal: string | null; onClose: () => void }) {
+function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
+  const found = spot.kind === "found";
   const kindLine =
-    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : spot.kind === "mutual" ? "You know them off Goose" : `Found by Goose${via ? ` · through ${via}` : ""}`;
+    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : spot.kind === "mutual" ? "You know them off Goose" : null;
   return (
     <section
-      aria-label="Island details"
-      className="pointer-events-auto absolute left-4 top-16 w-[min(20rem,calc(100%-2rem))] rounded-2xl border border-white/70 bg-[#fffaf2]/90 p-4 text-ui-ink shadow-lg backdrop-blur-md"
+      aria-label={found ? "Why Goose found them" : "Island details"}
+      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] rounded-[1.5rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 p-4 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-ui-muted">{kindLine}</p>
+          {kindLine && <p className="text-[11px] uppercase tracking-wide text-ui-muted">{kindLine}</p>}
           <h2 className="text-base font-semibold">{spot.label}</h2>
+          {found && <p className="text-sm text-ui-muted">{via ? (spot.forwarded ? `One friend away · ${via} can pass it on` : `One friend away · through ${via}`) : "One friend away"}</p>}
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-ui-muted hover:text-ui-ink">×</button>
       </div>
-      {spot.interests.length > 0 ? (
+      {found ? (
+        <>
+          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-ui-muted">Why Goose found them</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {(match ? whyBullets(match) : ["Connected through someone you know"]).map((b) => (
+              <li key={b} className="flex gap-2">
+                <span aria-hidden className="text-[#4f8a57]">✓</span>
+                {b}
+              </li>
+            ))}
+          </ul>
+          {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
+        </>
+      ) : spot.interests.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {spot.interests.map((t) => (
             <li key={t} className="rounded-full bg-sage-grass/40 px-2.5 py-0.5 text-xs">{t}</li>
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-xs text-ui-muted">{spot.kind === "found" ? "Not enough shared yet to say more." : "No interests shared yet."}</p>
-      )}
-      {spot.kind === "found" && (
-        <>
-          {spot.explanation && <p className="mt-2 text-xs text-ui-muted">{spot.explanation}</p>}
-          <p className="mt-2 text-xs">
-            {spot.forwarded ? `Only ${via ?? "your friend"} can pass your message on.` : "Goose can carry your message here."} You&apos;re only connected if they reply.
-          </p>
-          {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
-        </>
+        <p className="mt-2 text-xs text-ui-muted">No interests shared yet.</p>
       )}
     </section>
   );

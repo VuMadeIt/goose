@@ -4,7 +4,8 @@
  * chunky earth cliffs, sandy rims, soft grass tops, puffy round trees, little homes, wooden bridges
  * and one small prop per shared interest. Decorative: aria-hidden; the caller labels the scene.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { Tree as NatureTree } from "../art/nature";
+import type { ReactNode } from "react";
 import { propFor, SQUASH, type IslandSpot, type PropKind } from "./layout";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
@@ -79,6 +80,10 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
           opacity={researching ? 1 : selected ? 0.8 : 0.7}
         />
       )}
+      {/* a soft ring marks someone Goose found for you */}
+      {found && spot.strong && (
+        <ellipse cx="0" cy={depth * 0.35} rx={r * 1.28} ry={r * 0.78} fill="none" stroke="#ffd98a" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" opacity="0.95" className={reduced ? "" : "is-ring"} />
+      )}
       {/* water shadow and foam */}
       <ellipse cx="4" cy={depth + 10} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" />
       <path d={blob(r * 1.1, seed + 0.07)} transform={`translate(0 ${depth + 2})`} fill="none" stroke="#f7fbf8" strokeWidth="2.5" opacity="0.5" className={reduced ? "" : "is-foam"} />
@@ -145,20 +150,9 @@ function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandS
 }
 
 export function Tree({ x, y, s, fruit, reduced, delay }: { x: number; y: number; s: number; fruit: boolean; reduced: boolean; delay: number }) {
-  const style: CSSProperties = { transformOrigin: `${x}px ${y}px`, animationDelay: `${-delay * 1.7}s` };
   return (
-    <g>
-      <ellipse cx={x + 6 * s} cy={y + 2} rx={20 * s} ry={7 * s} fill="#4f7d5a" opacity="0.25" />
-      <g className={reduced ? "" : "is-sway"} style={style}>
-        <path d={`M ${x - 3.5 * s} ${y} Q ${x} ${y - 22 * s} ${x + 3.5 * s} ${y} Z`} fill="#8f6a52" />
-        <rect x={x - 3 * s} y={y - 24 * s} width={6 * s} height={24 * s} rx={3 * s} fill="#8f6a52" />
-        <circle cx={x} cy={y - 40 * s} r={21 * s} fill="#6f9a73" />
-        <circle cx={x - 13 * s} cy={y - 32 * s} r={14 * s} fill="#7aa67b" />
-        <circle cx={x + 13 * s} cy={y - 33 * s} r={14 * s} fill="#668f6b" />
-        <circle cx={x - 5 * s} cy={y - 50 * s} r={12 * s} fill="#93bb8c" />
-        <path d={`M ${x - 14 * s} ${y - 54 * s} A ${20 * s} ${20 * s} 0 0 1 ${x + 8 * s} ${y - 60 * s}`} stroke="#f6d7b0" strokeWidth={3 * s} fill="none" opacity="0.55" strokeLinecap="round" />
-        {fruit && [[-9, -38], [8, -44], [2, -30]].map(([fx, fy], i) => <circle key={i} cx={x + fx * s} cy={y + fy * s} r={3 * s} fill="#f2a58c" />)}
-      </g>
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+      <NatureTree s={s * 0.72} seed={(x * 7.31 + y * 3.17) % 1} fruit={fruit} reduced={reduced} delay={delay} kind={delay % 3 === 2 ? "sage" : "green"} />
     </g>
   );
 }
@@ -454,6 +448,8 @@ export function IslandDefs() {
 export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
+.is-ring { animation: is-ring 6s linear infinite; }
+@keyframes is-ring { to { stroke-dashoffset: -120; } }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-flow { animation: is-flow 1.4s linear infinite; }
 .is-twinkle { animation: is-twinkle 3.2s ease-in-out infinite; }

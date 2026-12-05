@@ -50,7 +50,7 @@ export function WorkspaceHome() {
   if (backend === "down")
     return (
       <Centered>
-        <h1 className="text-2xl font-semibold tracking-tight">Goose</h1>
+        <h1 className="font-display text-4xl">Goose</h1>
         <p className="mt-2 text-sm text-ui-muted">Good people are closer than you think.</p>
         <p className="mt-4 text-sm">Goose isn&apos;t connected to its database yet. Check back soon.</p>
       </Centered>

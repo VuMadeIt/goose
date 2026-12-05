@@ -91,8 +91,8 @@ export function Conversation({
     <section aria-label={`Conversation with ${title}`} className="flex h-full min-h-80 flex-col text-sm">
       <header className="flex items-center gap-2 border-b border-ui-muted/20 pb-2">
         {onBack && <button onClick={onBack} className="rounded px-1 text-ui-muted hover:text-ui-ink" aria-label="Back to inbox">←</button>}
-        <h3 className="flex-1 truncate font-semibold">{title}</h3>
-        {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="rounded border border-moss-accent/50 px-2 py-0.5 text-xs text-moss-accent">Connect</button>}
+        <h3 className="flex-1 truncate font-display text-base">{title}</h3>
+        {canConnect && otherProfileId && <button onClick={() => action("connect", {}, "Request sent. You'll be connected if they accept.")} className="paper-chip px-2.5 py-0.5 text-xs">Connect</button>}
         <button onClick={() => setReporting((r) => !r)} className="text-xs text-ui-muted underline">Report</button>
         {!closed && <button onClick={() => action("block", {}, "Blocked. Neither of you can send new messages.")} className="text-xs text-ui-muted underline">Block</button>}
       </header>
@@ -100,7 +100,7 @@ export function Conversation({
         <form onSubmit={(e) => { e.preventDefault(); void action("report", { reason }, "Thanks. We'll take a look."); setReporting(false); setReason(""); }} className="flex gap-2 py-2">
           <label className="sr-only" htmlFor={`report-${conversationId}`}>What happened?</label>
           <input id={`report-${conversationId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What happened?" className="min-w-0 flex-1 rounded border border-ui-muted/30 bg-white px-2 py-1" />
-          <button disabled={!reason.trim()} className="rounded bg-ui-ink px-2 py-1 text-white disabled:opacity-40">Send report</button>
+          <button disabled={!reason.trim()} className="paper-btn paper-btn-cream px-2.5 py-1 disabled:opacity-40">Send report</button>
         </form>
       )}
       <ol className="flex-1 space-y-2 overflow-y-auto py-3" aria-live="polite">
@@ -116,7 +116,7 @@ export function Conversation({
           const me = m.sender.id === mine;
           return (
             <li key={m.id} className={`flex ${me ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${me ? "bg-deep-water text-white" : "bg-goose-cream text-ui-ink"}`}>
+              <div className={`max-w-[80%] rounded-2xl px-3 py-2 ${me ? "bg-deep-water text-goose-cream" : "paper-flat text-ui-ink"}`}>
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                 <p className={`mt-0.5 text-[10px] ${me ? "text-white/70" : "text-ui-muted"}`}><time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>
               </div>
@@ -137,16 +137,16 @@ export function Conversation({
       </ol>
       {note && <p role="status" className="pb-2 text-xs text-ui-muted">{note}</p>}
       {closed ? (
-        <p className="rounded bg-ui-muted/10 px-3 py-2 text-xs text-ui-muted">This conversation is closed.</p>
+        <p className="paper-flat rounded-lg px-3 py-2 text-xs text-ui-muted">This conversation is closed.</p>
       ) : (
         <form onSubmit={submit} className="flex gap-2">
           <label className="sr-only" htmlFor={`compose-${conversationId}`}>Message</label>
           <textarea
             id={`compose-${conversationId}`} rows={1} maxLength={4000} value={draft} onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(e); } }}
-            placeholder="Write a message" className="min-w-0 flex-1 resize-none rounded-xl border border-ui-muted/30 bg-white px-3 py-2"
+            placeholder="Write a message" className="min-w-0 flex-1 resize-none paper-field rounded-2xl px-3 py-2"
           />
-          <button disabled={!draft.trim()} className="rounded-xl bg-deep-water px-4 py-2 font-medium text-white disabled:opacity-40">Send</button>
+          <button disabled={!draft.trim()} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-40">Send</button>
         </form>
       )}
     </section>

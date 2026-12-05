@@ -42,15 +42,15 @@ export function DiscoveryPanel({ initialDesign = "islands" }: { initialDesign?: 
       >
         <label className="block text-sm text-ui-muted">
           Who are you looking for?
-          <textarea className="mt-1 w-full rounded-lg bg-ui-background p-2 text-ui-ink" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} required />
+          <textarea className="mt-1 w-full paper-field rounded-xl p-2 text-ui-ink" rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} required />
         </label>
         <label className="block text-sm text-ui-muted">
           Interests (comma separated)
-          <input className="mt-1 w-full rounded-lg bg-ui-background p-2 text-ui-ink" value={tags} onChange={(e) => setTags(e.target.value)} />
+          <input className="mt-1 w-full paper-field rounded-xl p-2 text-ui-ink" value={tags} onChange={(e) => setTags(e.target.value)} />
         </label>
         <label className="block text-sm text-ui-muted">
           Fixture graph (demo data)
-          <select className="mt-1 w-full rounded-lg bg-ui-background p-2 text-ui-ink" value={set} onChange={(e) => {
+          <select className="mt-1 w-full paper-field rounded-xl p-2 text-ui-ink" value={set} onChange={(e) => {
               const next = SETS.find((s) => s.id === e.target.value) ?? SETS[0]!;
               setSet(next.id);
               setText(next.goal.text);
@@ -62,11 +62,11 @@ export function DiscoveryPanel({ initialDesign = "islands" }: { initialDesign?: 
           </select>
         </label>
         <div className="flex gap-2">
-          <button type="submit" disabled={running} className="rounded-full bg-deep-water px-4 py-2 text-ui-background disabled:opacity-50">
+          <button type="submit" disabled={running} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-50">
             {running ? "Searching…" : "Ask the goose"}
           </button>
           {running && (
-            <button type="button" onClick={() => void cancel()} className="rounded-full px-4 py-2 text-ui-ink ring-1 ring-ui-ink/20">Stop</button>
+            <button type="button" onClick={() => void cancel()} className="paper-btn paper-btn-cream px-4 py-2">Stop</button>
           )}
         </div>
         {error && <p role="alert" className="text-sm text-dusty-rose">{error}</p>}
@@ -75,7 +75,7 @@ export function DiscoveryPanel({ initialDesign = "islands" }: { initialDesign?: 
       <div className="space-y-3">
         <div role="tablist" aria-label="Design options" className="flex flex-wrap gap-1">
           {DESIGNS.map((d, i) => (
-            <button key={d.id} role="tab" aria-selected={design === d.id} onClick={() => setDesign(d.id)} className={`rounded-full px-3 py-1 text-sm ${design === d.id ? "bg-ui-ink text-ui-background" : "text-ui-muted hover:bg-ui-ink/5"}`}>
+            <button key={d.id} role="tab" aria-selected={design === d.id} onClick={() => setDesign(d.id)} className={`rounded-full px-3 py-1 text-sm ${design === d.id ? "bg-deep-water text-goose-cream" : "text-ui-muted hover:bg-ui-ink/5"}`}>
               {String.fromCharCode(65 + i)}. {d.name}
             </button>
           ))}

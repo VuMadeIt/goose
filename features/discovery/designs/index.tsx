@@ -69,7 +69,7 @@ export function LedgerDesign({ view }: DesignProps) {
           </div>
         ))}
       </div>
-      <ol aria-live="polite" className="max-h-56 overflow-auto rounded-lg bg-ui-ink/5 p-3 text-ui-ink/80">
+      <ol aria-live="polite" className="max-h-56 overflow-auto paper-field rounded-xl p-3 text-ui-ink/80">
         {view.log.map((l) => (
           <li key={l.seq}>
             <span className="text-ui-muted">{String(l.seq).padStart(2, "0")} </span>
@@ -98,7 +98,7 @@ export function TidesDesign({ view }: DesignProps) {
       {[0, 1, 2].map((slot) => {
         const i = view.islands.find((x) => x.slot === slot);
         return (
-          <div key={slot} className={`rounded-2xl p-3 ${i ? "bg-ui-background" : "bg-ui-background/40"}`}>
+          <div key={slot} className={`rounded-2xl p-3 ${i ? "paper-flat" : "paper-flat opacity-50"}`}>
             <p className="font-medium text-ui-ink">{i?.label ?? "—"}</p>
             <p className="text-xs text-ui-muted">{i ? "searching their circle" : "not used"}</p>
             {i && (

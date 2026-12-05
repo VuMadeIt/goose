@@ -125,13 +125,13 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
           ))}
         </ul>
       )}
-      <div className="rounded-xl bg-goose-cream/70 p-2.5">
+      <div className="paper-flat rounded-xl p-2.5">
         <p className="text-[11px] uppercase tracking-wide text-ui-muted">Opener</p>
         <p className="mt-0.5 text-sm leading-snug">{r.opener}</p>
         <button
           type="button"
           onClick={() => navigator.clipboard?.writeText(r.opener).then(() => setCopied(true), () => {})}
-          className="mt-1.5 rounded-full border border-deep-water/25 px-2.5 py-0.5 text-[11px] hover:bg-white"
+          className="mt-1.5 paper-btn paper-btn-cream px-2.5 py-0.5 text-[11px]"
         >
           {copied ? "Copied" : "Copy opener"}
         </button>

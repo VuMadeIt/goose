@@ -87,6 +87,36 @@ Copy `.env.example` to `.env.local`. Server-only: `ANTHROPIC_API_KEY` (or `ANTHR
 
 Stack: Next.js 16 (read `node_modules/next/dist/docs/` before using an API you are unsure about), React 19, TypeScript, Tailwind 4, Zod 4, Supabase, Anthropic TypeScript SDK, Motion, React Flow (`@xyflow/react`), Vitest. 2D only: no Three.js/WebGL for the MVP. Design tokens (palette from spec §4) are in `app/globals.css` as Tailwind colors, e.g. `bg-water-teal`, `text-ui-ink`.
 
+## Visual style (keep it consistent)
+
+Every screen uses the same look: a **watercolor world** behind **cut-paper UI**. Ask Wajeeh before changing it.
+
+**World (scenes, backgrounds, characters)**
+- Backgrounds are painted watercolor plates in `assets/world/` (`lake-*.webp`, `sea-still.webp`). The animated WebP only moves the water; reduced motion gets the still.
+- Vector art drawn over a plate (goose, islands, clouds, birds) uses the shared watercolor SVG filter (wobbly edges, paper grain, darker pigment at the rim). Don't add flat vector shapes without it.
+- Palette only from spec §4 tokens in `app/globals.css`. No new hex colors in components.
+
+**UI (panels, cards, buttons, inputs)**
+- Use the classes in `app/globals.css` instead of ad hoc Tailwind:
+  - `.paper`: raised cream card with a soft shadow. Only for things that float: dialogs, the release card, the composer, panels and floating controls.
+  - `.paper-flat`: the same paper with a thin edge and no shadow. Use it for rows, bubbles and cards inside a panel.
+  - `.paper-panel`: side panels and rails.
+  - `.paper-btn`: primary pill button (apricot). Buttons are flat paper with a thin edge, never a drop shadow; `.paper-btn-teal` for send/confirm, `.paper-btn-cream` for secondary, `.paper-btn-lavender` for tertiary.
+  - `.paper-chip`: tags and toggles. `.paper-field`: text inputs and textareas.
+  - `.painted` / `.painted-teal`: Inbox letters and conversation rows only.
+- Quiet actions (Pass, Report, Block, Change) stay as underlined text links.
+- No glassmorphism (`backdrop-blur`, translucent `bg-white/70`) and no gradients on buttons.
+
+**Type**
+- Headings and the goose's lines: Alice (`font-display`). Body and UI: Funnel Sans (`font-sans`).
+- Text over the scene uses `.scene-text` (white with the soft drop shadow from the home headline).
+
+**Island signs**
+- Interests without a drawn prop share one signpost per island: at most 2 planks, each up to 2 left-aligned lines, with a carved topic symbol (`GLYPHS` in `features/world/islands/art.tsx`). Add a symbol there for a new topic instead of making signs wider.
+
+**Accessibility**
+- Keep visible focus rings (`focus-visible:outline-deep-water`), 4.5:1 text contrast on paper, and `prefers-reduced-motion` stills.
+
 ## Non-negotiable product rules
 
 - **Radius:** sender → intermediary → target. At most two edges. Never a third edge. Direct friends only when explicitly selected.

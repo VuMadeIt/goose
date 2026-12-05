@@ -136,7 +136,7 @@ function DevWorldScenario({ scenario }: { scenario: ScenarioName }) {
   };
 
   const devTools = (
-    <div className="flex items-center gap-2 rounded-full bg-white/75 px-3 py-1 text-xs text-ui-ink shadow-sm backdrop-blur-sm">
+    <div className="flex items-center gap-2 paper-flat rounded-full px-3 py-1 text-xs text-ui-ink">
       <span className="rounded-full bg-lavender-haze/50 px-2 py-0.5">Fixture data</span>
       <label className="flex items-center gap-1">
         <input type="checkbox" checked={autoReply} onChange={(e) => setAutoReply(e.target.checked)} className="accent-deep-water" />

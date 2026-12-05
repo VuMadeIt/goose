@@ -137,7 +137,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker, research = fa
 function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void; research: { runId: string; goal: string | null } | null }) {
   const noEvidence = c.evidence.length === 0;
   return (
-    <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-transparent bg-[#fffaf1] shadow-[0_2px_0_var(--paper-edge)]" : "border-transparent bg-white/40"} ${full || noEvidence ? "opacity-55" : ""}`}>
+    <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-transparent paper-flat" : "border-[var(--paper-edge)] bg-transparent"} ${full || noEvidence ? "opacity-55" : ""}`}>
       <div className="flex items-center gap-2.5">
         <input
           type="checkbox"
@@ -147,7 +147,7 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research
           aria-label={`Send to ${c.displayLabel}`}
           className="size-4 shrink-0 accent-deep-water"
         />
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ffd9b8] to-[#f2b99a] text-xs font-semibold text-ui-ink">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-sunset-apricot text-xs font-semibold text-ui-ink">
           {initials(c.displayLabel)}
         </span>
         <span className="min-w-0 flex-1">

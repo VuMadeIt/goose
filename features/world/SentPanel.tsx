@@ -146,7 +146,7 @@ function Routes({ bottleId, load, refreshKey, onOpenConversation }: { bottleId: 
                   <span className="block font-medium leading-snug">{line.title}</span>
                   <span className="mt-0.5 block text-xs leading-snug text-ui-muted">{line.detail}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-ui-muted">{r.channel === "in_app" ? "In Goose" : "Via a friend"}</span>
+                <span className="shrink-0 paper-chip px-2 py-0.5 text-[10px] font-medium text-ui-muted">{r.channel === "in_app" ? "In Goose" : "Via a friend"}</span>
               </div>
               {line.tone !== "quiet" && (
                 <ol className="mt-1.5 flex items-center gap-1" aria-label={`Step ${line.step + 1} of ${steps.length}: ${steps[line.step]}`}>
@@ -156,7 +156,7 @@ function Routes({ bottleId, load, refreshKey, onOpenConversation }: { bottleId: 
                 </ol>
               )}
               {r.status === "replied" && r.conversationId && onOpenConversation && (
-                <button type="button" onClick={() => onOpenConversation(r.conversationId!)} className="mt-2 rounded-full bg-deep-water px-3 py-1 text-xs font-medium text-white">
+                <button type="button" onClick={() => onOpenConversation(r.conversationId!)} className="mt-2 paper-btn paper-btn-teal px-3 py-1">
                   Open chat
                 </button>
               )}

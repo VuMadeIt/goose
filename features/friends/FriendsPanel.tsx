@@ -43,9 +43,9 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
     <section aria-label="Friends" className="space-y-4 text-sm">
       {list && list.incoming.length > 0 && (
         <div className="space-y-2">
-          <h3 className="font-semibold">Wants to connect</h3>
+          <h3 className="font-display text-base">Wants to connect</h3>
           {list.incoming.map((f) => (
-            <div key={f.friendshipId} className="flex items-center justify-between gap-2 rounded-lg border border-ui-muted/20 bg-white/70 px-3 py-2">
+            <div key={f.friendshipId} className="flex items-center justify-between gap-2 paper-flat rounded-lg px-3 py-2">
               <span>{f.displayName}</span>
               <span className="flex gap-2">
                 <button onClick={() => act(`/api/friendships/${f.friendshipId}/accept`, undefined, `You and ${f.displayName} are now friends.`)} className="paper-btn paper-btn-teal px-3 py-1">Accept</button>
@@ -56,19 +56,19 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         </div>
       )}
       <div className="space-y-1">
-        <h3 className="font-semibold">Your flock</h3>
+        <h3 className="font-display text-base">Your flock</h3>
         {!list && <p className="text-ui-muted">Loading…</p>}
         {list?.friends.length === 0 && <p className="text-ui-muted">No friends yet. Share your code with someone you know.</p>}
         <ul className="space-y-1">{list?.friends.map((f) => <li key={f.friendshipId}>{f.displayName}</li>)}</ul>
         {list && list.outgoing.length > 0 && <p className="text-xs text-ui-muted">Waiting on: {list.outgoing.map((f) => f.displayName).join(", ")}</p>}
       </div>
       <div className="paper space-y-2 rounded-xl p-3">
-        <h3 className="font-semibold">Confirm someone you know</h3>
+        <h3 className="font-display text-base">Confirm someone you know</h3>
         {invite ? (
           <div className="space-y-1">
             <p>Give this one-time code to one friend. It works once and expires {new Date(invite.expiresAt).toLocaleDateString()}.</p>
             <p className="flex items-center gap-2">
-              <code className="rounded bg-white px-2 py-1 font-mono text-xs break-all">{invite.code}</code>
+              <code className="paper-field rounded px-2 py-1 font-mono text-xs break-all">{invite.code}</code>
               <button onClick={() => navigator.clipboard?.writeText(invite.code)} className="underline">Copy</button>
             </p>
           </div>

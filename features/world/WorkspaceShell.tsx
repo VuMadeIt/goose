@@ -83,7 +83,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
       {panel && (
         <aside
           aria-label={LABELS[active]}
-          className="paper-panel z-10 flex flex-col border-[var(--paper-edge)] max-md:absolute max-md:inset-x-0 max-md:bottom-14 max-md:max-h-[62dvh] max-md:rounded-t-2xl max-md:border-t max-md:shadow-xl md:w-[var(--workspace-panel-width)] md:shrink-0 md:border-r"
+          className="paper-panel z-10 flex flex-col border-[var(--paper-edge)] max-md:absolute max-md:inset-x-0 max-md:bottom-14 max-md:max-h-[62dvh] max-md:rounded-t-2xl max-md:border-t max-md:shadow-[var(--paper-lift)] md:w-[var(--workspace-panel-width)] md:shrink-0 md:border-r"
         >
           <header className="flex items-center justify-between px-4 pb-2 pt-4">
             <h2 className="font-display text-xl">{LABELS[active]}</h2>

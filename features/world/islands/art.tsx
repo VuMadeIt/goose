@@ -88,6 +88,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       {found && spot.strong && (
         <ellipse cx="0" cy={depth * 0.35} rx={r * 1.28} ry={r * 0.78} fill="none" stroke="#ffd98a" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" opacity="0.95" className={reduced ? "" : "is-ring"} />
       )}
+      <g filter="url(#is-watercolor)">
       {/* water shadow and foam */}
       <ellipse cx="4" cy={depth + 10} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" />
       <path d={blob(r * 1.1, seed + 0.07)} transform={`translate(0 ${depth + 2})`} fill="none" stroke="#f7fbf8" strokeWidth="2.5" opacity="0.5" className={reduced ? "" : "is-foam"} />
@@ -114,6 +115,8 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       {trees.map((t) => (
         <Tree key={t.i} x={t.x} y={t.y - 4} s={t.s * (found ? 0.85 : 1)} fruit={t.fruit} reduced={reduced} delay={t.i} />
       ))}
+
+      </g>
 
       {kind === "me" && <Cottage x={-8} y={-r * 0.12} />}
       {(kind === "friend" || kind === "mutual") && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} />}
@@ -510,6 +513,17 @@ export function IslandDefs() {
         <stop offset="0" stopColor="#ffe2b0" stopOpacity="0.85" />
         <stop offset="1" stopColor="#ffe2b0" stopOpacity="0" />
       </radialGradient>
+      <filter id="is-watercolor" x="-15%" y="-25%" width="130%" height="150%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="1" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="4" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="1" seed="9" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.34  0 0 0 0 0.4  0 0 0 0.28 0" result="grainTint" />
+        <feComposite in="grainTint" in2="wob" operator="in" result="grainIn" />
+        <feMerge>
+          <feMergeNode in="wob" />
+          <feMergeNode in="grainIn" />
+        </feMerge>
+      </filter>
       <linearGradient id="is-sea" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#d9b8b6" />
         <stop offset="0.12" stopColor="#a9c0bf" />

@@ -41,7 +41,7 @@ export function ProfileForm({ initial, onSaved, submitLabel }: { initial?: Profi
     }
   }
 
-  const field = "w-full rounded-lg border border-ui-muted/30 bg-white/80 px-3 py-2";
+  const field = "w-full paper-field rounded-xl px-3 py-2";
   return (
     <form onSubmit={submit} className="space-y-3 text-sm">
       <label className="block space-y-1">
@@ -75,7 +75,7 @@ export function ProfileForm({ initial, onSaved, submitLabel }: { initial?: Profi
         <span>Geese may bring me messages from friends of friends</span>
       </label>
       <div className="flex items-center gap-3">
-        <button disabled={busy} className="rounded-lg bg-deep-water px-4 py-2 font-medium text-white disabled:opacity-50">{submitLabel ?? (editing ? "Save" : "Create my profile")}</button>
+        <button disabled={busy} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-50">{submitLabel ?? (editing ? "Save" : "Create my profile")}</button>
         {saved && <span role="status" className="text-moss-accent">Saved</span>}
         {error && <span role="alert" className="text-red-800">{error}</span>}
       </div>

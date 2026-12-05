@@ -179,18 +179,18 @@ function PassedOn({ profileId, refreshKey, hide }: { profileId: string; refreshK
   if (hide || saved.length === 0) return null;
   return (
     <section aria-label="Invitations you passed on" className="space-y-1.5">
-      <h3 className="font-semibold">Invitations you passed on</h3>
+      <h3 className="font-display text-base">Invitations you passed on</h3>
       <ul className="space-y-1.5">
         {saved.map((inv) => {
           const state = states[inv.deliveryId];
           const shareable = !state || state === "open";
           return (
-            <li key={inv.deliveryId} className="rounded-xl bg-white/60 px-3 py-2">
+            <li key={inv.deliveryId} className="paper-flat rounded-xl px-3 py-2">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">For {inv.label}</span>
                 <span className="text-xs text-ui-muted">{state ? STATE_TEXT[state] : ""}</span>
                 {shareable && (
-                  <button type="button" onClick={() => setOpen(open === inv.deliveryId ? null : inv.deliveryId)} className="rounded-full border border-deep-water/30 px-2.5 py-0.5 text-xs text-deep-water">
+                  <button type="button" onClick={() => setOpen(open === inv.deliveryId ? null : inv.deliveryId)} className="paper-btn paper-btn-cream px-2.5 py-0.5 text-xs">
                     {open === inv.deliveryId ? "Close" : "Share again"}
                   </button>
                 )}

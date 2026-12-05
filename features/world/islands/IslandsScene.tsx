@@ -10,7 +10,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import { AMBIENCE_CSS, Clouds } from "../Ambience";
-import { NATURE_CSS, NatureDefs, Sun } from "../art/nature";
+import { NATURE_CSS, NatureDefs } from "../art/nature";
+import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
@@ -193,18 +194,8 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
-          <rect width={VIEW.w} height="230" fill="url(#is-sky)" />
-          <g transform="translate(1210 222)">
-            <Sun r={46} reduced={reduced} />
-          </g>
-          <path d="M 0 222 Q 140 200 300 216 Q 380 206 470 222 Z" fill="#b9a9c3" opacity="0.6" />
-          <path d="M 1380 224 Q 1470 204 1600 214 L 1600 226 Z" fill="#b9a9c3" opacity="0.55" />
-          <rect y="226" width={VIEW.w} height={VIEW.h - 226} fill="url(#is-sea)" />
-          <rect y="224" width={VIEW.w} height="4" fill="#fff1e2" opacity="0.6" />
-          {/* sun path on the water */}
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} className="is-wave" style={{ animationDelay: `${-i * 0.7}s` }} x={1210 - (60 - i * 3)} y={238 + i * 20} width={120 - i * 8} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
-          ))}
+          <image href={seaStill.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
+          <path d="M 0 222 Q 140 200 300 216 Q 380 206 470 222 Z" fill="#b9a9c3" opacity="0.45" />
           <g transform="translate(0 -70)">
             <clipPath id="is-skyclip">
               <rect width={VIEW.w} height="290" />
@@ -250,13 +241,13 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </svg>
 
       {/* camera controls */}
-      <div className="pointer-events-auto absolute bottom-24 right-4 flex flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 shadow-md backdrop-blur-sm">
-        <button type="button" onClick={() => zoomBy(1.15)} className="px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-white" aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-white" aria-label="Zoom out">−</button>
+      <div className="pointer-events-auto absolute bottom-24 right-4 paper flex flex-col overflow-hidden rounded-2xl">
+        <button type="button" onClick={() => zoomBy(1.15)} className="px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
       </div>
 
       {/* legend */}
-      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} border border-white/60 bg-white/70 px-3 py-2 text-xs text-ui-ink shadow-sm backdrop-blur-sm`}>
+      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} paper-flat px-3 py-2 text-xs text-ui-ink`}>
         <p className="flex items-center gap-2"><span className="inline-block h-1.5 w-6 rounded bg-[#c69a78]" /> Bridge: you&apos;re friends</p>
         {islands.some((i) => i.kind === "mutual") && (
           <p className="mt-1 flex items-center gap-2"><span className="inline-block h-1 w-6 rounded bg-[#e2c3a0]" /> Footbridge: someone you know off Goose</p>
@@ -270,8 +261,8 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       {/* accessible list + details for the selected island */}
       <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
-        <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 text-center text-sm text-ui-ink shadow-md backdrop-blur-md">
-          <p className="font-medium">Your island is a little lonely.</p>
+        <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 paper rounded-2xl px-4 py-3 text-center text-sm text-ui-ink">
+          <p className="font-display text-lg">Your island is a little lonely.</p>
           <p className="mt-1 text-ui-muted">Bridges appear when friends accept your invite.</p>
           {onOpenFriends && (
             <button type="button" onClick={onOpenFriends} className="paper-btn paper-btn-teal mt-2 px-3 py-1 text-xs">
@@ -280,7 +271,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
           )}
         </div>
       )}
-      {error && <p className="absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-white/85 px-3 py-1 text-sm text-ui-ink">Couldn&apos;t load your islands.</p>}
+      {error && <p className="absolute left-1/2 top-20 -translate-x-1/2 paper-flat rounded-full px-3 py-1 text-sm text-ui-ink">Couldn&apos;t load your islands.</p>}
       <ul className="sr-only">
         {islands.map((s) => (
           <li key={s.key}>
@@ -329,7 +320,7 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   return (
     <section
       aria-label={found ? "Why Goose found them" : "Island details"}
-      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] paper rounded-[1.5rem] p-4 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] paper rounded-[1.5rem] p-4 text-ui-ink"
     >
       <div className="flex items-start justify-between gap-2">
         <div>

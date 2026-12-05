@@ -28,7 +28,7 @@ export function ReplyReveal({ data, onOpenChat, onClose }: { data: RevealData | 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#3b2d4a]/35 p-4 backdrop-blur-[3px]"
+      className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#3b2d4a]/35 p-4"
       onClick={onClose}
     >
       <motion.div
@@ -36,9 +36,9 @@ export function ReplyReveal({ data, onOpenChat, onClose }: { data: RevealData | 
         animate={{ y: 0, scale: 1 }}
         transition={{ duration: t(0.5), ease: [0.2, 0.8, 0.2, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[1.75rem] border border-white/80 bg-gradient-to-b from-[#fffaf2] to-[#fdf0e4] p-5 text-ui-ink shadow-[0_24px_70px_-20px_rgba(60,40,70,0.6)]"
+        className="w-full max-w-md paper rounded-[1.75rem] p-5 text-ui-ink"
       >
-        <p className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-ui-muted">Your goose came home</p>
+        <p className="text-center font-display text-xl">Your goose came home</p>
         {!data ? (
           <p className="py-10 text-center text-sm text-ui-muted" role="status">Unfolding the letter…</p>
         ) : (
@@ -80,7 +80,7 @@ export function ReplyReveal({ data, onOpenChat, onClose }: { data: RevealData | 
               animate={{ opacity: 1, rotateX: 0, y: 0 }}
               transition={{ delay: t(0.35 + stops.length * 0.45), duration: t(0.6), ease: [0.2, 0.8, 0.2, 1] }}
               style={{ transformOrigin: "top center", perspective: 600 }}
-              className="mt-5 rounded-2xl border border-[#ecd6bd] bg-white px-4 py-3.5 shadow-sm"
+              className="mt-5 painted px-4 py-3.5"
             >
               <p className="text-xs text-ui-muted">
                 <span className="font-semibold text-ui-ink">{data.name}</span> replied{data.via ? `, reached through ${data.via}` : ""}
@@ -95,7 +95,7 @@ export function ReplyReveal({ data, onOpenChat, onClose }: { data: RevealData | 
               transition={{ delay: t(0.7 + stops.length * 0.45), duration: t(0.3) }}
               className="mt-4 flex items-center justify-center gap-2"
             >
-              <button type="button" autoFocus onClick={onOpenChat} className="rounded-full bg-deep-water px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-deep-water/90">
+              <button type="button" autoFocus onClick={onOpenChat} className="paper-btn paper-btn-teal px-5 py-2">
                 Open the chat
               </button>
               <button type="button" onClick={onClose} className="rounded-full px-3 py-2 text-sm text-ui-muted hover:text-ui-ink">

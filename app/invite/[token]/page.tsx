@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function InvitePage({ params }: PageProps<"/invite/[token]">) {
   return (
-    <Suspense fallback={<main className="min-h-screen flex-1 bg-gradient-to-b from-lavender-haze via-dusty-rose to-water-teal" />}>
+    <Suspense fallback={<main className="min-h-screen flex-1 bg-lavender-haze" />}>
       <InviteFromParams params={params} />
     </Suspense>
   );

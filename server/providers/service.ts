@@ -60,6 +60,17 @@ export class BudgetedProvider {
     });
   }
 
+  /**
+   * One page of accounts a shortlisted candidate follows: weak interest evidence only. Never a
+   * source of new candidates or hops. Capped run-wide by `interestSignalPages`.
+   */
+  getFollowingSample(id: string, workerId: string | null = null): Promise<ProviderProfile[]> {
+    return this.call(cacheKey("instagram", id, "following_sample"), "following_sample", workerId, "interestSignalPages", async () => {
+      const page = await this.provider.getFollowingPage(id, null);
+      return page.items.slice(0, 50);
+    });
+  }
+
   /** followers ∩ following for one account, paginated within budget. */
   async getMutuals(accountId: string, workerId: string | null = null): Promise<MutualsResult> {
     const cached = await this.cache.getFresh<MutualsResult>(cacheKey("instagram", accountId, "mutuals"));

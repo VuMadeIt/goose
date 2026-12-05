@@ -99,7 +99,7 @@ The dev switcher on `/` (top right) acts as the sender, any of the five friends 
 1. Put the hosted values in `.env.hosted` (git-ignored): `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `GOOSE_QUICK_LOGIN_KEY`, exactly as the host has them.
 2. `pnpm db:seed:hosted-demo` shows what it would write; `pnpm db:seed:hosted-demo --apply` writes it. It only upserts: about 55 labeled demo people, their friendships, and the demo Instagram accounts and mutuals. Someone who already has a real profile with a demo name (e.g. the sender) keeps their row; an empty bio and interests are filled in. Nothing is deleted. To remove it later: delete `profiles` where `is_fixture` (friendships and identities cascade), and `external_profiles`/`social_edges` rows from the demo lists.
 3. On the host set `GOOSE_DEMO_NETWORK=1` (and `GOOSE_RESEARCH_LINKS=1` for Angela's linked page), then redeploy.
-4. Each session signs in by name: `/api/auth/quick-login?key=<key>&name=Sunny Wu`. Demo people's ids are the ones quick login gives their names, so this lands on the seeded Sunny. Searches show the "demo data" label, as in dev.
+4. Each session signs in by name: `/api/auth/quick-login?key=<key>&name=Sunny Wu`. Demo people's ids are the ones quick login gives their names, so this lands on the seeded Sunny. With the flag on, results show no "demo data" label (Wajeeh, 2026-12-05); the rows stay `is_fixture` in the database.
 
 The extended Instagram demo network for `/dev/discovery` (`server/providers/fixture-network.ts`) uses other invented handles such as `cleo.pixels` and `eli.robots`.
 

@@ -60,6 +60,8 @@ export type MatchResearchDeps = {
   nameOf?: (profileId: string) => Promise<string | null>;
   /** Called as each real step starts and finishes, for live progress. */
   onStep?: (step: ResearchStep) => void;
+  /** False on the hosted demo network (GOOSE_DEMO_NETWORK=1): no "demo data" wording. Default true. */
+  labelDemo?: boolean;
 };
 
 export class ResearchNotFound extends Error {}
@@ -114,8 +116,11 @@ export async function researchMatch(
     } else step("linked_page", "Couldn't read the page their bio links to", "skipped");
   };
 
-  const providerName = c.ref.kind === "external" ? (deps.provider?.name ?? null) : null;
-  const demo = deps.provider?.isFixture ? " (demo data)" : "";
+  const labelDemo = deps.labelDemo ?? true;
+  const fixture = !!deps.provider?.isFixture;
+  // Unlabeled demo: the client is told nothing about the source ("fixture" would show demo wording).
+  const providerName = c.ref.kind === "external" && !(fixture && !labelDemo) ? (deps.provider?.name ?? null) : null;
+  const demo = fixture && labelDemo ? " (demo data)" : "";
   if (c.ref.kind === "profile") {
     step("goose_profile", "Reading their Goose profile", "started");
     const p = await deps.gooseProfile(c.ref.profileId).catch(() => null);

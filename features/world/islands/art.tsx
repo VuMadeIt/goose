@@ -87,8 +87,10 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const base = (art.bottom - art.cy) * k;
   const ry = r * SQUASH * 1.1;
   const depth = base - ry;
-  const foamW = r * 2.5;
-  const foamH = foamW * (foamImg.height / foamImg.width);
+  // The painted ring's open centre spans ~84% of its width and ends ~74% down; fit that hole to the cliff foot.
+  const foamW = r * 2.32;
+  const foamH = foamW * 0.33;
+  const foamY = base - r * 0.02 - foamH * 0.74;
   const foamClip = `foam-${spot.key.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const chimney = art.smoke && at(art.smoke);
   // Up to three painted props, one per distinct interest kind.
@@ -109,8 +111,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
-      <image href={foamImg.src} x={-foamW / 2} y={base - foamH * 0.84} width={foamW} height={foamH} className={reduced ? "" : "is-ripple"} />
-      <g transform={`translate(0 ${depth + 10})`}><path d={blob(r * 1.32, seed + 0.31)} fill="none" stroke="#f7fbf8" strokeWidth="1.4" strokeOpacity="0.45" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-2s" }} /></g>
+      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" className={reduced ? "" : "is-ripple"} />
 
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
@@ -127,8 +128,8 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
         {children}
       </g>
       {/* the front of the foam laps over the foot of the cliff */}
-      <clipPath id={foamClip}><rect x={-foamW} y={base - r * 0.07} width={foamW * 2} height={foamH} /></clipPath>
-      <image href={foamImg.src} x={-foamW / 2} y={base - foamH * 0.84} width={foamW} height={foamH} clipPath={`url(#${foamClip})`} opacity="0.9" className={reduced ? "" : "is-ripple"} />
+      <clipPath id={foamClip}><rect x={-foamW} y={base - r * 0.05} width={foamW * 2} height={foamH} /></clipPath>
+      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" clipPath={`url(#${foamClip})`} opacity="0.9" className={reduced ? "" : "is-ripple"} />
       <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
     </g>
   );

@@ -242,9 +242,9 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </svg>
 
       {/* camera controls */}
-      <div className="pointer-events-auto absolute bottom-24 right-4 paper flex flex-col overflow-hidden rounded-2xl">
-        <button type="button" onClick={() => zoomBy(1.15)} className="px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
+      <div className="scene-ctl pointer-events-auto absolute bottom-24 right-4 h-auto flex-col gap-0 overflow-hidden">
+        <button type="button" onClick={() => zoomBy(1.15)} className="grid size-9 place-items-center text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="grid size-9 place-items-center border-t border-ui-muted/15 text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
       </div>
 
       {/* accessible list + details for the selected island */}

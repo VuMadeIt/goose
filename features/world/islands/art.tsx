@@ -80,9 +80,8 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const lantern = found ? at(LANTERN) : null;
   // Interests with a drawn prop show as objects; the rest share one signpost with stacked planks,
   // so labels never overlap each other or the neighbouring props.
-  const shown = spot.interests.slice(0, found ? 2 : 3);
-  // Every interest is a carved plank on one signpost (max two), so labels never overlap.
-  const signs = shown.slice(0, 2);
+  // Every interest is a one-word carved plank on one signpost (max two), so labels never overlap.
+  const signs = [...new Set(spot.interests.map(signWord).filter((w): w is string => !!w))].slice(0, 2);
 
   return (
     <g opacity={faint ? 0.72 : 1}>
@@ -121,6 +120,38 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
     </g>
   );
+}
+
+const SIGN_MAX = 11;
+/** Interests that read best as one particular word on a sign. */
+const SIGN_WORDS: Array<[RegExp, string]> = [
+  [/basket/, "basketball"],
+  [/film|photo/, "film"],
+  [/software|coding|programm/, "software"],
+  [/hackathon/, "hackathons"],
+  [/pitch/, "pitching"],
+  [/content|youtube|tiktok|vlog/, "content"],
+  [/board ?game/, "board games"],
+  [/indie game|video game/, "games"],
+  [/game design/, "game design"],
+  [/build|tinker|maker/, "building"],
+  [/startup|founder/, "startups"],
+  [/run/, "running"],
+  [/climb|boulder/, "climbing"],
+  [/music|band|song/, "music"],
+];
+const FILLER = new Set(["club", "clubs", "pickup", "projects", "project", "creation", "competitions", "competition", "weird", "things", "stuff", "the", "and", "of", "a", "little"]);
+
+/** One short word for a sign; null when the interest has no short form (it is left off the sign). */
+export function signWord(label: string): string | null {
+  const t = label.trim().toLowerCase();
+  if (!t) return null;
+  const mapped = SIGN_WORDS.find(([re]) => re.test(t))?.[1];
+  if (mapped) return mapped;
+  if (t.length <= SIGN_MAX) return t;
+  const words = t.split(/\s+/).filter((w) => !FILLER.has(w));
+  const pick = words.at(-1);
+  return pick && pick.length <= SIGN_MAX ? pick : null;
 }
 
 /** Splits a label into at most two short lines (word-wrapped, ellipsis if it still doesn't fit). */

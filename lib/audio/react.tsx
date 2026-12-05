@@ -44,7 +44,7 @@ export function SoundToggle({ className = "" }: { className?: string }) {
           m.setAmbience(true);
         } else m.setMuted(!muted);
       }}
-      className={`grid size-9 place-items-center rounded-full bg-white/70 text-ui-ink shadow-sm backdrop-blur-sm transition hover:bg-white ${className}`}
+      className={`scene-ctl w-9 justify-center transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water ${className}`}
     >
       <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M4 9.5h3l4.5-4v13L7 14.5H4z" />

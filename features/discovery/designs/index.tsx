@@ -3,10 +3,10 @@
 import { routeLabel, type RunView, type IslandState } from "@/features/discovery/state";
 import { JourneyGraph } from "@/features/network/JourneyGraph";
 import seaStill from "@/assets/world/sea-still.webp";
-import isleMe from "@/assets/world/islands/side-me.webp";
-import isle1 from "@/assets/world/islands/friend-1.webp";
-import isle2 from "@/assets/world/islands/friend-2.webp";
-import isle3 from "@/assets/world/islands/friend-4.webp";
+import isleMe from "@/assets/world/islands/far-1.webp";
+import isle1 from "@/assets/world/islands/far-2.webp";
+import isle2 from "@/assets/world/islands/far-3.webp";
+import isle3 from "@/assets/world/islands/far-4.webp";
 import boardImg from "@/assets/world/islands/board.webp";
 
 const ISLES = [isle1, isle2, isle3];

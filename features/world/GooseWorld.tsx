@@ -239,7 +239,7 @@ function PeekButton({ onClick, label, icon }: { onClick: () => void; label: stri
     <button
       type="button"
       onClick={onClick}
-      className="paper-btn paper-btn-cream pointer-events-auto px-3 py-1.5 text-xs"
+      className="scene-ctl pointer-events-auto px-3 font-medium transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water"
     >
       {icon === "islands" ? (
         <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>

@@ -122,8 +122,9 @@ function Workspace({ session }: { session: SessionInfo }) {
   };
 
   const devSwitcher = session.devMode ? (
-    <label className="paper-flat flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-ui-ink">
-      <span className="rounded-full bg-lavender-haze/50 px-2 py-0.5">Dev · fixture people</span>
+    <label className="scene-ctl pl-3 pr-2">
+      <span className="scene-ctl-label">Dev</span>
+      <span className="scene-ctl-rule" aria-hidden />
       <select
         value={actor.profileId}
         onChange={async (e) => {

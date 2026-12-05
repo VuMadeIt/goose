@@ -4,11 +4,10 @@
  * hazy research islands, teal water with a reflection strip, a grassy shore, dock and reeds.
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
-import far1 from "@/assets/world/islands/friend-2.webp";
-import far2 from "@/assets/world/islands/friend-1.webp";
-import far3 from "@/assets/world/islands/friend-4.webp";
+import far1 from "@/assets/world/islands/far-4.webp";
+import far2 from "@/assets/world/islands/far-1.webp";
 
-const FAR_ISLANDS = [far1, far2, far3];
+const FAR_ISLANDS = [far1, far2];
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";

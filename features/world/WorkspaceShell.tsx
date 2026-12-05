@@ -87,8 +87,8 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
         >
           <header className="flex items-center justify-between px-4 pb-2 pt-4">
             <h2 className="font-display text-xl">{LABELS[active]}</h2>
-            <button type="button" onClick={() => select("home")} className="paper-btn paper-btn-cream px-2.5 py-1 text-xs">
-              Close
+            <button type="button" onClick={() => select("home")} aria-label="Close panel" className="grid size-8 place-items-center rounded-lg text-ui-muted transition hover:bg-goose-cream hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-deep-water">
+              <svg viewBox="0 0 16 16" className="size-4" aria-hidden><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
             </button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{panel}</div>

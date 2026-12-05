@@ -76,3 +76,43 @@ export function useDiscoveryRun() {
 
   return { view, error, start, cancel };
 }
+
+/**
+ * Read-only replay of a finished (or still running) run the signed-in sender owns, e.g. the
+ * search a sent bottle came from. Key the caller by runId so each run starts from a fresh view.
+ */
+export function useDiscoveryReplay(runId: string) {
+  const [view, setView] = useState<RunView>(initialRunView);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = encodeURIComponent(runId);
+    let finished = false;
+    const fetchResult = async () => {
+      const res = await fetch(`/api/discovery/${id}`).catch(() => null);
+      if (!res?.ok) {
+        setError("Couldn't load this search.");
+        return;
+      }
+      const result = (await res.json()) as DiscoveryView;
+      setView((v) => ({ ...v, result }));
+    };
+    const es = new EventSource(`/api/discovery/${id}/events`);
+    es.addEventListener("discovery", (msg) => {
+      const e = JSON.parse((msg as MessageEvent<string>).data) as DiscoveryEvent;
+      setView((v) => applyEvent(v, e));
+      if (e.type === "discovery.completed" || e.type === "discovery.cancelled") {
+        finished = true;
+        es.close();
+        void fetchResult();
+      }
+    });
+    // No replayable events (another instance, or history cleared): the stored result still draws the routes.
+    es.onerror = () => {
+      if (!finished && es.readyState === EventSource.CLOSED) void fetchResult();
+    };
+    return () => es.close();
+  }, [runId]);
+
+  return { view, error };
+}

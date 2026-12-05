@@ -31,7 +31,7 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
 2. A live HikerAPI run on the demo network, within the swarm caps, with a labeled cached fallback for a bad network on demo day (spec §12).
-3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell.
+3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell. **Lucas side done:** `<BottleJourney discoveryRunId={bottle.discoveryRunId} only={selectedCandidateRowIds} />` from `features/network/BottleJourney.tsx` (sender-only; preview at `/dev/discovery?run=<runId>`).
 
 **James (J1/J2)**
 1. Land #14 and #21 after review.

@@ -41,6 +41,14 @@ pnpm db:seed:fixtures
 - `GOOSE_SESSION_SECRET` (32+ chars) is required in production.
 - RLS: the proposed per-table policies are in `supabase/migrations/20261205050000_rls_policies.sql` (tested in `rls-draft.test.ts`), waiting for Wajeeh to turn into a migration.
 
+### Temporary quick login (demo only)
+
+Off unless `GOOSE_QUICK_LOGIN_KEY` (32+ random characters) is set. Then `/api/auth/quick-login?key=<key>&name=<name>` signs the browser in as a real profile with that display name (created on first use, the same one on every visit) and opens the app. A wrong key returns 404. The cookie is signed with the key, so **deleting or changing the variable signs everyone out at once**. Remove it before real users arrive: it bypasses email sign-in for anyone who has the link.
+
+**Join by invite (onboarding people in person):** in the Friends panel, **Show a join QR** makes a one-time link, `/join/<code>`. The person scans it, types their name, Instagram (handle or profile link), a line about themselves and what they're into, and taps **Join Goose**. They're signed in on that phone and friends with whoever showed the QR, so that person's friends can find them. One QR per person (**Next person: new QR**); codes expire after 7 days. No email step, so it's only on where quick login is (`GOOSE_QUICK_LOGIN_KEY`) or in dev, and every account needs an unused invite from someone already on Goose.
+
+**Demo auto-login:** also set `GOOSE_DEMO_AUTO_LOGIN=<name>` and anyone who opens the site without a session is signed in as that shared profile (the same account as `quick-login?name=<name>`). A quick-login cookie for another name, a real sign-in or a guest session still takes priority, so a second browser can be someone else. Everyone with the URL shares the account. Delete the variable to switch it off.
+
 ## Delivery, forwarding and messaging (J2)
 
 - `DeliveryService` (`server/delivery/service.ts`) implements the shared contract. Release calls `createDeliveries`: in-app delivery for opted-in profiles, otherwise one forward request per intermediary.
@@ -67,23 +75,31 @@ pnpm db:seed:fixtures
 
 ## Demo accounts
 
-All fixture people are demo data (`demo_*`, `is_fixture = true`, labeled "Fixture data" in the UI) and are never contacted.
+All fixture rows are `is_fixture = true` (labeled "Fixture data" in the UI) and are never contacted. **The people in bold and the sender and five friends are real**, with their consent (per Wajeeh, 2026-12-05). Their names and bios come only from their own public Instagram bios (fetched once with HikerAPI, 7 requests), what Wajeeh told us, or Stan's public blog (Ricky). The real-to-real links are real (Sunny and Angela: Oro; Jay and Ricky: Stan). Everyone else, including who the friends "know" and the Instagram accounts they "mutually follow", is invented demo data.
 
-**The demo network** (`shared/fixtures/demo-network.ts`) is what `/` runs on in dev: the test graph (`shared/fixtures/graph.ts`) plus about forty more people, so most everyday requests find someone two edges away ("a running buddy", "a startup cofounder", "someone into photography", "a short-form content creator"…). `shared/fixtures/demo-network.test.ts` checks twenty such requests. The sender has five friends; three of them also have a demo Instagram account with a few mutuals, so research and forwarding have someone to find.
+**The demo network** (`shared/fixtures/demo-network.ts`) is what `/` runs on in dev: the test graph (`shared/fixtures/graph.ts`) plus about forty more people, so most everyday requests find someone two edges away ("a running buddy", "a startup cofounder", "someone into photography", "a short-form content creator"…). `shared/fixtures/demo-network.test.ts` checks twenty such requests. The sender has five friends; three of them have their real Instagram account linked to a few invented demo mutuals, so research and forwarding have someone to find.
 
 | Id | Shown as | Role |
 |---|---|---|
-| `demo_sender` | Wajeeh A | You (dev sign-in default) |
-| `demo_friend_a` | James H | Friend: games. Reaches Ricky, Priya, Yuki (anime), Alex (chess), Ravi (esports), Ola (theatre), Sasha (coffee) |
-| `demo_friend_b` | Jay Chopra | Friend: code. Reaches Omar, Mei (web), Sean (security), Ana (mobile), Ivy (climate), Theo (music). Instagram `jay.ships.things` → `kai.makes.games`, `react.rowan` |
-| `demo_friend_c` | Maya L | Friend: creative. Reaches Aisha (short-form video), Leo (photography), Zara (fashion), Ben (film), Nadia (illustration), Isla (podcasts), Lucia (cooking), Noor (books), Ryan (guitar), Chloe. Instagram `maya.frames` → `dana.edits`, `35mm.oli`, `threads.by.tess`, `kofi.makes.beats` |
-| `demo_friend_d` | Daniel O | Friend: sports. Reaches Marcus (running), Chloe (climbing), Dev (basketball), Lina (yoga), Jordan (gym), Mateo (soccer), Grace (tennis), Kenji (cycling), Omari (volunteering), Jake (skate/snow), Karim (dance). Instagram `dan.runs.to` → `erin.runs.far`, `wall.rat.wes`, `nate.buckets`, `lu.plays.footy` |
-| `demo_friend_e` | Sofia R | Friend: startups. Reaches Ethan (founder), Rina (AI/ML), Samir (product/UX), Olivia (fintech), Tom (UI design), Amara (marketing), Felix (robotics), Hana (data), Elena (languages), Bea (pre-med). Instagram `sofia.builds` → `arjun.ships`, `june.designs.ux`, `ml.with.mo`, `fin.with.fatima` |
+| `demo_sender` | Wajeeh Alam | You (dev sign-in default). Real |
+| `demo_friend_a` | James Hong | Friend. Real. Reaches Rory P (indie games), Priya, Yuki (anime), Alex (chess), Ravi (esports), Ola (theatre), Sasha (coffee) |
+| `demo_friend_b` | Jay Chopra | Friend, works at Stan. Real (private Instagram, so no Instagram research through him). Reaches **Ricky Patel** (real, Stan), Omar, Mei (web), Sean (security), Ana (mobile), Ivy (climate), Theo (music) |
+| `demo_friend_c` | Sunny Wu | Friend, Oro. Real. Reaches **Angela** (real, Oro founder), Aisha (short-form video), Leo (photography), Zara (fashion), Ben (film), Nadia (illustration), Isla (podcasts), Lucia (cooking), Noor (books), Ryan (guitar), Chloe. Instagram `imsunnywu` → demo accounts `dana.edits`, `35mm.oli`, `threads.by.tess`, `kofi.makes.beats` |
+| `demo_friend_d` | Lucas Vu | Friend. Real. Reaches Marcus (running), Chloe (climbing), Dev (basketball), Lina (yoga), Jordan (gym), Mateo (soccer), Grace (tennis), Kenji (cycling), Omari (volunteering), Jake (skate/snow), Karim (dance). Instagram `bigmanvu` → demo accounts `erin.runs.far`, `wall.rat.wes`, `nate.buckets`, `lu.plays.footy` |
+| `demo_friend_e` | Fiona | Friend. Real. Reaches Ethan (founder), Rina (AI/ML), Samir (product/UX), Olivia (fintech), Tom (UI design), Amara (marketing), Felix (robotics), Hana (data), Elena (languages), Bea (pre-med). Instagram `fion3r` → demo accounts `arjun.ships`, `june.designs.ux`, `ml.with.mo`, `fin.with.fatima` |
+| `demo_real_angela`, `demo_real_ricky` | Angela, Ricky Patel | Real people two edges away: try "a founder who used to work at Shopify" or "someone building in public in the creator economy". With `GOOSE_RESEARCH_LINKS=1`, Research this match on Angela also reads the site her own Instagram bio links to (`DEMO_PUBLIC_LINKS`) |
 | `demo_unrelated`, `demo_blank`, `demo_blocked`, `demo_third_hop`, `demo_loner` | Hannah W, Sam T, Tyler B, Noah R, Ines M | Edge cases (no match, empty profile, blocked, third hop, no friends) |
 
 The dev switcher on `/` (top right) acts as the sender, any of the five friends (to pass a goose on), or a few recipients.
 
-**Swapping in real people:** nothing in the app depends on these rows. With Supabase set, real people sign up (email code → profile) and add each other by invite code; their profiles and friendships are what discovery reads. In production `is_fixture` rows are never read, so the demo network can stay seeded locally (`pnpm db:seed:fixtures`) without leaking into real runs. To change the in-memory demo, edit the lists in `demo-network.ts`; tests keep using `graph.ts`.
+**Swapping in real people:** nothing in the app depends on these rows. With Supabase set, real people sign up (email code → profile) and add each other by invite code; their profiles and friendships are what discovery reads. In production `is_fixture` rows are never read unless `GOOSE_DEMO_NETWORK=1` (below), so the demo network can stay seeded locally (`pnpm db:seed:fixtures`) without leaking into real runs. To change the in-memory demo, edit the lists in `demo-network.ts`; tests keep using `graph.ts`.
+
+**Hosted demo network:** to run the hosted site on the same demo people:
+
+1. Put the hosted values in `.env.hosted` (git-ignored): `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `GOOSE_QUICK_LOGIN_KEY`, exactly as the host has them.
+2. `pnpm db:seed:hosted-demo` shows what it would write; `pnpm db:seed:hosted-demo --apply` writes it. It only upserts: about 55 labeled demo people, their friendships, and the demo Instagram accounts and mutuals. Someone who already has a real profile with a demo name (e.g. the sender) keeps their row; an empty bio and interests are filled in. Nothing is deleted. To remove it later: delete `profiles` where `is_fixture` (friendships and identities cascade), and `external_profiles`/`social_edges` rows from the demo lists.
+3. On the host set `GOOSE_DEMO_NETWORK=1` (and `GOOSE_RESEARCH_LINKS=1` for Angela's linked page), then redeploy.
+4. Each session signs in by name: `/api/auth/quick-login?key=<key>&name=Sunny Wu`. Demo people's ids are the ones quick login gives their names, so this lands on the seeded Sunny. Searches show the "demo data" label, as in dev.
 
 The extended Instagram demo network for `/dev/discovery` (`server/providers/fixture-network.ts`) uses other invented handles such as `cleo.pixels` and `eli.robots`.
 
@@ -98,6 +114,8 @@ Rehearsed 2026-12-05 on `/` with three browser sessions: sender, Maya (intermedi
 5. **Sender's screen, no refresh:** the route turns to *replied*, the goose flies home with an envelope, and tapping it shows the route (You → Maya → them) and the reply, with **Open the chat**.
 
 **Research this match** is one Claude call (`GOOSE_WORKER_MODEL`) over what Goose reads for that one person: their match evidence, their Goose profile (Goose users), or their public bio and up to 12 recent posts through the provider (the labeled demo network in dev, HikerAPI when `HIKERAPI_ACCESS_KEY` is set) and, with `GOOSE_RESEARCH_LINKS=1`, the page they link to. Each step streams to the card as it runs. Without a model it falls back to a plain summary of the evidence and says so. The result (summary only, never raw posts) is kept in server memory for that sender (up to 6 hours, while the search is still around) and shows again by itself when the card is reopened, at no cost. Fresh looks are limited per sender per hour: `GOOSE_RESEARCH_PER_HOUR`, default 60.
+
+**HikerAPI credits:** with Supabase and `HIKERAPI_ACCESS_KEY` set, searches read live Instagram, and each provider request is one credit. A search stops at `GOOSE_PROVIDER_REQUESTS_PER_RUN` requests (default 20, hard cap 500) and shows what it verified so far. Research this match uses 2 per person outside Goose (profile and one page of posts) and nothing for a saved look. Without Supabase, dev never calls HikerAPI.
 
 **Demo timing:** `GOOSE_DISCOVERY_DEADLINE_MS=25000` makes a search that needs the research swarm stop after 25 s and show what it verified so far. It can only lower the 60 s cap.
 

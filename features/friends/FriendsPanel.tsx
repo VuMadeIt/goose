@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/features/onboarding/api";
+import { QrCode } from "@/features/invite/ShareInvite";
 
 type Item = { friendshipId: string; profileId: string; displayName: string; since: string | null };
 type List = { friends: Item[]; incoming: Item[]; outgoing: Item[] };
@@ -13,6 +14,7 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const [list, setList] = useState<List | null>(null);
   const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
   const [code, setCode] = useState("");
+  const [joinLink, setJoinLink] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -39,6 +41,17 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
     }
   }
 
+  /** A one-time join link (and QR) for someone not on Goose yet: they join and become your friend. */
+  async function inviteNew() {
+    setNote(null);
+    try {
+      const r = await api<{ code: string }>("/api/friendships/invites", { method: "POST", body: {} });
+      setJoinLink(`${window.location.origin}/join/${r.code}`);
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "Couldn't make an invite");
+    }
+  }
+
   return (
     <section aria-label="Friends" className="space-y-4 text-sm">
       {list && list.incoming.length > 0 && (
@@ -61,6 +74,19 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         {list?.friends.length === 0 && <p className="text-ui-muted">No friends yet. Share your code with someone you know.</p>}
         <ul className="space-y-1">{list?.friends.map((f) => <li key={f.friendshipId}>{f.displayName}</li>)}</ul>
         {list && list.outgoing.length > 0 && <p className="text-xs text-ui-muted">Waiting on: {list.outgoing.map((f) => f.displayName).join(", ")}</p>}
+      </div>
+      <div className="paper space-y-2 rounded-xl p-3">
+        <h3 className="font-display text-base">Invite someone new</h3>
+        <p className="text-ui-muted">They scan it, add their name, Instagram and a line about themselves, and you&apos;re friends. One QR per person.</p>
+        {joinLink && (
+          <div className="space-y-1">
+            <QrCode value={joinLink} caption="Scan with a phone camera to join Goose." />
+            <p className="flex items-center justify-center gap-2 text-xs">
+              <button onClick={() => navigator.clipboard?.writeText(joinLink)} className="underline">Copy link</button>
+            </p>
+          </div>
+        )}
+        <button onClick={inviteNew} className="paper-btn paper-btn-teal px-3.5 py-1.5">{joinLink ? "Next person: new QR" : "Show a join QR"}</button>
       </div>
       <div className="paper space-y-2 rounded-xl p-3">
         <h3 className="font-display text-base">Confirm someone you know</h3>

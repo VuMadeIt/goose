@@ -59,6 +59,13 @@ export async function POST(req: Request) {
         const p = await repos.profiles.get(profileId);
         return p ? { bio: p.bio, interests: p.interests } : null;
       },
+      linkForProfile: async (profileId) => {
+        const handle = (await repos.profiles.get(profileId))?.instagramHandle;
+        if (!handle || !rt.provider) return null;
+        // Demo network: the link from their real bio. Live: one provider lookup of their public profile.
+        if (rt.provider.isFixture) return (await import("@/shared/fixtures/demo-network")).DEMO_PUBLIC_LINKS[handle] ?? null;
+        return (await rt.provider.resolveProfile(handle)).externalUrl;
+      },
       nameOf: async (profileId) => (await repos.profiles.get(profileId))?.displayName.split(/\s+/)[0] ?? null,
       onStep,
     });

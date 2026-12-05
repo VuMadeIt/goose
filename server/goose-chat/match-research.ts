@@ -52,6 +52,8 @@ export type MatchResearchDeps = {
   fetchLink: ((url: string) => Promise<LinkedPage>) | null;
   /** Goose profile (bio + interests the person shared on Goose). */
   gooseProfile: (profileId: string) => Promise<{ bio: string; interests: string[] } | null>;
+  /** The page a Goose user's own public Instagram bio links to, if any (only asked when fetchLink is set). */
+  linkForProfile?: (profileId: string) => Promise<string | null>;
   client?: Anthropic | null;
   model?: string;
   /** First name of a Goose profile (the route's friend). */
@@ -100,6 +102,18 @@ export async function researchMatch(
     step("evidence", `Went over why they matched (${c.evidence.length} piece${c.evidence.length === 1 ? "" : "s"} of evidence)`, "done");
   }
 
+  // The one page the person themselves links to from their public bio (opt-in, SSRF-guarded).
+  const readLinkedPage = async (url: string) => {
+    if (!deps.fetchLink) return;
+    step("linked_page", "Reading the page their bio links to", "started");
+    const page = await deps.fetchLink(url).catch(() => null);
+    if (page) {
+      material.push(`Their linked page${page.title ? ` "${clip(page.title, 80)}"` : ""}: ${scrub(page.text, 1500)}`);
+      sources.push({ kind: "linked_page", count: 1 });
+      step("linked_page", "Read the page their bio links to", "done");
+    } else step("linked_page", "Couldn't read the page their bio links to", "skipped");
+  };
+
   const providerName = c.ref.kind === "external" ? (deps.provider?.name ?? null) : null;
   const demo = deps.provider?.isFixture ? " (demo data)" : "";
   if (c.ref.kind === "profile") {
@@ -110,6 +124,10 @@ export async function researchMatch(
       sources.push({ kind: "goose_profile", count: 1 });
       step("goose_profile", "Read their Goose profile: bio and shared interests", "done");
     } else step("goose_profile", "Their Goose profile wasn't available", "skipped");
+    if (deps.fetchLink && deps.linkForProfile) {
+      const url = await deps.linkForProfile(c.ref.profileId).catch(() => null);
+      if (url) await readLinkedPage(url);
+    }
   } else if (deps.provider) {
     const id = c.ref.externalId;
     step("public_bio", `Reading their public Instagram bio${demo}`, "started");
@@ -131,15 +149,7 @@ export async function researchMatch(
         sources.push({ kind: "recent_posts", count: captions.length });
         step("recent_posts", `Read ${captions.length} recent public post${captions.length === 1 ? "" : "s"}${demo}`, "done");
       } else step("recent_posts", "No recent public posts to read", "skipped");
-      if (profile.externalUrl && deps.fetchLink) {
-        step("linked_page", "Reading the page their bio links to", "started");
-        const page = await deps.fetchLink(profile.externalUrl).catch(() => null);
-        if (page) {
-          material.push(`Their linked page${page.title ? ` "${clip(page.title, 80)}"` : ""}: ${scrub(page.text, 1500)}`);
-          sources.push({ kind: "linked_page", count: 1 });
-          step("linked_page", "Read the page their bio links to", "done");
-        } else step("linked_page", "Couldn't read the page their bio links to", "skipped");
-      }
+      if (profile.externalUrl) await readLinkedPage(profile.externalUrl);
     } else {
       limitations.push("Couldn't reach their public profile right now.");
       step("public_bio", "Couldn't reach their public profile right now", "skipped");

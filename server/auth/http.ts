@@ -85,8 +85,13 @@ export async function setDevActorCookie(profileId: string | null) {
   else jar.delete(COOKIE.dev);
 }
 
+export async function setQuickCookie(value: string, expires: Date) {
+  (await cookies()).set(COOKIE.quick, value, { ...cookieBase(), expires });
+}
+
 export async function clearSessionCookies() {
   const jar = await cookies();
   jar.delete(COOKIE.guest);
   jar.delete(COOKIE.dev);
+  jar.delete(COOKIE.quick);
 }

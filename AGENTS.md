@@ -28,10 +28,18 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 
 **Demo polish 2026-12-05 (lane/w2-demo-polish):** tested on `/` with three sessions (sender, Maya, a guest on a phone-sized screen). After release the Sent panel opens and says per route what happens next. Maya's invitation has Copy message + link, Copy link and a QR code, and stays in her inbox under "Invitations you passed on". Research this match streams its real steps and keeps its summary in memory, so reopening shows it again for free (limits and demo deadline: README "Running the demo"). The guest's reply reaches the sender live: the goose comes home, the reveal shows You → Maya → them, and the chat opens. Demo-day LAN steps are in README "Running the demo". This touched J2 files (James, please pull): `RouteStatus.target` in `server/delivery/service.ts` (the name the sender already saw; an intermediary's own pick stays private), and `features/inbox/Inbox.tsx`, `features/invite/ForwardCard.tsx`/`ForwardPage.tsx`, new `features/invite/ShareInvite.tsx`.
 
+**Real people 2026-12-05:** in the dev demo network the sender (Wajeeh Alam), the five friends (James Hong, Jay Chopra, Sunny Wu, Lucas Vu, Fiona) and Angela and Ricky Patel are real people, with their consent. Their info comes only from their own public Instagram bios, what Wajeeh said, or Stan's blog; see README "Demo accounts". Their crowds stay invented and labeled. Tests still use `graph.ts` (unchanged). The HikerAPI key is in `.env.local` (100 credits, 7 used); dev without Supabase still never calls it.
+
+**Join by invite 2026-12-05 (lane/w2-join-by-invite):** Friends panel → **Show a join QR** → `/join/<code>`: name, Instagram, a line about you, interests → signed in (quick-login cookie) and friends with the inviter. Only where quick login is on, or in dev; one unused invite per account. This touched J1 files (James, please pull): `server/auth/join.ts`, `app/api/auth/join/`, `features/onboarding/JoinForm.tsx`, `FriendshipService.peekInvite`, `features/friends/FriendsPanel.tsx`; and J2's `ShareInvite.tsx` now exports `QrCode`.
+
+**Hosted demo network 2026-12-05 (lane/w2-hosted-demo-network):** production can run on the same labeled demo network as dev: `GOOSE_DEMO_NETWORK=1` on the host, plus `pnpm db:seed:hosted-demo --apply` once against the hosted Supabase. Each demo person's profile id is the one quick login gives their name, so `quick-login?name=Sunny Wu` drives Sunny. This touched L1 (`server/discovery/local/runtime.ts`: the flag and `demoNetworkProvider()`).
+
+**Hosted bottles 2026-12-05 (lane/w2-hosted-bottles):** the Render site (goose-5fsb.onrender.com) answered 503 on every bottle route because production had no bottle wiring. Production now runs the real `RealBottleService` on Postgres (`PgBottleRepo`, J2's Postgres delivery store), and release is checked only against the sender's own real discovery run. Still 503 if storage isn't Postgres.
+
 **Wajeeh (W1/W2)**
 1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
 2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).
-3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then real accounts for the three demo sessions. **Decided 2026-12-05: the hosted demo uses real accounts.** Production keeps ignoring `is_fixture` rows; the demo network stays dev-only.
+3. Deploy, if the demo runs hosted rather than on a laptop: a Supabase project with the migrations applied and email OTP on, the env vars in "Commands" set on the host (`GOOSE_SESSION_SECRET`, `NEXT_PUBLIC_APP_URL` = the public URL), then the demo network (below). **Changed 2026-12-05 (Wajeeh): the hosted demo runs on the labeled demo network.** With `GOOSE_DEMO_NETWORK=1` production reads `is_fixture` rows and researches the demo Instagram side with the labeled fixture provider (never HikerAPI); results stay labeled "demo data". Load it with `pnpm db:seed:hosted-demo --apply` (README "Hosted demo network"). Without the flag production still ignores `is_fixture` rows.
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
@@ -41,7 +49,7 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 **James (J1/J2)**
 1. A guest who replies by invite shows in the sender's inbox as "Someone your goose reached". The sender already saw their public @handle when releasing. Decide with Wajeeh whether the chat title shows it (AGENTS privacy rule: the sender sees who Goose found for them).
 2. An in-app recipient's lake gives no sign a letter arrived; only the inbox badge does. Envelope reveal (spec §6): their goose should bring it.
-3. Real demo accounts (the hosted demo uses real accounts, not demo people) for the sender, intermediary and recipient sessions, listed in README "Demo accounts". Dev demo people are already there.
+3. Done differently: the hosted demo uses the seeded demo network, and each session signs in by name with quick login (README "Hosted demo network").
 
 ## How to work
 

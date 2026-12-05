@@ -117,7 +117,7 @@ export function ShareInvite({ invite, option, showLabel = true }: { invite: Save
   );
 }
 
-function QrCode({ value }: { value: string }) {
+export function QrCode({ value, caption = "Scan with a phone camera to open the invitation." }: { value: string; caption?: string }) {
   const modules = useMemo(() => {
     try {
       return encodeQr(value);
@@ -136,7 +136,7 @@ function QrCode({ value }: { value: string }) {
         <rect width="100%" height="100%" fill="#fff" />
         <path d={d} fill="#2b2733" />
       </svg>
-      <p className="text-center text-xs text-ui-muted">Scan with a phone camera to open the invitation.</p>
+      <p className="text-center text-xs text-ui-muted">{caption}</p>
       {isLoopback(value) && (
         <p role="alert" className="max-w-xs text-center text-xs text-red-800">
           This link points at {new URL(value).host}, which a phone can&apos;t reach. Open Goose at this computer&apos;s network address (for example http://192.168.x.x:3000) or set NEXT_PUBLIC_APP_URL.

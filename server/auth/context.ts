@@ -3,7 +3,7 @@
  *
  * Storage (see `storageMode`):
  *   - postgres: when NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set. Repositories
- *     call the server-only RPCs drafted in server/auth/repo-rpc.draft.sql.
+ *     call the server-only RPCs drafted in supabase/migrations/20261205030000_auth_profile_repo_rpc.sql.
  *   - memory: dev and tests only, seeded in dev with the labeled synthetic fixture graph
  *     (`is_fixture`) so /dev/messaging works. GOOSE_STORAGE=memory forces it in dev.
  * Production refuses to start on in-memory storage.

@@ -1,6 +1,6 @@
 /**
  * Contract tests for the J1 repositories: the same cases run against the in-memory repos and
- * the Postgres repos (PGlite with all migrations + server/auth/repo-rpc.draft.sql).
+ * the Postgres repos (PGlite with all migrations + supabase/migrations/20261205030000_auth_profile_repo_rpc.sql).
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Profile } from "@/shared/contracts";

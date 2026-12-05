@@ -2,7 +2,7 @@
  * Composition root for J2 (delivery + messaging), layered on the J1 auth context so both
  * share one event bus and the same profile/friendship/block repositories.
  * Storage follows the auth context: Postgres (PgDeliveryStore over the RPCs drafted in
- * server/delivery/store-rpc.draft.sql, bottles read through W2's PgBottleRepo) or, in dev and
+ * supabase/migrations/20261205040000_delivery_store_rpc.sql, bottles read through W2's PgBottleRepo) or, in dev and
  * tests only, in-memory.
  */
 import { getAuthContext, type AuthContext } from "@/server/auth/context";

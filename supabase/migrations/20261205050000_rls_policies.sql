@@ -1,4 +1,6 @@
--- DRAFT (J1 → Wajeeh): per-table RLS policies. Not a migration; Wajeeh orders and applies it.
+-- Per-table RLS policies (J1, promoted from server/auth/rls-policies.draft.sql by Wajeeh).
+-- Defence in depth for direct client reads and Realtime; the server uses the service role.
+-- Owner of record: Wajeeh (migrations). Do not edit once applied; add a new migration.
 -- Tested against the init migration in server/auth/rls-draft.test.ts (PGlite).
 --
 -- Model: the Next.js server uses the service role for every write and for anything that

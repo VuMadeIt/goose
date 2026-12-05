@@ -1,6 +1,6 @@
 /**
- * Test-only: in-process Postgres (PGlite) with every migration applied, then the J1/J2 RPC
- * drafts, plus an `rpc` shim that behaves like supabase-js (named arguments, rows back,
+ * Test-only: in-process Postgres (PGlite) with every migration applied (the J1/J2 RPCs are
+ * migrations 20261205030000/040000), plus an `rpc` shim that behaves like supabase-js (named arguments, rows back,
  * SQLSTATE in `error.code`). Never imported by app code.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -9,7 +9,8 @@ import { join } from "node:path";
 import type { Rpc } from "./pg";
 
 const root = join(__dirname, "..", "..");
-export const RPC_DRAFTS = ["server/auth/repo-rpc.draft.sql", "server/delivery/store-rpc.draft.sql"];
+/** The drafts are now migrations; kept empty so callers that import it keep working. */
+export const RPC_DRAFTS: string[] = [];
 
 export async function createTestDb() {
   const db = new PGlite();

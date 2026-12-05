@@ -1,6 +1,6 @@
 /**
  * Postgres implementations of the J1 repositories, over the RPCs in
- * server/auth/repo-rpc.draft.sql. Same interfaces and semantics as the in-memory repos
+ * supabase/migrations/20261205030000_auth_profile_repo_rpc.sql. Same interfaces and semantics as the in-memory repos
  * (the shared contract tests in pg-repo.test.ts run against both).
  */
 import type { Friendship, Profile } from "@/shared/contracts";

@@ -5,10 +5,12 @@ import type { GooseEvent } from "@/shared/contracts";
 /**
  * Subscribes to my scoped events over SSE (/api/deliveries/events). If the stream fails,
  * falls back to calling `onEvent(null)` on a polling interval so views can refetch.
+ * While live it still calls `onEvent(null)` every `backstopMs`: the event bus is per server
+ * process, so with several instances an open stream can miss an event published elsewhere.
  * Events are de-duplicated by id, so a reconnect never replays an arrival twice.
  */
-export function useGooseEvents(onEvent: (e: GooseEvent | null) => void, opts: { enabled?: boolean; pollMs?: number; identity?: string | null } = {}) {
-  const { enabled = true, pollMs = 8000, identity = null } = opts;
+export function useGooseEvents(onEvent: (e: GooseEvent | null) => void, opts: { enabled?: boolean; pollMs?: number; backstopMs?: number; identity?: string | null } = {}) {
+  const { enabled = true, pollMs = 8000, backstopMs = 30_000, identity = null } = opts;
   const cb = useRef(onEvent);
   useEffect(() => {
     cb.current = onEvent;
@@ -30,6 +32,9 @@ export function useGooseEvents(onEvent: (e: GooseEvent | null) => void, opts: { 
         if (poll) clearInterval(poll);
       };
     }
+    const backstop = setInterval(() => {
+      if (!poll) cb.current(null);
+    }, backstopMs);
     const es = new EventSource("/api/deliveries/events");
     es.addEventListener("open", () => {
       setMode("live");
@@ -49,10 +54,11 @@ export function useGooseEvents(onEvent: (e: GooseEvent | null) => void, opts: { 
     });
     return () => {
       es.close();
+      clearInterval(backstop);
       if (poll) clearInterval(poll);
     };
     // Reconnect when the signed-in identity changes (the stream is scoped by session cookie).
-  }, [enabled, pollMs, identity]);
+  }, [enabled, pollMs, backstopMs, identity]);
 
   return mode;
 }

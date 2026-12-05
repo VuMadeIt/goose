@@ -221,7 +221,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             <g
               key={s.key}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
-              className="cursor-pointer"
+              className="is-hover cursor-pointer"
               onClick={() => {
                 if (justDragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));

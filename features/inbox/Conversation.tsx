@@ -121,7 +121,7 @@ export function Conversation({
           const me = m.sender.id === mine;
           return (
             <li key={m.id} className={`flex items-end gap-2 ${me ? "justify-end" : "justify-start"}`}>
-              {!me && <GooseAvatar name={m.sender.id} />}
+              {!me && <GooseAvatar name={title} />}
               <div className={`max-w-[78%] rounded-[1.25rem] px-4 py-2.5 ${me ? "rounded-br-sm bg-[#3e7176] text-goose-cream" : "paper-flat rounded-bl-sm text-ui-ink"}`}>
                 <p className="whitespace-pre-wrap break-words font-display text-base leading-snug">{m.body}</p>
                 <p className={`mt-0.5 text-[10px] ${me ? "text-white/70" : "text-ui-muted"}`}><time dateTime={m.createdAt}>{time(m.createdAt)}</time></p>

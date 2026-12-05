@@ -580,6 +580,8 @@ export const ISLAND_CSS = `
 @keyframes is-flap { from { transform: scaleX(1); } to { transform: scaleX(.35); } }
 .is-reveal { animation: is-reveal 1.6s ease-out 1 both; }
 @keyframes is-reveal { from { opacity: 0; } to { opacity: 1; } }
+.is-hover > g { transition: transform .35s cubic-bezier(.2,.8,.3,1.3), filter .35s ease; }
+.is-hover:hover > g { transform: translateY(-5px); filter: brightness(1.05) saturate(1.06); }
 .is-float { animation: is-float 4.6s ease-in-out infinite; }
 @keyframes is-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(1.6px) rotate(-0.6deg); } }
 .is-lap { animation: is-lap 6s ease-out infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }

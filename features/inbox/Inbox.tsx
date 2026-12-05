@@ -8,6 +8,7 @@ import type { ConversationSummary } from "@/server/messaging/service";
 import type { IncomingLetter } from "@/server/delivery/service";
 import { Conversation } from "./Conversation";
 import { useGooseEvents } from "./useGooseEvents";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 
 /**
  * Inbox panel (J2): forward requests to act on, letters waiting for a reply, and conversations.
@@ -99,15 +100,16 @@ export function Inbox({ session, onArrival, openRequest }: {
         {!conversations && <p className="text-ui-muted">Loading…</p>}
         {conversations?.length === 0 && <p className="text-ui-muted">No conversations yet. When someone replies to your goose, it shows up here.</p>}
         <ul className="space-y-2">
-          {conversations?.map((c) => (
-            <li key={c.id}>
-              <button onClick={() => setOpen(c.id)} className="painted flex w-full items-start gap-2 px-3 py-2.5 text-left transition hover:-translate-y-px">
+          {conversations?.map((c, i) => (
+            <li key={c.id} className="rise-in" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+              <button onClick={() => setOpen(c.id)} className="painted group flex w-full items-center gap-3 px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 active:translate-y-0">
+                <span className="transition-transform duration-200 group-hover:-rotate-6"><GooseAvatar name={c.title} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate ${c.unread ? "font-semibold" : ""}`}>{c.title}</span>
+                  <span className={`block truncate font-display text-base ${c.unread ? "font-semibold" : ""}`}>{c.title}</span>
                   <span className="block truncate text-xs text-ui-muted">{c.lastMessage?.body ?? ""}</span>
                   {c.bottleBody && <span className="block truncate text-[11px] italic text-ui-muted/80">From your goose: “{c.bottleBody}”</span>}
                 </span>
-                {c.unread > 0 && <span className="rounded-full bg-goose-bill px-1.5 text-xs text-white" aria-label={`${c.unread} unread`}>{c.unread}</span>}
+                {c.unread > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-goose-bill px-1.5 text-xs font-semibold text-white ring-2 ring-[#fbf6ec]" aria-label={`${c.unread} unread`}>{c.unread}</span>}
               </button>
             </li>
           ))}

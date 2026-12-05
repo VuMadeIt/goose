@@ -114,6 +114,14 @@ export class FriendshipService {
     return { code, expiresAt };
   }
 
+  /** Who an unused, unexpired invite code is from, without using it (the join page shows it). */
+  async peekInvite(code: string): Promise<{ inviterName: string } | null> {
+    const inv = await this.deps.invites.findByCodeHash(hashToken(code.trim()));
+    if (!inv || inv.redeemedBy || this.now() >= new Date(inv.expiresAt)) return null;
+    const inviter = await this.deps.profiles.get(inv.inviterId);
+    return inviter ? { inviterName: inviter.displayName } : null;
+  }
+
   async redeemInvite(actor: Actor, code: string): Promise<{ friendship: Friendship; inviterName: string }> {
     const me = requireProfile(actor);
     const inv = await this.deps.invites.findByCodeHash(hashToken(code.trim()));

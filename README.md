@@ -45,6 +45,8 @@ pnpm db:seed:fixtures
 
 Off unless `GOOSE_QUICK_LOGIN_KEY` (32+ random characters) is set. Then `/api/auth/quick-login?key=<key>&name=<name>` signs the browser in as a real profile with that display name (created on first use, the same one on every visit) and opens the app. A wrong key returns 404. The cookie is signed with the key, so **deleting or changing the variable signs everyone out at once**. Remove it before real users arrive: it bypasses email sign-in for anyone who has the link.
 
+**Join by invite (onboarding people in person):** in the Friends panel, **Show a join QR** makes a one-time link, `/join/<code>`. The person scans it, types their name, Instagram (handle or profile link), a line about themselves and what they're into, and taps **Join Goose**. They're signed in on that phone and friends with whoever showed the QR, so that person's friends can find them. One QR per person (**Next person: new QR**); codes expire after 7 days. No email step, so it's only on where quick login is (`GOOSE_QUICK_LOGIN_KEY`) or in dev, and every account needs an unused invite from someone already on Goose.
+
 **Demo auto-login:** also set `GOOSE_DEMO_AUTO_LOGIN=<name>` and anyone who opens the site without a session is signed in as that shared profile (the same account as `quick-login?name=<name>`). A quick-login cookie for another name, a real sign-in or a guest session still takes priority, so a second browser can be someone else. Everyone with the URL shares the account. Delete the variable to switch it off.
 
 ## Delivery, forwarding and messaging (J2)

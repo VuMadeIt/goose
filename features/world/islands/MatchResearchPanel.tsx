@@ -43,7 +43,7 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
   if (state.status === "idle" || state.status === "error")
     return (
       <div className="mt-3">
-        <button type="button" onClick={run} className="w-full rounded-full bg-deep-water px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-deep-water/90">
+        <button type="button" onClick={run} className="paper-btn paper-btn-teal w-full px-3 py-1.5 text-sm">
           Research this match
         </button>
         {state.message && <p role="alert" className="mt-1.5 text-xs text-ui-ink">{state.message}</p>}

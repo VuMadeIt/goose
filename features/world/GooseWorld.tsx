@@ -109,7 +109,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
-            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center text-[clamp(2rem,5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-white [text-shadow:0_2px_18px_rgba(90,60,90,0.45),0_1px_2px_rgba(90,60,90,0.35)]"
+            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_2px_18px_rgba(90,60,90,0.45),0_1px_2px_rgba(90,60,90,0.35)]"
           >
             Good people are closer
             <br />
@@ -149,7 +149,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             <button
               type="button"
               onClick={openEnvelope}
-              className="pointer-events-auto flex items-center gap-3 rounded-[1.25rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 py-2.5 pl-3 pr-4 text-left text-ui-ink shadow-[0_14px_40px_-10px_rgba(60,40,70,0.5)] backdrop-blur-md transition hover:brightness-105"
+              className="paper pointer-events-auto flex items-center gap-3 rounded-[1.25rem] py-2.5 pl-3 pr-4 text-left text-ui-ink transition hover:-translate-y-px"
             >
               <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-[#ffe7cf]">
                 <svg viewBox="0 0 24 24" className="size-6">
@@ -175,7 +175,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           </div>
         )}
         {phase === "searching" && (
-          <p className="mx-auto rounded-full bg-[#fffaf2]/85 px-4 py-1.5 text-sm font-medium text-ui-ink shadow-md backdrop-blur-sm" role="status">
+          <p className="paper mx-auto rounded-full px-4 py-1.5 text-sm font-medium text-ui-ink" role="status">
             Goose is asking around your friends&apos; islands…
           </p>
         )}
@@ -203,7 +203,7 @@ function PeekButton({ onClick, label, icon }: { onClick: () => void; label: stri
     <button
       type="button"
       onClick={onClick}
-      className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/70 bg-[#fffaf2]/80 px-3 py-1.5 text-xs font-medium text-ui-ink shadow-sm backdrop-blur-sm transition hover:bg-white"
+      className="paper-btn paper-btn-cream pointer-events-auto px-3 py-1.5 text-xs"
     >
       {icon === "islands" ? (
         <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>

@@ -7,7 +7,9 @@
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
-import { Cloud, NATURE_CSS, NatureDefs, Sun, Tree as NatureTree } from "./art/nature";
+import lakeAnimated from "@/assets/world/lake-anim.webp";
+import lakeStill from "@/assets/world/lake-still.webp";
+import { NATURE_CSS, NatureDefs } from "./art/nature";
 import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
@@ -87,9 +89,6 @@ const HONKS = ["Honk!", "Honk honk!", "Hm?", "Honk."];
 export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const viewBox = useViewBox(svgRef);
-  // On narrow screens the frame follows the dock, so the sun moves in to stay on screen.
-  const [vbX, , vbW] = viewBox.split(" ").map(Number);
-  const sunX = Math.min(1080, Math.round(vbX! + vbW! * 0.78));
   const gooseRef = useRef<SVGGElement>(null);
   const pos = useRef<Spot>(SPOTS.dock);
   const [facing, setFacing] = useState<1 | -1>(1);
@@ -249,82 +248,32 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       aria-label="A quiet lake at sunset with a goose by a little dock"
     >
       <defs>
-        <linearGradient id="lk-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a9a3c9" />
-          <stop offset="0.38" stopColor="var(--lavender-haze)" />
-          <stop offset="0.72" stopColor="var(--dusty-rose)" />
-          <stop offset="1" stopColor="var(--sunset-apricot)" />
-        </linearGradient>
-        <linearGradient id="lk-water" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c9b7bf" />
-          <stop offset="0.08" stopColor="#9fb7bb" />
-          <stop offset="0.35" stopColor="var(--water-teal)" />
-          <stop offset="1" stopColor="var(--deep-water)" />
-        </linearGradient>
-        <radialGradient id="lk-bloom">
-          <stop offset="0" stopColor="#fff3e2" stopOpacity="0.95" />
-          <stop offset="0.25" stopColor="var(--sunset-apricot)" stopOpacity="0.6" />
-          <stop offset="1" stopColor="var(--sunset-apricot)" stopOpacity="0" />
-        </radialGradient>
         <radialGradient id="lk-glow">
           <stop offset="0" stopColor="#ffe2c4" stopOpacity="0.95" />
           <stop offset="1" stopColor="#ffe2c4" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="lk-haze" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--lavender-haze)" stopOpacity="0" />
-          <stop offset="1" stopColor="#efd3c8" stopOpacity="0.7" />
-        </linearGradient>
-        <linearGradient id="lk-shore" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--sage-grass)" />
-          <stop offset="1" stopColor="var(--moss-accent)" />
-        </linearGradient>
       </defs>
       <NatureDefs />
       <style>{SCENE_CSS + AMBIENCE_CSS + NATURE_CSS}</style>
 
       <g aria-hidden="true">
-        {/* sky, sun, clouds */}
-        <rect width="1600" height="500" fill="url(#lk-sky)" />
-        <g transform={`translate(${sunX} 452)`}>
-          <Sun r={54} reduced={reduced} />
-        </g>
-        {/* far-off clouds, faded for depth */}
-        <g className="lk-drift" opacity="0.45">
-          <g transform="translate(420 236)">
-            <Cloud w={130} seed={0.83} />
-          </g>
-          <g transform="translate(1330 300)">
-            <Cloud w={100} seed={0.41} />
-          </g>
-        </g>
+        {/* painted watercolor plate: sky, sun, far islands, water, right island, shore and dock.
+            The animated WebP only moves the water; reduced motion gets the still. */}
+        <image href={reduced ? lakeStill.src : lakeAnimated.src} width="1600" height="900" preserveAspectRatio="none" />
       </g>
       {/* drifting clouds and the occasional flock: tappable, decorative */}
-      <g aria-hidden="true">
+      <g aria-hidden="true" opacity="0.6">
         <Clouds onPoke={() => onPoke?.("cloud")} />
         <Flock onPoke={() => onPoke?.("flock")} />
       </g>
       <g aria-hidden="true">
-
-        {/* far haze islands */}
-        <path d="M 0 480 Q 120 452 260 474 Q 330 462 420 480 Z" fill="#b9a9c3" opacity="0.55" />
-        <path d="M 1440 482 Q 1520 458 1600 470 L 1600 484 Z" fill="#b9a9c3" opacity="0.5" />
-
         {/* research islands (one per intermediary network) */}
         {scene.islands.map((island) => (
           <ResearchIsland key={island.slot} island={island} {...ISLAND_SPOTS[island.slot]} reduced={reduced} />
         ))}
 
         {/* water */}
-        <rect y="480" width="1600" height="420" fill="url(#lk-water)" onClick={tapWater} className="cursor-pointer" />
-        <rect y="478" width="1600" height="4" fill="#fff1e2" opacity="0.55" />
-        <rect y="440" width="1600" height="60" fill="url(#lk-haze)" pointerEvents="none" />
-        {/* reflection strip under the sun */}
-        <g className="lk-shimmer" pointerEvents="none">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <rect key={i} x={sunX - (70 - i * 5) + ((i * 37) % 23) - 11} y={492 + i * 22} width={(140 - i * 10) * (0.7 + ((i * 13) % 5) / 10)} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
-          ))}
-        </g>
-        {/* gentle ripples */}
+        <rect y="480" width="1600" height="420" fill="transparent" onClick={tapWater} className="cursor-pointer" />
         {/* ripples where the water was tapped */}
         <g fill="none" stroke="#f4f7f5" strokeWidth="2.5" pointerEvents="none">
           {taps.map((t) => (
@@ -340,42 +289,6 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
           <ellipse className="lk-ripple lk-d3" cx="560" cy="840" rx="46" ry="6" />
         </g>
 
-        {/* middle island, right */}
-        <g>
-          <ellipse cx="1360" cy="636" rx="250" ry="16" fill="var(--deep-water)" opacity="0.35" />
-          <path d="M 1110 630 Q 1180 586 1300 580 Q 1440 574 1600 600 L 1600 640 Q 1400 650 1110 630 Z" fill="#efe1c8" />
-          <path d="M 1130 616 Q 1200 560 1320 556 Q 1460 552 1600 576 L 1600 612 Q 1420 600 1300 604 Q 1200 606 1130 616 Z" fill="url(#lk-shore)" />
-          <path d="M 1140 612 Q 1220 568 1330 564" stroke="var(--sunset-apricot)" strokeWidth="3" fill="none" opacity="0.5" />
-          <Tree x={1300} y={566} s={1} />
-          <Tree x={1388} y={560} s={0.75} />
-          <Tree x={1500} y={566} s={1.1} />
-        </g>
-
-        {/* goose reply hotspot glow (below the goose so the goose stays readable) */}
-
-        {/* foreground shore, left */}
-        <path d="M 0 700 Q 160 676 300 690 Q 380 698 420 728 Q 330 760 180 770 Q 80 776 0 774 Z" fill="#efe1c8" />
-        <path d="M 0 690 Q 150 660 290 676 Q 360 686 392 712 Q 300 724 180 730 Q 80 736 0 740 Z" fill="url(#lk-shore)" />
-        <path d="M 40 676 Q 170 656 290 670" stroke="var(--sunset-apricot)" strokeWidth="3" fill="none" opacity="0.45" />
-        {/* pebbles */}
-        <ellipse cx="300" cy="742" rx="12" ry="6" fill="#d6cbbd" />
-        <ellipse cx="322" cy="748" rx="7" ry="4" fill="#c9bfb4" />
-
-        {/* dock */}
-        <g>
-          <path d="M 300 712 L 600 712 L 600 724 L 300 724 Z" fill="#a97f62" />
-          <path d="M 300 704 L 600 704 L 600 714 L 300 714 Z" fill="#c69a78" />
-          {[330, 380, 430, 480, 530, 580].map((x) => (
-            <path key={x} d={`M ${x} 704 L ${x} 714`} stroke="#a97f62" strokeWidth="2" />
-          ))}
-          {[340, 470, 590].map((x) => (
-            <g key={x}>
-              <rect x={x - 6} y={722} width="12" height="46" fill="#8f6a52" />
-              <ellipse cx={x} cy={770} rx="16" ry="3" fill="var(--deep-water)" opacity="0.35" />
-            </g>
-          ))}
-          <path d="M 300 704 L 600 704" stroke="var(--sunset-apricot)" strokeWidth="2" opacity="0.6" />
-        </g>
       </g>
 
       {/* the goose */}
@@ -427,14 +340,6 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
 
 function facingFor(mode: SceneState["mode"]): 1 | -1 {
   return mode === "returning" || mode === "delivering" || mode === "celebrating" ? -1 : 1;
-}
-
-function Tree({ x, y, s }: { x: number; y: number; s: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <NatureTree s={s * 0.95} seed={(x * 0.0137) % 1} fruit={x % 2 === 0} />
-    </g>
-  );
 }
 
 function ResearchIsland({ island, x, y, w, reduced }: { island: Island; x: number; y: number; w: number; reduced: boolean }) {

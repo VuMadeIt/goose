@@ -35,14 +35,15 @@
   --color-ui-background: var(--ui-background);
   --color-ui-ink: var(--ui-ink);
   --color-ui-muted: var(--ui-muted);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-funnel-sans);
+  --font-display: var(--font-alice);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--ui-background);
   color: var(--ui-ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-funnel-sans), system-ui, sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -52,5 +53,108 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Cut-paper materials (visual refresh). Plain classes in the components layer so Tailwind
+ * utilities on the same element still win. Grain is a tiny inline SVG noise tile.
+ */
+:root {
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paper-edge: #e4d7bf;
+  --paper-lift: 0 1px 0 rgb(255 255 255 / 0.75) inset, 0 2px 0 var(--paper-edge), 0 12px 26px -14px rgb(64 84 96 / 0.55);
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-alice), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  .paper {
+    background-color: var(--goose-cream);
+    background-image: var(--paper-grain);
+    box-shadow: var(--paper-lift);
+  }
+  .paper-panel {
+    background-color: #f3ead9;
+    background-image: var(--paper-grain);
+  }
+
+  .paper-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    background-color: var(--sunset-apricot);
+    background-image: var(--paper-grain);
+    color: var(--ui-ink);
+    font-weight: 600;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.55) inset, 0 3px 0 #cf9474, 0 10px 18px -10px rgb(150 90 60 / 0.6);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  }
+  .paper-btn:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+  .paper-btn:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.45) inset, 0 1px 0 #cf9474, 0 4px 8px -6px rgb(150 90 60 / 0.6);
+  }
+  .paper-btn:disabled {
+    opacity: 0.5;
+  }
+  .paper-btn-teal {
+    background-color: var(--deep-water);
+    color: var(--goose-cream);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 3px 0 #3c6070, 0 10px 18px -10px rgb(30 70 90 / 0.7);
+  }
+  .paper-btn-teal:active:not(:disabled) {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.2) inset, 0 1px 0 #3c6070, 0 4px 8px -6px rgb(30 70 90 / 0.7);
+  }
+  .paper-btn-lavender {
+    background-color: var(--lavender-haze);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 3px 0 #958cb3, 0 10px 18px -10px rgb(90 80 130 / 0.6);
+  }
+  .paper-btn-lavender:active:not(:disabled) {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.4) inset, 0 1px 0 #958cb3, 0 4px 8px -6px rgb(90 80 130 / 0.6);
+  }
+  .paper-btn-cream {
+    background-color: var(--goose-cream);
+    font-weight: 500;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 3px 0 var(--paper-edge), 0 10px 18px -12px rgb(64 84 96 / 0.5);
+  }
+  .paper-btn-cream:active:not(:disabled) {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 0 var(--paper-edge), 0 4px 8px -6px rgb(64 84 96 / 0.5);
+  }
+
+  .paper-chip {
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--sage-grass) 45%, var(--goose-cream));
+    background-image: var(--paper-grain);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--moss-accent) 45%, var(--paper-edge));
+  }
+
+  .paper-field {
+    background-color: #fffaf1;
+    background-image: var(--paper-grain);
+    box-shadow: 0 2px 3px -1px rgb(64 84 96 / 0.18) inset, 0 0 0 1px var(--paper-edge);
+  }
+
+  /* Gouache cards: irregular hand-painted edge, brushy fill, painted offset shadow. */
+  .painted {
+    border-radius: 16px 22px 14px 24px / 22px 14px 24px 16px;
+    background-color: var(--goose-cream);
+    background-image:
+      var(--paper-grain),
+      repeating-linear-gradient(-8deg, rgb(255 255 255 / 0.22) 0 3px, transparent 3px 9px),
+      radial-gradient(120% 90% at 12% 0%, #fff8ec 0%, transparent 60%);
+    box-shadow: 3px 4px 0 color-mix(in srgb, var(--lavender-haze) 55%, transparent), 0 10px 22px -16px rgb(64 84 96 / 0.6);
+  }
+  .painted-teal {
+    background-color: color-mix(in srgb, var(--water-teal) 30%, var(--goose-cream));
   }
 }

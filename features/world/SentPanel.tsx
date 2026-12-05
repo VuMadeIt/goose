@@ -17,7 +17,7 @@ export function SentPanel({ bottles, now, onWithdraw }: { bottles: Bottle[]; now
   return (
     <ul className="space-y-2">
       {bottles.map((b) => (
-        <li key={b.id} className="rounded-xl bg-white/70 p-3 text-sm">
+        <li key={b.id} className="paper rounded-xl p-3 text-sm">
           <p className="line-clamp-2">{b.body}</p>
           <div className="mt-1.5 flex items-center justify-between text-xs text-ui-muted">
             <span>

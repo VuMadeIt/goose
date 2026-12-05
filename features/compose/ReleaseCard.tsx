@@ -37,12 +37,12 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
   return (
     <section
       aria-label="Your message is ready"
-      className="pointer-events-auto mx-auto flex max-h-[60dvh] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] md:max-h-none border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto mx-auto flex max-h-[60dvh] w-full max-w-md flex-col overflow-hidden paper rounded-[1.75rem] md:max-h-none text-ui-ink"
     >
       {/* On phones the card is capped so the islands stay in view; the details scroll, the button doesn't. */}
       <div className="min-h-0 overflow-y-auto px-5 pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold tracking-tight">{empty ? "No one to carry this to yet" : "Your message is ready"}</h2>
+          <h2 className="font-display text-xl">{empty ? "No one to carry this to yet" : "Your message is ready"}</h2>
           {isFixture && <span className="rounded-full bg-lavender-haze/40 px-2 py-0.5 text-[10px] text-ui-ink">demo data</span>}
         </div>
 
@@ -60,7 +60,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
                 rows={3}
                 maxLength={2000}
                 disabled={releasing}
-                className="w-full resize-none rounded-2xl border border-[#ead9c6] bg-white/80 px-3.5 py-2.5 text-[15px] leading-snug shadow-inner focus:border-deep-water/50 focus:outline-none"
+                className="paper-field w-full resize-none rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug focus:outline-2 focus:outline-deep-water/50"
               />
             </label>
 
@@ -110,7 +110,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
             onClick={onRelease}
             disabled={!!blocker || releasing}
             title={blocker ?? undefined}
-            className="w-full rounded-2xl bg-gradient-to-b from-[#2f7f8c] to-deep-water py-3 text-base font-semibold text-white shadow-[0_8px_20px_-6px_rgba(31,90,110,0.7)] transition hover:brightness-110 active:translate-y-px disabled:opacity-40"
+            className="paper-btn w-full py-3 text-base"
           >
             {releasing ? "Goose is taking off…" : "Release Goose"}
           </button>
@@ -133,7 +133,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
 function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void }) {
   const noEvidence = c.evidence.length === 0;
   return (
-    <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-[#f0c9a4] bg-white/90 shadow-sm" : "border-transparent bg-white/50"} ${full || noEvidence ? "opacity-55" : ""}`}>
+    <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-transparent bg-[#fffaf1] shadow-[0_2px_0_var(--paper-edge)]" : "border-transparent bg-white/40"} ${full || noEvidence ? "opacity-55" : ""}`}>
       <div className="flex items-center gap-2.5">
         <input
           type="checkbox"

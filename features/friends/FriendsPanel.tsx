@@ -48,8 +48,8 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
             <div key={f.friendshipId} className="flex items-center justify-between gap-2 rounded-lg border border-ui-muted/20 bg-white/70 px-3 py-2">
               <span>{f.displayName}</span>
               <span className="flex gap-2">
-                <button onClick={() => act(`/api/friendships/${f.friendshipId}/accept`, undefined, `You and ${f.displayName} are now friends.`)} className="rounded bg-moss-accent px-2 py-1 text-white">Accept</button>
-                <button onClick={() => act(`/api/friendships/${f.friendshipId}/decline`)} className="rounded border border-ui-muted/30 px-2 py-1">Not now</button>
+                <button onClick={() => act(`/api/friendships/${f.friendshipId}/accept`, undefined, `You and ${f.displayName} are now friends.`)} className="paper-btn paper-btn-teal px-3 py-1">Accept</button>
+                <button onClick={() => act(`/api/friendships/${f.friendshipId}/decline`)} className="paper-btn paper-btn-cream px-3 py-1">Not now</button>
               </span>
             </div>
           ))}
@@ -62,7 +62,7 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         <ul className="space-y-1">{list?.friends.map((f) => <li key={f.friendshipId}>{f.displayName}</li>)}</ul>
         {list && list.outgoing.length > 0 && <p className="text-xs text-ui-muted">Waiting on: {list.outgoing.map((f) => f.displayName).join(", ")}</p>}
       </div>
-      <div className="space-y-2 rounded-lg bg-goose-cream/70 p-3">
+      <div className="paper space-y-2 rounded-xl p-3">
         <h3 className="font-semibold">Confirm someone you know</h3>
         {invite ? (
           <div className="space-y-1">
@@ -73,12 +73,12 @@ export function FriendsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
             </p>
           </div>
         ) : (
-          <button onClick={createInvite} className="rounded border border-ui-muted/30 bg-white px-3 py-1.5">Create my invite code</button>
+          <button onClick={createInvite} className="paper-btn paper-btn-cream px-3.5 py-1.5">Create my invite code</button>
         )}
         <form onSubmit={(e) => { e.preventDefault(); act("/api/friendships/invites/redeem", { code }); setCode(""); }} className="flex gap-2">
           <label className="sr-only" htmlFor="friend-code">Friend&apos;s code</label>
-          <input id="friend-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Paste a friend's code" className="min-w-0 flex-1 rounded border border-ui-muted/30 bg-white px-2 py-1.5" />
-          <button className="rounded bg-deep-water px-3 py-1.5 text-white" disabled={!code.trim()}>Add</button>
+          <input id="friend-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Paste a friend's code" className="paper-field min-w-0 flex-1 rounded-full px-3 py-1.5" />
+          <button className="paper-btn paper-btn-teal px-3.5 py-1.5" disabled={!code.trim()}>Add</button>
         </form>
       </div>
       {note && <p role="status" className="text-ui-muted">{note}</p>}

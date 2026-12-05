@@ -76,18 +76,18 @@ export function Inbox({ session, onArrival }: { session: SessionInfo; onArrival?
       )}
       {letters.length > 0 && (
         <section aria-label="Letters" className="space-y-2">
-          <h3 className="font-semibold">A goose brought you something</h3>
+          <h3 className="font-display text-base">A goose brought you something</h3>
           {letters.map((l) => <Letter key={l.deliveryId} letter={l} onDone={(cid) => { load(); if (cid) setOpen(cid); }} />)}
         </section>
       )}
       <section aria-label="Conversations" className="space-y-1">
-        <h3 className="font-semibold">Conversations</h3>
+        <h3 className="font-display text-base">Conversations</h3>
         {!conversations && <p className="text-ui-muted">Loading…</p>}
         {conversations?.length === 0 && <p className="text-ui-muted">No conversations yet. When someone replies to your goose, it shows up here.</p>}
-        <ul className="divide-y divide-ui-muted/10">
+        <ul className="space-y-2">
           {conversations?.map((c) => (
             <li key={c.id}>
-              <button onClick={() => setOpen(c.id)} className="flex w-full items-start gap-2 py-2 text-left hover:bg-goose-cream/50">
+              <button onClick={() => setOpen(c.id)} className="painted flex w-full items-start gap-2 px-3 py-2.5 text-left transition hover:-translate-y-px">
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate ${c.unread ? "font-semibold" : ""}`}>{c.title}</span>
                   <span className="block truncate text-xs text-ui-muted">{c.lastMessage?.body ?? ""}</span>
@@ -122,13 +122,13 @@ function Letter({ letter, onDone }: { letter: IncomingLetter; onDone: (conversat
     onDone();
   }
   return (
-    <div className="space-y-2 rounded-xl bg-goose-cream/80 p-3">
+    <div className="painted painted-teal space-y-2 p-3.5">
       {letter.viaFirstName && <p className="text-xs font-medium text-moss-accent">Reached you through {letter.viaFirstName}</p>}
       <p className="whitespace-pre-wrap">{letter.messageBody}</p>
       <form onSubmit={reply} className="flex gap-2">
         <label className="sr-only" htmlFor={`reply-${letter.deliveryId}`}>Reply</label>
-        <input id={`reply-${letter.deliveryId}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply privately" className="min-w-0 flex-1 rounded border border-ui-muted/30 bg-white px-2 py-1.5" />
-        <button disabled={!text.trim()} className="rounded bg-deep-water px-3 py-1.5 text-white disabled:opacity-40">Reply</button>
+        <input id={`reply-${letter.deliveryId}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply privately" className="paper-field min-w-0 flex-1 rounded-full px-3 py-1.5" />
+        <button disabled={!text.trim()} className="paper-btn paper-btn-teal px-3.5 py-1.5">Reply</button>
         <button type="button" onClick={pass} className="text-xs text-ui-muted underline">Pass</button>
       </form>
       {error && <p role="alert" className="text-xs text-red-800">{error}</p>}

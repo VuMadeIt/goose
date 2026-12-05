@@ -274,7 +274,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
           <p className="font-medium">Your island is a little lonely.</p>
           <p className="mt-1 text-ui-muted">Bridges appear when friends accept your invite.</p>
           {onOpenFriends && (
-            <button type="button" onClick={onOpenFriends} className="mt-2 rounded-full bg-deep-water px-3 py-1 text-xs font-medium text-white">
+            <button type="button" onClick={onOpenFriends} className="paper-btn paper-btn-teal mt-2 px-3 py-1 text-xs">
               Invite a friend
             </button>
           )}
@@ -329,12 +329,12 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   return (
     <section
       aria-label={found ? "Why Goose found them" : "Island details"}
-      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] rounded-[1.5rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 p-4 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] paper rounded-[1.5rem] p-4 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
           {kindLine && <p className="text-[11px] uppercase tracking-wide text-ui-muted">{kindLine}</p>}
-          <h2 className="text-base font-semibold">{spot.label}</h2>
+          <h2 className="font-display text-lg">{spot.label}</h2>
           {found && <p className="text-sm text-ui-muted">{via ? (spot.forwarded ? `One friend away · ${via} can pass it on` : `One friend away · through ${via}`) : "One friend away"}</p>}
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-ui-muted hover:text-ui-ink">×</button>
@@ -355,7 +355,7 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
       ) : spot.interests.length > 0 ? (
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {spot.interests.map((t) => (
-            <li key={t} className="rounded-full bg-sage-grass/40 px-2.5 py-0.5 text-xs">{t}</li>
+            <li key={t} className="paper-chip px-2.5 py-0.5 text-xs">{t}</li>
           ))}
         </ul>
       ) : (

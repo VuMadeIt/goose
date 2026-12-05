@@ -17,7 +17,7 @@ export function ExpiryPicker({ value, onChange }: { value: ExpiryChoice; onChang
             type="button"
             aria-pressed={active}
             onClick={() => onChange({ kind: "preset", hours: h })}
-            className={`rounded-full px-2.5 py-0.5 text-xs transition ${active ? "bg-deep-water text-white" : "bg-ui-background text-ui-ink hover:bg-white"}`}
+            className={`rounded-full px-2.5 py-0.5 text-xs transition ${active ? "bg-deep-water text-goose-cream shadow-[0_2px_0_#3c6070]" : "paper-chip text-ui-ink"}`}
           >
             {h}h
           </button>

@@ -3,12 +3,15 @@
  * J2's real DeliveryService (in-memory), with the labeled fixture DiscoveryService standing in
  * until L1/L2 ship. Never used in production (runtime.ts refuses).
  *
- * Bottles are mirrored into J2's BottleReader, so delivery sees the same status and expiry.
+ * Storage follows J1/J2: on Postgres, bottles live in the `bottles` table that delivery also reads
+ * (PgBottleRepo); in memory, they are mirrored into J2's dev BottleReader. Either way delivery
+ * sees the same status and expiry.
  */
 import type { Actor, Bottle, DiscoveryGoal, DiscoveryResult } from "@/shared/contracts";
 import type { DeliveryContext } from "@/server/delivery/context";
 import type { BottleHttpDeps } from "./http";
-import { InMemoryBottleRepo, type BottleRecord } from "./repo";
+import { PgBottleRepo } from "./pg-repo";
+import { InMemoryBottleRepo, type BottleRecord, type BottleRepo } from "./repo";
 import { RealBottleService } from "./service";
 
 const toBottle = (r: BottleRecord): Bottle => ({
@@ -17,7 +20,7 @@ const toBottle = (r: BottleRecord): Bottle => ({
 });
 
 class MirroredRepo extends InMemoryBottleRepo {
-  constructor(private reader: DeliveryContext["bottles"]) {
+  constructor(private reader: NonNullable<DeliveryContext["devBottles"]>) {
     super();
   }
   private mirror<T extends BottleRecord | null>(r: T): T {
@@ -48,8 +51,9 @@ export async function buildDevBottleRuntime(ctx: DeliveryContext, resolveActor: 
   // Discovery events go onto the same scoped bus as everything else.
   const bus = { publish: ctx.auth.bus.publish } as unknown as InstanceType<typeof fx.InMemoryEventBus>;
   const discovery = new fx.FakeDiscoveryService({ bus });
+  const repo: BottleRepo = ctx.auth.rpc ? new PgBottleRepo(ctx.auth.rpc) : new MirroredRepo(ctx.devBottles!);
   const bottles = new RealBottleService({
-    repo: new MirroredRepo(ctx.bottles),
+    repo,
     discovery,
     delivery: ctx.delivery,
     events: { publish: ctx.auth.bus.publish },

@@ -218,11 +218,11 @@ describe("invites, redeem and reply", () => {
     const { token, bottle } = await issued(h);
     const b2 = await h.release();
     const [, fr2] = await h.ctx.store.listForwardRequests({});
-    h.ctx.bottles.put({ ...bottle, status: "withdrawn", withdrawnAt: h.clock.now.toISOString() });
+    h.ctx.devBottles!.put({ ...bottle, status: "withdrawn", withdrawnAt: h.clock.now.toISOString() });
     await h.ctx.delivery.revokeForBottle(bottle.id);
     await expect(h.ctx.delivery.redeemInvite(await h.verifiedGuest("w@x.co"), token)).rejects.toThrow(/withdrew/);
     expect((await h.ctx.delivery.viewInvite(token)).state).toBe("withdrawn");
-    h.ctx.bottles.put({ ...b2.bottle, status: "withdrawn", withdrawnAt: h.clock.now.toISOString() });
+    h.ctx.devBottles!.put({ ...b2.bottle, status: "withdrawn", withdrawnAt: h.clock.now.toISOString() });
     await h.ctx.delivery.revokeForBottle(b2.bottle.id);
     expect((await h.ctx.store.getForwardRequest(fr2.id))!.status).toBe("revoked");
     await expect(h.ctx.delivery.accept(friendB, { id: fr2.id }, [{ candidateRowId: null, confirmedKnown: true, label: "x" }])).rejects.toThrow();

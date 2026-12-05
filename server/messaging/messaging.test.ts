@@ -1,3 +1,4 @@
+import type { InMemoryReportRepo } from "@/server/profiles/repo";
 import { describe, expect, it } from "vitest";
 import { FIXTURE_ACTORS } from "@/shared/fixtures";
 import { as, harness } from "@/server/delivery/test-helpers";
@@ -54,7 +55,7 @@ describe("messaging", () => {
     const { h, conversationId } = await chat();
     await expect(h.ctx.messaging.report(FIXTURE_ACTORS.sender, conversationId, " ")).rejects.toThrow(/what happened/);
     await h.ctx.messaging.report(FIXTURE_ACTORS.sender, conversationId, "spam");
-    expect(h.auth.repos.reports.rows).toHaveLength(1);
+    expect((h.auth.repos.reports as InMemoryReportRepo).rows).toHaveLength(1);
   });
 
   it("connecting from a chat needs the other person to accept", async () => {

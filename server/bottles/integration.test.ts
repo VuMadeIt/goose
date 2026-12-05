@@ -7,14 +7,16 @@ import type { GooseEvent } from "@/shared/contracts";
 import { FIXTURE_BLOCKS, FIXTURE_FRIENDSHIPS, FIXTURE_PROFILES, SCENARIOS } from "@/shared/fixtures";
 import { createAuthContext } from "@/server/auth/context";
 import { createDeliveryContext } from "@/server/delivery/context";
+import { InMemoryDeliveryStore } from "@/server/delivery/store";
 import { buildDevBottleRuntime } from "./dev-runtime";
 
 const sender = { kind: "profile" as const, profileId: "demo_sender" };
 
-async function world() {
+/** `savedCandidateRows`: simulate discovery having saved only these rows (default: all). */
+async function world(opts: { savedCandidateRows?: Set<string> } = {}) {
   let now = new Date("2026-12-05T18:00:00.000Z");
   const auth = createAuthContext({ now: () => now, devVerifier: true, seed: { profiles: FIXTURE_PROFILES, friendships: FIXTURE_FRIENDSHIPS, blocks: FIXTURE_BLOCKS } });
-  const ctx = createDeliveryContext(auth, { appUrl: () => "https://goose.test" });
+  const ctx = createDeliveryContext(auth, { appUrl: () => "https://goose.test", store: new InMemoryDeliveryStore(opts.savedCandidateRows ?? null) });
   const rt = await buildDevBottleRuntime(ctx, async () => sender);
   const seen: GooseEvent[] = [];
   auth.bus.subscribe(sender, {}, (e) => seen.push(e));
@@ -47,6 +49,14 @@ describe("bottles ↔ delivery integration", () => {
     expect(types[0]).toBe("bottle.released");
     expect(types).toContain("delivery.sent");
     expect(types).toContain("reply.received");
+  });
+
+  it("candidates discovery never saved: the sender is told to search again, and nothing is delivered", async () => {
+    const w = await world({ savedCandidateRows: new Set() });
+    const err = await releaseInApp(w).catch((e) => e);
+    expect(err).toMatchObject({ code: "conflict", message: expect.stringMatching(/Search again/) });
+    expect(await w.ctx.store.listDeliveries({})).toEqual([]);
+    expect(await w.ctx.store.listForwardRequests({})).toEqual([]);
   });
 
   it("withdraw through the bottle service blocks first replies in delivery", async () => {

@@ -14,6 +14,7 @@ import {
   ReleaseInput, type Actor, type Bottle, type BottleService, type Candidate, type DeliveryService, type DiscoveryService,
   type GooseEvent,
 } from "@/shared/contracts";
+import { isUnsavedCandidatesError } from "@/server/delivery/errors";
 import { BottleError } from "./errors";
 import { ExpiryError, assertExpiryWindow, isPastExpiry } from "./expiry";
 import type { BottleRecord, BottleRepo } from "./repo";
@@ -129,7 +130,10 @@ export class RealBottleService implements BottleService {
       // createDeliveries returns only rows created by *this* call (a retry returns fewer), so the
       // count is the validated selection: one delivery per selected candidate.
       await this.deps.repo.update(record.id, { deliveriesCreatedAt: this.now().toISOString(), deliveryCount: candidates.length });
-    } catch {
+    } catch (e) {
+      // Discovery never saved these candidates (J2 checks before writing anything). A retry re-reads
+      // the same result and can't succeed, so tell the sender to search again rather than retry.
+      if (isUnsavedCandidatesError(e)) throw new BottleError("conflict", (e as Error).message);
       // Bottle stays active with deliveriesCreatedAt = null; retrying with the same key finishes it.
       throw new BottleError("unavailable", "bottle saved, but delivery is not set up yet. Retry to finish.");
     }

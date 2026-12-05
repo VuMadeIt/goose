@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GooseEvent, type Candidate, type Delivery, type ReleaseInput } from "@/shared/contracts";
 import { FIXTURE_ACTORS, InMemoryEventBus, FakeDiscoveryService, SCENARIOS } from "@/shared/fixtures";
+import { failUnsavedCandidates } from "@/server/delivery/errors";
 import { BottleError } from "./errors";
 import { InMemoryBottleRepo } from "./repo";
 import { RealBottleService, validateCandidate } from "./service";
@@ -8,7 +9,7 @@ import { RealBottleService, validateCandidate } from "./service";
 const T0 = new Date("2026-12-05T18:00:00.000Z");
 const inHours = (h: number, from = T0) => new Date(from.getTime() + h * 3600_000).toISOString();
 
-function setup(opts: { failDeliveries?: number } = {}) {
+function setup(opts: { failDeliveries?: number; unsavedCandidates?: boolean } = {}) {
   let clock = T0;
   const now = () => clock;
   const bus = new InMemoryEventBus(now);
@@ -21,6 +22,7 @@ function setup(opts: { failDeliveries?: number } = {}) {
       revoked.push(bottleId);
     },
     async createDeliveries(bottleId: string, candidates: Candidate[]): Promise<Delivery[]> {
+      if (opts.unsavedCandidates) failUnsavedCandidates();
       if (failures > 0) {
         failures--;
         throw new Error("delivery down");
@@ -84,6 +86,19 @@ describe("RealBottleService.release", () => {
     expect(s.calls).toHaveLength(1);
     expect(s.bus.all().filter((e) => e.type === "bottle.released")).toHaveLength(1);
     expect(await s.service.listMine(FIXTURE_ACTORS.sender)).toHaveLength(1);
+  });
+
+  it("tells the sender to search again when discovery never saved the candidates", async () => {
+    const s = setup({ unsavedCandidates: true });
+    const { runId, result } = await discovered(s);
+    const input = releaseInput(runId, [result.candidates[0].candidateRowId]);
+    const err = await s.service.release(FIXTURE_ACTORS.sender, input).catch((e) => e);
+    expect(err).toBeInstanceOf(BottleError);
+    expect(err).toMatchObject({ code: "conflict", message: expect.stringMatching(/Search again/) });
+    expect(err.message).not.toMatch(/Retry/);
+    // Retrying with the same key re-reads the same unsaved result: same answer, never "retry".
+    await expect(s.service.release(FIXTURE_ACTORS.sender, input)).rejects.toMatchObject({ code: "conflict" });
+    expect(s.calls).toHaveLength(0);
   });
 
   it("retries a failed delivery step with the same key instead of duplicating", async () => {

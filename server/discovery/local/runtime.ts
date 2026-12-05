@@ -12,6 +12,7 @@ import { fetchLinkedPage } from "@/server/discovery/swarm/link";
 import { modelConfigFromEnv } from "@/server/discovery/swarm/model";
 import { MemoryEventLog } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
+import { j1DiscoveryGraph } from "./j1-graph";
 import type { DiscoveryGraph } from "./graph";
 import { SupabaseRunStore, type DiscoveryRunStore } from "./run-store";
 import { GooseDiscoveryService } from "./service";
@@ -55,7 +56,11 @@ function supabaseBacking(): Backing | null {
 }
 
 function build(world: DiscoveryWorld): Backing {
-  if (world === "shared") return supabaseBacking() ?? { graph: fixtureDiscoveryGraph(), provider: new FixtureProvider() };
+  if (world === "shared") {
+    // Without Supabase, read J1's live profile/friendship/block repos (seeded with the labeled fixtures in dev).
+    const j1 = async () => (await (await import("@/server/auth/context")).getAuthContext()).repos;
+    return supabaseBacking() ?? { graph: j1DiscoveryGraph(j1, fixtureDiscoveryGraph()), provider: new FixtureProvider() };
+  }
   const graph = fixtureDiscoveryGraph({
     identities: { demo_sender: "ig_sender" },
     edges: [],

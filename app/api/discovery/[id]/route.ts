@@ -1,9 +1,10 @@
+import { discoveryActor } from "@/server/discovery/local/actor";
 import { NextResponse } from "next/server";
-import { devActor, runtimeForRun } from "@/server/discovery/local/runtime";
+import { runtimeForRun } from "@/server/discovery/local/runtime";
 
 /** GET /api/discovery/[id] → DiscoveryResult plus `routeLabels` for the sender's own view (sender only). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const actor = devActor(req);
+  const actor = await discoveryActor(req);
   if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   const found = await (await runtimeForRun(actor, id))?.service.find(actor, id);

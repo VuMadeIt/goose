@@ -8,13 +8,15 @@
  * `maxAccounts` of those accounts are read in parallel: their bio and a few recent post captions.
  * Nothing is stored; the caller only gets text to summarize.
  */
-import { CaptApiProvider, isLinktreeUrl, linktreeLinks, platformFromUrl, type CaptApiUsage } from "./captapi";
+import { CaptApiProvider, isLinktreeUrl, linktreeLinks, platformFromUrl, profileUrl, type CaptApiUsage } from "./captapi";
 import { fetchLinkedPage } from "@/server/discovery/swarm/link";
 import type { Platform } from "./types";
 
 export interface OtherAccount {
   platform: Platform;
   handle: string;
+  /** Their public profile URL. */
+  url: string;
   bio: string | null;
   captions: string[];
 }
@@ -72,7 +74,7 @@ export function otherAccountsReader(opts: OtherAccountsOptions): OtherAccountsRe
         if (!profile || profile.isPrivate) return null;
         const posts = await p.getRecentPostsPage(profile.externalId, null).catch(() => null);
         const captions = (posts?.items ?? []).map((x) => x.caption).filter((c): c is string => !!c).slice(0, perAccount);
-        return profile.bio || captions.length ? { platform, handle: profile.username, bio: profile.bio, captions } : null;
+        return profile.bio || captions.length ? { platform, handle: profile.username, url: profileUrl(platform, profile.username), bio: profile.bio, captions } : null;
       }),
     );
     return read.filter((a): a is OtherAccount => !!a);

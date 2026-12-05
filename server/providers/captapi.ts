@@ -79,6 +79,9 @@ const SPECS: Record<Platform, PlatformSpec> = {
 
 export const CAPTAPI_PLATFORMS = Object.keys(SPECS) as Platform[];
 
+/** The public profile URL for a handle on a supported platform. */
+export const profileUrl = (platform: Platform, handle: string) => SPECS[platform].toUrl(handle);
+
 const str = z.string().nullish().catch(null);
 const Envelope = z.object({ success: z.literal(true), data: z.record(z.string(), z.unknown()) });
 const ProfileData = z

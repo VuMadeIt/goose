@@ -70,7 +70,7 @@ describe("research this match", () => {
 
   it("CaptAPI trial: adds the person's other public accounts, only with a live provider", async () => {
     const live = provider({ name: "captapi", isFixture: false });
-    const otherAccounts = vi.fn(async () => [{ platform: "tiktok" as const, handle: "secret_handle", bio: "Bowling trick shots @secret_handle", captions: ["perfect game!"] }]);
+    const otherAccounts = vi.fn(async () => [{ platform: "tiktok" as const, handle: "secret_handle", url: "https://www.tiktok.com/@secret_handle", bio: "Bowling trick shots @secret_handle", captions: ["perfect game!"] }]);
     const parse = vi.fn(async () => ({ stop_reason: "end_turn", parsed_output: { summary: "Fits.", commonGround: ["bowling"], opener: "Hi!" } }));
     const client = { beta: { messages: { parse } } } as unknown as Anthropic;
     const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ provider: live, otherAccounts, client }));
@@ -80,6 +80,9 @@ describe("research this match", () => {
     const content = ((parse.mock.calls[0] as unknown[])[0] as { messages: Array<{ content: string }> }).messages[0].content;
     expect(content).toContain("Their TikTok post 1: perfect game!");
     expect(content).not.toContain("@secret_handle");
+    // The sender's card gets the account itself (link + short bio), never the posts.
+    expect(r.accounts).toEqual([{ platform: "tiktok", handle: "secret_handle", url: "https://www.tiktok.com/@secret_handle", bio: "Bowling trick shots @secret_handle" }]);
+    expect(JSON.stringify(r)).not.toContain("perfect game");
 
     // The labeled demo network never calls a live source.
     const off = vi.fn(async () => []);

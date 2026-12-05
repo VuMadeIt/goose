@@ -57,7 +57,7 @@ describe("otherAccountsReader", () => {
     });
     const read = otherAccountsReader({ apiKey: "k", fetchImpl, maxAccounts: 2, fetchPage: null });
     const out = await read({ bio: "film + edits", externalUrl: "https://linktr.ee/dana" });
-    expect(out).toEqual([{ platform: "tiktok", handle: "dana", bio: "edits", captions: ["split screen"] }]);
+    expect(out).toEqual([{ platform: "tiktok", handle: "dana", url: "https://www.tiktok.com/@dana", bio: "edits", captions: ["split screen"] }]);
     const paths = calls.map((c) => c.pathname);
     expect(paths).not.toContain("/v1/instagram/channel-details");
     expect(paths).not.toContain("/v1/youtube/channel-details"); // max 2 accounts: TikTok and X
@@ -79,7 +79,7 @@ describe("otherAccountsReader", () => {
     const { fetchImpl, calls } = fake({ "/v1/youtube/channel-details": ok({ username: "maker", bio: "builds robots" }), "/v1/youtube/channel-videos": ok({ videos: [{ url: "u1", title: "Robot arm v2" }] }) });
     const fetchPage = async (url: string) => summarizePage(url, '<a href="https://www.youtube.com/@maker">YouTube</a> <a href="https://shop.example/x">Shop</a> <a href="/about">About</a>', "text/html");
     const out = await otherAccountsReader({ apiKey: "k", fetchImpl, fetchPage })({ bio: null, externalUrl: "https://maker.dev" });
-    expect(out).toEqual([{ platform: "youtube", handle: "maker", bio: "builds robots", captions: ["Robot arm v2"] }]);
+    expect(out).toEqual([{ platform: "youtube", handle: "maker", url: "https://www.youtube.com/@maker", bio: "builds robots", captions: ["Robot arm v2"] }]);
     expect(calls.map((c) => c.pathname)).toEqual(["/v1/youtube/channel-details", "/v1/youtube/channel-videos"]);
     expect(summarizePage("https://a.dev", '<a href="https://x.com/a">x</a><a href="http://insecure.dev">no</a>', "text/html").links).toEqual(["https://x.com/a"]);
   });

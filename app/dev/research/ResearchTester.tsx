@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { MatchResearchResult, ResearchStep } from "@/server/goose-chat/match-research";
+import { AccountList } from "@/features/world/islands/MatchResearchPanel";
 
 type Done = { result: MatchResearchResult; credits: number; calls: string[]; ms: number };
 
@@ -83,6 +84,7 @@ export function ResearchTester() {
             <ul className="ml-5 list-disc">{r.commonGround.map((c) => <li key={c}>{c}</li>)}</ul>
           </div>
           <p><strong>Opener:</strong> {r.opener}</p>
+          <AccountList accounts={r.accounts} />
           <p className="text-ui-muted">
             Sources: {r.sources.map((s) => `${s.kind} (${s.count})`).join(", ") || "none"} · written by {r.source === "claude" ? "Claude" : "the fallback (no model)"}
           </p>

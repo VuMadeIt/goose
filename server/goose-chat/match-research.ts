@@ -15,7 +15,7 @@ import { claudeClientFromEnv } from "@/server/llm/anthropic";
 import { DEFAULT_GOOSE_MODEL } from "./service";
 import type { Actor, Candidate } from "@/shared/contracts";
 import type { LinkedPage } from "@/server/discovery/swarm/link";
-import type { SocialProvider } from "@/server/providers/types";
+import type { Platform, SocialProvider } from "@/server/providers/types";
 import { PLATFORM_LABEL, type OtherAccountsReader } from "@/server/providers/captapi-research";
 
 export const MatchResearch = z.object({
@@ -43,6 +43,8 @@ export type MatchResearchResult = MatchResearch & {
   route: { via: string | null; channel: Candidate["deliveryChannel"]; edgeKind: "friendship" | "observed_mutual" | null; verified: boolean };
   /** Every step that actually ran, in order. */
   steps: ResearchStep[];
+  /** CaptAPI trial: their other public accounts, linked from their own bio (profile link + short bio, never posts). */
+  accounts: Array<{ platform: Platform; handle: string; url: string; bio: string | null }>;
   cached?: boolean;
 };
 
@@ -104,6 +106,7 @@ export async function researchMatch(
   const material: string[] = [`What the sender is looking for: ${clip(input.goal, 400) || "(not given)"}`, `Why Goose matched them: ${whyOnly(c.explanation)}`];
   const sources: ResearchSource[] = [];
   const limitations: string[] = [];
+  const accounts: MatchResearchResult["accounts"] = [];
   if (c.evidence.length) {
     material.push(...c.evidence.map((e) => `Evidence (${e.sourceType}): ${scrub(e.excerptOrSummary, 300)}`));
     sources.push({ kind: "shortlist_evidence", count: c.evidence.length });
@@ -163,15 +166,16 @@ export async function researchMatch(
       if (profile.externalUrl) await readLinkedPage(profile.externalUrl);
       if (deps.otherAccounts && !fixture) {
         step("other_accounts", "Looking for their other public accounts", "started");
-        const accounts = await deps.otherAccounts({ bio: profile.bio, externalUrl: profile.externalUrl }).catch(() => []);
-        for (const a of accounts) {
+        const found = await deps.otherAccounts({ bio: profile.bio, externalUrl: profile.externalUrl }).catch(() => []);
+        for (const a of found) {
           const label = PLATFORM_LABEL[a.platform];
           if (a.bio) material.push(`Their ${label} bio: ${scrub(a.bio, 300)}`);
           material.push(...a.captions.map((t, i) => `Their ${label} post ${i + 1}: ${scrub(t, 280)}`));
         }
-        if (accounts.length) {
-          sources.push({ kind: "other_accounts", count: accounts.length });
-          step("other_accounts", `Read their ${accounts.map((a) => PLATFORM_LABEL[a.platform]).join(" and ")}`, "done");
+        accounts.push(...found.map((a) => ({ platform: a.platform, handle: a.handle, url: a.url, bio: a.bio ? clip(a.bio, 160) : null })));
+        if (found.length) {
+          sources.push({ kind: "other_accounts", count: found.length });
+          step("other_accounts", `Read their ${found.map((a) => PLATFORM_LABEL[a.platform]).join(" and ")}`, "done");
         } else step("other_accounts", "No other public accounts linked from their bio", "skipped");
       }
     } else {
@@ -190,6 +194,7 @@ export async function researchMatch(
     why: { explanation: c.explanation, evidence: c.evidence.map((e) => ({ sourceType: e.sourceType, excerpt: clip(e.excerptOrSummary, 200) })) },
     route: { via: viaId ? ((await deps.nameOf?.(viaId).catch(() => null)) ?? null) : null, channel: c.deliveryChannel, edgeKind: path?.edgeKind ?? null, verified: !!path?.verified },
     steps,
+    accounts,
   };
   const client = deps.client === undefined ? claudeClientFromEnv({ timeout: 30_000 }) : deps.client;
   if (client) {

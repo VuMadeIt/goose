@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { AuthContext } from "@/server/auth/context";
 import type { Actor, Id } from "@/shared/contracts";
 import { FIXTURE_NOW } from "@/shared/fixtures/graph";
 import { providerFromEnv } from "@/server/providers";
@@ -74,15 +75,44 @@ function build(world: DiscoveryWorld): Backing {
  * The run log, plus a copy of each event on J1's scoped bus so the world scene (and other
  * instances, via J1's Realtime relay) see real research progress. The copy gets its own id/seq.
  */
+type J1Auth = Pick<AuthContext, "repos" | "bus">;
+const processAuth = async (): Promise<J1Auth> => (await import("@/server/auth/context")).getAuthContext();
+
 class SharedBusEventLog extends MemoryEventLog {
+  constructor(private readonly auth: () => Promise<J1Auth>) {
+    super();
+  }
   override publish(event: NewDiscoveryEvent) {
     const full = super.publish(event);
-    void import("@/server/auth/context")
-      .then(({ getAuthContext }) => getAuthContext())
+    void this.auth()
       .then((ctx) => ctx.bus.publish(event))
       .catch(() => {});
     return full;
   }
+}
+
+function assemble({ graph, provider, store, cacheStore }: Backing, events: MemoryEventLog): DiscoveryRuntime {
+  // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
+  const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
+  return { service: new GooseDiscoveryService({ graph, events, fallback, store }), events };
+}
+
+const perAuth = new WeakMap<J1Auth, DiscoveryRuntime>();
+
+/**
+ * The "shared" runtime bound to a J1 auth context (the bottle runtime's). The process context
+ * gets the process-wide runtime, so runs from /api/discovery can be released as bottles.
+ */
+export async function discoveryForAuth(auth: J1Auth): Promise<DiscoveryRuntime> {
+  if (auth === (await processAuth())) return getDiscoveryRuntime("shared");
+  let rt = perAuth.get(auth);
+  if (!rt) {
+    const backing = supabaseBacking() ?? { graph: j1DiscoveryGraph(async () => auth.repos, fixtureDiscoveryGraph()), provider: new FixtureProvider() };
+    rt = assemble(backing, new SharedBusEventLog(async () => auth));
+    perAuth.set(auth, rt);
+  }
+  return rt;
 }
 
 /**
@@ -93,12 +123,8 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   g.__gooseDiscovery ??= new Map();
   const hit = g.__gooseDiscovery.get(world);
   if (hit) return hit;
-  const events = world === "shared" ? new SharedBusEventLog() : new MemoryEventLog();
-  const { graph, provider, store, cacheStore } = build(world);
-  // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
-  const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
-  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
-  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events };
+  const events = world === "shared" ? new SharedBusEventLog(processAuth) : new MemoryEventLog();
+  const rt = assemble(build(world), events);
   g.__gooseDiscovery.set(world, rt);
   return rt;
 }

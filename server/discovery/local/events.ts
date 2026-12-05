@@ -7,6 +7,8 @@ export type NewDiscoveryEvent = DistributiveOmit<DiscoveryEvent, "id" | "seq" | 
 /** Where discovery publishes its events (an InMemoryEventBus in tests, the run log at runtime). */
 export interface DiscoveryEventSink {
   publish(event: NewDiscoveryEvent): GooseEvent;
+  /** Drops a finished run's events from memory (they stay in `research_events` when persisted). */
+  forget?(runId: Id): void;
 }
 
 type Filter = { runId?: Id; bottleId?: Id; types?: GooseEventType[]; afterSeq?: number };
@@ -41,6 +43,10 @@ export class MemoryEventLog implements EventStream, DiscoveryEventSink {
     const entry = { actor, filter: { ...filter, afterSeq: undefined }, fn: onEvent };
     this.listeners.add(entry);
     return () => void this.listeners.delete(entry);
+  }
+
+  forget(runId: Id) {
+    this.history = this.history.filter((e) => !("runId" in e) || e.runId !== runId);
   }
 
   all(): GooseEvent[] {

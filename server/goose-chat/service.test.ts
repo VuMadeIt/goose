@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_CLARIFYING_QUESTION, extractTags, fallbackTurn, inferIntent, INTEREST_QUESTION } from "./fallback";
+import { DEFAULT_CLARIFYING_QUESTION, extractTags, fallbackTurn, inferIntent, INTEREST_QUESTION, wantedCountFrom } from "./fallback";
 import { GooseChatTurn, type GooseChatModelOutput } from "./schema";
 import { gooseChat, normalizeTurn, toMessages } from "./service";
 
@@ -17,7 +17,7 @@ function stubClient(result: { parsed_output?: GooseChatModelOutput | null; stop_
 const modelOut = (over: Partial<GooseChatModelOutput> = {}): GooseChatModelOutput => ({
   gooseReply: "Honk. Got it.", clarifyingQuestion: null, clarifyingOptions: [], draftMessage: "Anyone just like building weird things?",
   audienceDescription: "people who build odd things for fun", audienceTags: ["Building Weird Things", "software projects"],
-  intent: "understand", sensitiveContentFlag: false, ...over,
+  intent: "understand", sensitiveContentFlag: false, wantedCount: null, ...over,
 });
 
 describe("fallback goose chat", () => {
@@ -74,6 +74,14 @@ describe("fallback goose chat", () => {
     expect(t.sensitiveContentFlag).toBe(true);
     expect(t.draftMessage).toBeNull();
     expect(t.clarifyingQuestion).toBeNull();
+  });
+
+  it("reads how many people the sender wants", () => {
+    expect(wantedCountFrom("I want a group of friends who enjoy bowling")).toBe(4);
+    expect(wantedCountFrom("find me 2 people into chess")).toBe(2);
+    expect(wantedCountFrom("someone to climb with")).toBe(1);
+    expect(wantedCountFrom("anyone into indie games?")).toBeNull();
+    expect(fallbackTurn([{ role: "user", text: "I want a group of friends who enjoy bowling" }], false).wantedCount).toBe(4);
   });
 
   it("extracts tags and intent from plain language", () => {

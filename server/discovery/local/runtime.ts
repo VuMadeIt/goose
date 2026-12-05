@@ -8,7 +8,7 @@ import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
 import { SupabaseCacheStore } from "@/server/providers/supabase-cache";
 import type { SocialProvider } from "@/server/providers/types";
 import { createSwarmFallback } from "@/server/discovery/swarm/fallback";
-import { fetchLinkedPage } from "@/server/discovery/swarm/link";
+import { fetchLinkedPage, type LinkedPage } from "@/server/discovery/swarm/link";
 import { modelConfigFromEnv } from "@/server/discovery/swarm/model";
 import { MemoryEventLog, type NewDiscoveryEvent } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
@@ -21,6 +21,10 @@ import { supabaseDiscoveryGraph } from "./supabase-graph";
 export interface DiscoveryRuntime {
   service: GooseDiscoveryService;
   events: MemoryEventLog;
+  /** The run's data source, for a sender's follow-up "research this match" on one shortlisted person. */
+  provider: SocialProvider | null;
+  /** Reads a page a profile links to, when GOOSE_RESEARCH_LINKS=1. */
+  fetchLink: ((url: string) => Promise<LinkedPage>) | null;
 }
 
 /** "shared": shared/fixtures graph. "extended": the sender links a labeled demo Instagram network. */
@@ -98,7 +102,7 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
   const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
-  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events };
+  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events, provider, fetchLink };
   g.__gooseDiscovery.set(world, rt);
   return rt;
 }

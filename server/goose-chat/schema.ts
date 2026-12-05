@@ -35,6 +35,7 @@ export const GooseChatModelOutput = z.object({
   audienceTags: z.array(z.string()).describe("Two to six lowercase interest tags taken from what the sender said."),
   intent: GooseIntent,
   sensitiveContentFlag: z.boolean().describe("True if the sender's own message mentions self-harm, crisis or danger."),
+  wantedCount: z.number().int().nullable().describe("How many people they want to meet, 1–5: 'someone' → 1, 'a couple' → 2, 'a few' → 3, 'a group of friends' → 4, an explicit number → that number. Null if unclear."),
 });
 export type GooseChatModelOutput = z.infer<typeof GooseChatModelOutput>;
 

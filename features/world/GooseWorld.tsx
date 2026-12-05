@@ -40,13 +40,14 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
   const { phase } = compose.state;
   const [view, setView] = useState<WorldView>("lake");
   // The islands keep showing who the latest search found after the release card closes.
-  const latest = compose.state.result?.candidates;
-  const [found, setFound] = useState<Candidate[]>([]);
+  const latestResult = compose.state.result;
+  const latestGoal = compose.state.goal?.goal ?? null;
+  const [found, setFound] = useState<{ candidates: Candidate[]; runId: string | null; goal: string | null }>({ candidates: [], runId: null, goal: null });
   useEffect(() => {
-    if (!latest) return;
-    const t = setTimeout(() => setFound(latest), 0);
+    if (!latestResult) return;
+    const t = setTimeout(() => setFound({ candidates: latestResult.candidates, runId: latestResult.runId, goal: latestGoal }), 0);
     return () => clearTimeout(t);
-  }, [latest]);
+  }, [latestResult, latestGoal]);
 
   // Compose phases → goose: releasing picks up the letter; a failed release puts it down.
   useEffect(() => {
@@ -78,7 +79,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
       {view === "lake" ? (
         <LakeScene scene={scene} reduced={reduced} onEnvelope={openEnvelope} onRippleDone={onRippleDone} onPoke={onPoke} />
       ) : (
-        <IslandsScene found={found} research={scene.islands} reduced={reduced} onOpenFriends={onOpenFriends} />
+        <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} reduced={reduced} onOpenFriends={onOpenFriends} />
       )}
 
       <p className="sr-only" role="status" aria-live="polite">

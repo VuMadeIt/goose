@@ -3,13 +3,18 @@
  * Scores are heuristic ranking scores in [0, 1], never probabilities.
  */
 import { z } from "zod";
-import { Id, Timestamp } from "./common";
+import { DISCOVERY_LIMITS, Id, Timestamp } from "./common";
 
 export const AudienceSpec = z.object({
   description: z.string().min(1),
   tags: z.array(z.string()),
   intent: z.enum(["understand", "build_with", "learn_from", "meet", "other"]),
   directFriendsOnly: z.boolean().default(false),
+  /**
+   * How many people the sender is looking for ("someone" → 1, "a group" → 4). Discovery stops at
+   * this many strong matches and only runs the swarm for the gap. Omitted → the default threshold.
+   */
+  wantedCount: z.number().int().min(1).max(DISCOVERY_LIMITS.maxResults).optional(),
 });
 export type AudienceSpec = z.infer<typeof AudienceSpec>;
 

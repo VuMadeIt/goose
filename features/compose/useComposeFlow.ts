@@ -30,7 +30,7 @@ export function useComposeFlow(adapter: ComposeAdapter, opts: { onReleased?: (bo
           try {
             const result = await adapter.discover({
               goal: turn.draftMessage,
-              audience: { description: turn.audienceDescription, tags: turn.audienceTags, intent: turn.intent, directFriendsOnly: false },
+              audience: { description: turn.audienceDescription, tags: turn.audienceTags, intent: turn.intent, directFriendsOnly: false, ...(turn.wantedCount ? { wantedCount: turn.wantedCount } : {}) },
             });
             dispatch({ type: "discovered", result });
           } catch (e) {

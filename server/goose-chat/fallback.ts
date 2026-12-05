@@ -91,6 +91,20 @@ function describeAudience(tags: string[], intent: GooseIntent): string {
   }
 }
 
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+/** How many people the sender wants, from their own words. Null when they didn't say. */
+export function wantedCountFrom(text: string): number | null {
+  const t = text.toLowerCase();
+  const n = t.match(/\b([1-9]|one|two|three|four|five)\s+(?:new\s+)?(?:people|persons?|friends?|folks|others|bowlers|players|buddies)\b/);
+  if (n) return Math.min(5, NUMBER_WORDS[n[1]] ?? Number(n[1]));
+  if (/\b(a couple|couple of|two)\b/.test(t)) return 2;
+  if (/\b(a group|group of|crew|squad|team|bunch of)\b/.test(t)) return 4;
+  if (/\b(a few|few people|some people|friends|people)\b/.test(t)) return 3;
+  if (/\b(someone|somebody|a person|one person|a friend|a buddy|a partner|a mentor)\b/.test(t)) return 1;
+  return null;
+}
+
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 2000);
 const list = (tags: string[]) => (tags.length <= 1 ? tags.join("") : `${tags.slice(0, -1).join(", ")} and ${tags.at(-1)}`);
 
@@ -129,7 +143,7 @@ export function fallbackTurn(messages: ChatLine[], clarificationAsked: boolean):
   const optionIntent = OPTION_INTENT[latest.trim().toLowerCase()];
   const intent: GooseIntent = optionIntent ?? inferIntent(latest) ?? inferIntent(all) ?? "other";
   const group = /\bgroup\b|\bfriends\b|\bpeople\b|\bcrew\b|\bfew\b|\bteam\b/i.test(all);
-  const base = { audienceDescription: describeAudience(tags, intent), audienceTags: tags, intent, source: "fallback" as const };
+  const base = { audienceDescription: describeAudience(tags, intent), audienceTags: tags, intent, wantedCount: wantedCountFrom(all), source: "fallback" as const };
 
   if (sensitive) {
     return {

@@ -61,6 +61,7 @@ export function normalizeTurn(out: GooseChatModelOutput, clarificationAsked: boo
     audienceTags: tags.map((t) => t.slice(0, 40)),
     intent: out.intent,
     sensitiveContentFlag: out.sensitiveContentFlag,
+    wantedCount: out.wantedCount == null ? null : Math.min(5, Math.max(1, Math.round(out.wantedCount))),
     source: "claude" as const,
   };
   const parsed = GooseChatTurn.safeParse(turn);

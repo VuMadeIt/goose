@@ -84,6 +84,38 @@ describe("GooseDiscoveryService (local path)", () => {
   });
 });
 
+describe("wanted count (the sender says how many people)", () => {
+  const withFallback = () => {
+    let calls: number[] = [];
+    const svc = new GooseDiscoveryService({
+      graph: fixtureDiscoveryGraph(),
+      events: new InMemoryEventBus(() => now),
+      now: () => now,
+      fallback: async ({ shortfall }) => ((calls = [...calls, shortfall]), { candidates: [], limitations: [], providerRequests: 0, modelCalls: 0, workers: 0, partial: false }),
+    });
+    return { svc, calls: () => calls };
+  };
+
+  it("asking for fewer people than local finds skips the swarm", async () => {
+    const { svc, calls } = withFallback();
+    const input = { ...SCENARIOS.partial.input, audience: { ...SCENARIOS.partial.input.audience, wantedCount: 1 } };
+    const { runId } = await svc.search(FIXTURE_ACTORS.sender, input);
+    const r = (await svc.wait(runId))!;
+    expect(r.strongMatchCount).toBeGreaterThanOrEqual(1);
+    expect(r.fallbackUsed).toBe(false);
+    expect(calls()).toEqual([]);
+  });
+
+  it("asking for more people runs the swarm for exactly the gap", async () => {
+    const { svc, calls } = withFallback();
+    const input = { ...SCENARIOS.sufficient.input, audience: { ...SCENARIOS.sufficient.input.audience, wantedCount: 5 } };
+    const { runId } = await svc.search(FIXTURE_ACTORS.sender, input);
+    const r = (await svc.wait(runId))!;
+    expect(r.fallbackUsed).toBe(true);
+    expect(calls()).toEqual([5 - r.strongMatchCount]);
+  });
+});
+
 describe("concurrent searches", () => {
   it("reuses a running identical search and caps different ones per sender", async () => {
     let release = () => {};

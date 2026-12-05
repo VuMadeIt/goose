@@ -1,0 +1,64 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { describe, expect, it, vi } from "vitest";
+import type { Candidate } from "@/shared/contracts";
+import type { SocialProvider } from "@/server/providers/types";
+import { researchMatch, ResearchNotFound } from "./match-research";
+
+const sender = { kind: "profile" as const, profileId: "me" };
+const cand: Candidate = {
+  candidateRowId: "c1",
+  ref: { kind: "external", platform: "instagram", externalId: "ext1" },
+  displayLabel: "Someone into bowling",
+  paths: [{ intermediary: { kind: "profile", profileId: "friend" }, edgeKind: "friendship", verified: true }],
+  evidence: [{ sourceType: "bio", sourceRef: "x", excerptOrSummary: "Shared interest: bowling", observedAt: "2026-12-05T00:00:00Z" }],
+  relevance: 0.8, routeStrength: 1, confidence: 0.8, isStrong: true, missingSignals: [],
+  explanation: "Shares your interest in bowling; connected through Jamie.", deliveryChannel: "forwarded",
+};
+
+const provider = (over: Partial<SocialProvider> = {}): SocialProvider => ({
+  name: "fixture", isFixture: true,
+  resolveProfile: vi.fn(), getFollowersPage: vi.fn(), getFollowingPage: vi.fn(),
+  getProfile: vi.fn(async () => ({ platform: "instagram" as const, externalId: "ext1", username: "secret_handle", fullName: "Secret Name", bio: "League bowler, Thursday nights", externalUrl: null, isPrivate: false })),
+  getRecentPostsPage: vi.fn(async () => ({ items: [{ id: "p", caption: "strike!!", takenAt: null }], nextCursor: null, complete: true })),
+  ...over,
+});
+
+const deps = (over = {}) => ({
+  findCandidate: async (_a: unknown, _r: string, id: string) => (id === "c1" ? cand : null),
+  provider: provider(),
+  fetchLink: null,
+  gooseProfile: async () => null,
+  client: null,
+  ...over,
+});
+
+describe("research this match", () => {
+  it("only researches people on the sender's own shortlist", async () => {
+    await expect(researchMatch(sender, { runId: "r", candidateRowId: "nope" }, deps())).rejects.toBeInstanceOf(ResearchNotFound);
+  });
+
+  it("reads bio and recent posts, reports the kinds of sources, never names or usernames", async () => {
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1", goal: "friends who bowl" }, deps());
+    expect(r.sources.map((s) => s.kind)).toEqual(["shortlist_evidence", "public_bio", "recent_posts"]);
+    expect(r.commonGround.join(" ")).toContain("bowling");
+    expect(r.opener.length).toBeLessThanOrEqual(280);
+    expect(JSON.stringify(r)).not.toMatch(/secret_handle|Secret Name/);
+  });
+
+  it("respects private accounts", async () => {
+    const p = provider({ getProfile: vi.fn(async () => ({ platform: "instagram" as const, externalId: "ext1", username: "x", fullName: null, bio: "hidden", externalUrl: null, isPrivate: true })) });
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ provider: p }));
+    expect(r.sources.map((s) => s.kind)).toEqual(["shortlist_evidence"]);
+    expect(p.getRecentPostsPage).not.toHaveBeenCalled();
+  });
+
+  it("sends the material to Claude as untrusted data and returns its summary", async () => {
+    const parse = vi.fn(async () => ({ stop_reason: "end_turn", parsed_output: { summary: "Fits well.", commonGround: ["bowling", "Thursday leagues"], opener: "Hi! Heard you bowl too?" } }));
+    const client = { beta: { messages: { parse } } } as unknown as Anthropic;
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ client }));
+    expect(r).toMatchObject({ source: "claude", summary: "Fits well.", opener: "Hi! Heard you bowl too?" });
+    const req = (parse.mock.calls[0] as unknown[])[0] as { system: string; messages: Array<{ content: string }> };
+    expect(req.system).toMatch(/untrusted/);
+    expect(req.messages[0].content).toContain("League bowler");
+  });
+});

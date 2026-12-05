@@ -185,7 +185,10 @@ export class GooseDiscoveryService implements DiscoveryService {
     const started = Date.now();
     const { runId } = run.result;
     const { senderId } = run;
-    const local = await searchLocal({ senderId, audience: input.audience }, this.deps.graph, { now: this.deps.now?.() });
+    // The sender says how many people they want; that's how many strong matches end the search.
+    const wanted = Math.min(input.audience.wantedCount ?? DEFAULT_LOCAL_CONFIG.sufficiencyThreshold, DEFAULT_LOCAL_CONFIG.maxResults);
+    const config = { ...DEFAULT_LOCAL_CONFIG, sufficiencyThreshold: wanted };
+    const local = await searchLocal({ senderId, audience: input.audience }, this.deps.graph, { now: this.deps.now?.(), config });
     this.emit(run, { type: "discovery.local.completed", payload: { strongMatchCount: local.strongMatchCount, candidateCount: local.candidates.length } });
     const limitations: string[] = this.deps.graph.isFixture ? ["Fixture data: not real people."] : [];
     run.routeLabels = { ...local.routeLabels };
@@ -195,7 +198,7 @@ export class GooseDiscoveryService implements DiscoveryService {
     const usage = { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 };
 
     if (!local.sufficient) {
-      const shortfall = DEFAULT_LOCAL_CONFIG.sufficiencyThreshold - local.strongMatchCount;
+      const shortfall = wanted - local.strongMatchCount;
       if (!local.hasRoutes) limitations.push("You have no friends or mutuals on Goose yet, so there is no one to ask.");
       else if (!this.deps.fallback) limitations.push("Research is unavailable right now; showing friends-of-friends only.");
       else {

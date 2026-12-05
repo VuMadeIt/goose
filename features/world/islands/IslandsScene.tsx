@@ -13,12 +13,17 @@ import { AMBIENCE_CSS, Clouds } from "../Ambience";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
+import { MatchResearchPanel } from "./MatchResearchPanel";
 import { bounds, layoutIslands, SQUASH, type IslandSpot, type Person } from "./layout";
 
 type IslandsData = { me: Person; friends: Person[] };
 
 type Props = {
   found: Candidate[];
+  /** The discovery run the found people came from (for "Research this match"). */
+  foundRunId?: string | null;
+  /** What the sender is looking for, to focus the research. */
+  goal?: string | null;
   research: ResearchIsland[];
   reduced: boolean;
   refreshKey?: number;
@@ -27,7 +32,7 @@ type Props = {
 
 const VIEW = { w: 1600, h: 900 };
 
-export function IslandsScene({ found, research, reduced, refreshKey = 0, onOpenFriends }: Props) {
+export function IslandsScene({ found, foundRunId = null, goal = null, research, reduced, refreshKey = 0, onOpenFriends }: Props) {
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -202,7 +207,7 @@ export function IslandsScene({ found, research, reduced, refreshKey = 0, onOpenF
       </div>
 
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} byKey={byKey} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 text-center text-sm text-ui-ink shadow-md backdrop-blur-md">
           <p className="font-medium">Your island is a little lonely.</p>
@@ -245,7 +250,7 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; onClose: () => void }) {
+function IslandCard({ spot, byKey, runId, goal, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; runId: string | null; goal: string | null; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const kindLine =
@@ -277,6 +282,7 @@ function IslandCard({ spot, byKey, onClose }: { spot: IslandSpot | null; byKey: 
           <p className="mt-2 text-xs">
             {spot.forwarded ? `Only ${via ?? "your friend"} can pass your message on.` : "Goose can carry your message here."} You&apos;re only connected if they reply.
           </p>
+          {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
         </>
       )}
     </section>

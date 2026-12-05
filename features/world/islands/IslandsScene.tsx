@@ -16,7 +16,7 @@ import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
-import { MatchResearchPanel } from "./MatchResearchPanel";
+import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
 import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
@@ -268,6 +268,8 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
+  // The route line already says how they're connected, so that bullet is left off.
+  const reasons = match ? whyBullets(match).filter((b) => !/^Connected through/.test(b)) : [];
   const kindLine =
     spot.kind === "me" ? "Your island" : spot.kind === "mutual" ? "You know them off Goose" : null;
   return (
@@ -285,16 +287,11 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
       </div>
       {found ? (
         <>
-          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-ui-muted">Why Goose found them</p>
-          <ul className="mt-1 space-y-1 text-sm">
-            {(match ? whyBullets(match) : ["Connected through someone you know"]).map((b) => (
-              <li key={b} className="flex gap-2">
-                <span aria-hidden className="text-[#4f8a57]">✓</span>
-                {b}
-              </li>
-            ))}
-          </ul>
-          {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
+          {runId ? (
+            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} />
+          ) : (
+            <ReasonList items={reasons} />
+          )}
         </>
       ) : spot.interests.length > 0 ? (
         <ul className="mt-2.5 flex flex-wrap gap-1.5">

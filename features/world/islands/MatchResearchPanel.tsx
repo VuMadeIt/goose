@@ -29,7 +29,33 @@ const SOURCE_TEXT: Record<string, (n: number) => string> = {
   linked_page: () => "the page they link to",
 };
 
-const EVIDENCE_TEXT: Record<string, string> = { profile_interests: "Interests", bio: "Bio", caption: "Post", linked_page: "Linked page", interest_signal: "Signal" };
+
+/** A small painted-style mark per reason, picked by keyword (text glyphs, never emoji). */
+const REASON_ICONS: Array<[RegExp, string]> = [
+  [/music|song|band|guitar|piano|sing|jazz/, "♪"],
+  [/film|photo|video|content|youtube|tiktok|vlog/, "❀"],
+  [/art|draw|paint|design|illustrat|writ|poe/, "✎"],
+  [/book|read/, "❧"],
+  [/sport|ball|run|climb|hik|gym|fitness|soccer|tennis/, "✦"],
+  [/code|software|hack|build|startup|founder|tinker|project/, "✧"],
+  [/club|community|friend|follow|connected|mutual/, "☘"],
+];
+const reasonIcon = (t: string) => `${REASON_ICONS.find(([re]) => re.test(t.toLowerCase()))?.[1] ?? "✿"}\uFE0E`;
+
+/** Short reasons this person was found, each with its own small mark. */
+export function ReasonList({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-1 text-sm">
+      {items.map((t) => (
+        <li key={t} className="flex gap-2">
+          <span aria-hidden className="w-4 shrink-0 text-center text-moss-accent">{reasonIcon(t)}</span>
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** How the friend on this route gets the message to them. */
 export function routeHelp(r: Result["route"], label: string, demo: boolean): string {
@@ -40,7 +66,7 @@ export function routeHelp(r: Result["route"], label: string, demo: boolean): str
   return `Goose asks ${via} to pass your message on. They confirm they know ${label} first.`;
 }
 
-export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: string; candidateRowId: string; goal: string | null }) {
+export function MatchResearchPanel({ runId, candidateRowId, goal, reasons = [] }: { runId: string; candidateRowId: string; goal: string | null; reasons?: string[] }) {
   const [state, setState] = useState<{ status: "idle" | "loading" | "done" | "error"; result?: Result; message?: string }>({ status: "idle" });
   const [steps, setSteps] = useState<Step[]>([]);
   const [copied, setCopied] = useState(false);
@@ -95,8 +121,9 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
 
   if (state.status === "idle" || state.status === "error")
     return (
-      <div className="mt-3">
-        <button type="button" onClick={run} className="paper-btn paper-btn-teal w-full px-3 py-1.5 text-sm">
+      <div>
+        <ReasonList items={reasons} />
+        <button type="button" onClick={run} className="mt-3 paper-btn paper-btn-teal w-full px-3 py-1.5 text-sm">
           Research this match
         </button>
         {state.message && <p role="alert" className="mt-1.5 text-xs text-ui-ink">{state.message}</p>}
@@ -105,8 +132,9 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
 
   if (state.status === "loading")
     return (
-      <div role="status" aria-live="polite" className="mt-3 space-y-1 text-xs">
-        <p className="flex items-center gap-2 font-medium text-ui-ink">
+      <div role="status" aria-live="polite" className="space-y-1 text-xs">
+        <ReasonList items={reasons} />
+        <p className="mt-3 flex items-center gap-2 font-medium text-ui-ink">
           <span className="inline-block size-2 animate-pulse rounded-full bg-sunset-apricot" /> Goose is reading up on them…
         </p>
         <StepList steps={steps} />
@@ -116,18 +144,10 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
   const r = state.result!;
   const demo = r.provider === "fixture";
   return (
-    <div className="mt-3 space-y-2.5 border-t border-ui-muted/15 pt-3 text-xs">
-      <p className="text-sm leading-snug">{r.summary}</p>
-      {r.commonGround.length > 0 && (
-        <ul className="space-y-0.5">
-          {r.commonGround.map((t) => (
-            <li key={t} className="flex gap-1.5"><span aria-hidden className="text-moss-accent">✿</span>{t}</li>
-          ))}
-        </ul>
-      )}
-      <div className="paper-flat rounded-xl p-2.5">
-        <p className="text-[11px] uppercase tracking-wide text-ui-muted">Opener</p>
-        <p className="mt-0.5 text-sm leading-snug">{r.opener}</p>
+    <div className="text-xs">
+      <ReasonList items={r.commonGround.length ? r.commonGround : reasons} />
+      <div className="mt-3 paper-flat rounded-xl p-2.5">
+        <p className="text-sm leading-snug">{r.opener}</p>
         <button
           type="button"
           onClick={() => navigator.clipboard?.writeText(r.opener).then(() => setCopied(true), () => {})}
@@ -136,53 +156,25 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
           {copied ? "Copied" : "Copy opener"}
         </button>
       </div>
-
-      <Section title="Why they're on your list">
-        <p>{r.why.explanation}</p>
-        {r.why.evidence.length > 0 && (
-          <ul className="mt-1 space-y-0.5 text-ui-muted">
-            {r.why.evidence.map((e, i) => (
-              <li key={i}><span className="font-medium text-ui-ink">{EVIDENCE_TEXT[e.sourceType] ?? e.sourceType}:</span> {e.excerpt}</li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section title={`How ${r.route.via ?? "your friend"} helps`}>
-        <p>{routeHelp(r.route, r.label, demo)}</p>
-      </Section>
-
-      <Section title="What Goose read">
-        <p>
-          {r.sources.length ? r.sources.map((s) => SOURCE_TEXT[s.kind]?.(s.count) ?? s.kind).join(", ") : "match evidence only"}
-          {demo ? ". Public data here comes from the labeled demo network, not live Instagram." : r.provider === "hikerapi" ? ", live from Instagram via HikerAPI." : "."}
-        </p>
-        <p className="mt-0.5 text-ui-muted">
-          {r.source === "claude" ? "Summarized by Claude." : "Simple summary from the evidence (no model answer)."}
-          {r.cached ? " Saved from earlier, so this was instant." : " Only this summary is kept, for a few hours, so reopening is free."}
-        </p>
-        {r.steps.length > 0 && (
-          <details className="mt-1">
-            <summary className="cursor-pointer text-ui-muted">Steps</summary>
-            <StepList steps={r.steps} />
-          </details>
-        )}
-      </Section>
-      {r.limitations.map((l) => (
-        <p key={l} className="text-ui-muted">{l}</p>
-      ))}
+      <details className="mt-2 text-ui-muted">
+        <summary className="cursor-pointer select-none py-0.5 hover:text-ui-ink">How Goose found them</summary>
+        <div className="mt-1 space-y-1.5 leading-snug">
+          <p>{routeHelp(r.route, r.label, demo)}</p>
+          <p>
+            Read {r.sources.length ? r.sources.map((s) => SOURCE_TEXT[s.kind]?.(s.count) ?? s.kind).join(", ") : "match evidence only"}
+            {demo ? " (labeled demo network, not live Instagram)." : r.provider === "hikerapi" ? ", live from Instagram via HikerAPI." : "."}
+            {r.source === "claude" ? " Summarized by Claude." : ""}
+          </p>
+          {r.limitations.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+          {r.steps.length > 0 && <StepList steps={r.steps} />}
+        </div>
+      </details>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-ui-muted">{title}</p>
-      <div className="mt-0.5 leading-snug">{children}</div>
-    </div>
-  );
-}
 
 function StepList({ steps }: { steps: Step[] }) {
   return (

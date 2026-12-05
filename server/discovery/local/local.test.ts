@@ -4,7 +4,7 @@ import { FIXTURE_ACTORS, FIXTURE_NOW, InMemoryEventBus, SCENARIOS } from "@/shar
 import { fixtureDiscoveryGraph } from "./fixture-graph";
 import { scoreAgainstAudience } from "./scoring";
 import { searchLocal } from "./search";
-import { GooseDiscoveryService } from "./service";
+import { DiscoveryBusyError, GooseDiscoveryService, MAX_RUNNING_PER_SENDER } from "./service";
 
 const now = new Date(FIXTURE_NOW);
 const ids = (r: { candidates: DiscoveryResult["candidates"] }) => r.candidates.map((c) => (c.ref.kind === "profile" ? c.ref.profileId : c.ref.externalId));
@@ -80,5 +80,28 @@ describe("GooseDiscoveryService (local path)", () => {
   it("only the sender can read results", async () => {
     const { svc, runId } = await run("sufficient");
     await expect(svc.getResults(FIXTURE_ACTORS.friendA, runId)).rejects.toThrow();
+  });
+});
+
+describe("concurrent searches", () => {
+  it("reuses a running identical search and caps different ones per sender", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const svc = new GooseDiscoveryService({
+      graph: fixtureDiscoveryGraph(),
+      events: new InMemoryEventBus(() => now),
+      now: () => now,
+      fallback: async () => (await gate, { candidates: [], limitations: [], providerRequests: 0, modelCalls: 0, workers: 0, partial: false }),
+    });
+    const input = SCENARIOS.partial.input;
+    const a = await svc.search(FIXTURE_ACTORS.sender, input);
+    expect((await svc.search(FIXTURE_ACTORS.sender, { ...input, goal: `  ${input.goal.toUpperCase()} ` })).runId).toBe(a.runId);
+    const variants = Array.from({ length: MAX_RUNNING_PER_SENDER - 1 }, (_, i) => ({ ...input, goal: `${input.goal} ${i}` }));
+    for (const v of variants) await svc.search(FIXTURE_ACTORS.sender, v);
+    await expect(svc.search(FIXTURE_ACTORS.sender, { ...input, goal: "one too many" })).rejects.toBeInstanceOf(DiscoveryBusyError);
+    await expect(svc.search(FIXTURE_ACTORS.loner, SCENARIOS.empty.input)).resolves.toBeTruthy();
+    release();
+    await svc.wait(a.runId);
+    expect((await svc.search(FIXTURE_ACTORS.sender, input)).runId).not.toBe(a.runId);
   });
 });

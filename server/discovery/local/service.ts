@@ -42,8 +42,20 @@ export interface DiscoveryServiceDeps {
   deadlineMs?: number;
 }
 
+/** Running searches per sender. Each can spend real provider budget, so the cap is small. */
+export const MAX_RUNNING_PER_SENDER = 2;
+
+export class DiscoveryBusyError extends Error {
+  constructor() {
+    super("Too many searches are already running; wait for one to finish.");
+    this.name = "DiscoveryBusyError";
+  }
+}
+
 interface Run {
   senderId: Id;
+  /** Same sender + same goal and audience while running → the same run (no duplicate spend). */
+  key: string;
   result: DiscoveryResult;
   controller: AbortController;
   cancelledByUser: boolean;
@@ -63,11 +75,19 @@ export class GooseDiscoveryService implements DiscoveryService {
   async search(actor: Actor, raw: DiscoveryGoal): Promise<{ runId: Id }> {
     if (actor.kind !== "profile") throw new Error("Only signed-in profiles can search");
     const input = DiscoveryGoal.parse(raw);
-    const runId = randomUUID();
     const senderId = actorId(actor);
+    const key = JSON.stringify([input.goal.trim().toLowerCase(), input.audience]);
+    let running = 0;
+    for (const [id, r] of this.runs) {
+      if (r.senderId !== senderId || r.result.status !== "running") continue;
+      if (r.key === key) return { runId: id };
+      running++;
+    }
+    if (running >= MAX_RUNNING_PER_SENDER) throw new DiscoveryBusyError();
+    const runId = randomUUID();
     const controller = new AbortController();
     const result: DiscoveryResult = { runId, status: "running", source: "local", candidates: [], strongMatchCount: 0, fallbackUsed: false, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } };
-    const run: Run = { senderId, result, controller, cancelledByUser: false, done: Promise.resolve(), persisted: Promise.resolve(), routeLabels: {} };
+    const run: Run = { senderId, key, result, controller, cancelledByUser: false, done: Promise.resolve(), persisted: Promise.resolve(), routeLabels: {} };
     await this.deps.store?.create({ runId, senderId, goal: input.goal, audience: input.audience, deadlineAt: new Date(Date.now() + this.deadlineMs) });
     this.runs.set(runId, run);
     this.emit(run, { type: "discovery.started", payload: { goal: input.goal } });

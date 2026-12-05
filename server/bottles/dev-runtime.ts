@@ -1,7 +1,7 @@
 /**
  * DEV/TEST wiring for the bottle routes: the real RealBottleService on top of J1's sessions and
- * J2's real DeliveryService (in-memory), with the labeled fixture DiscoveryService standing in
- * until L1/L2 ship. Never used in production (runtime.ts refuses).
+ * J2's real DeliveryService (in-memory), with the real L1/L2 DiscoveryService. Never used in
+ * production (runtime.ts refuses).
  *
  * Storage follows J1/J2: on Postgres, bottles live in the `bottles` table that delivery also reads
  * (PgBottleRepo); in memory, they are mirrored into J2's dev BottleReader. Either way delivery
@@ -47,10 +47,17 @@ export type DevBottleRuntime = BottleHttpDeps & { bottles: RealBottleService; di
 
 /** Builds the runtime over a delivery context. `resolveActor` comes from J1's session cookies. */
 export async function buildDevBottleRuntime(ctx: DeliveryContext, resolveActor: BottleHttpDeps["resolveActor"]): Promise<DevBottleRuntime> {
-  const fx = await import("@/shared/fixtures");
-  // Discovery events go onto the same scoped bus as everything else.
-  const bus = { publish: ctx.auth.bus.publish } as unknown as InstanceType<typeof fx.InMemoryEventBus>;
-  const discovery = new fx.FakeDiscoveryService({ bus });
+  // The real L1/L2 DiscoveryService; it copies its events onto the scoped bus itself.
+  const { discoveryForAuth } = await import("@/server/discovery/local/runtime");
+  const { service } = await discoveryForAuth(ctx.auth);
+  const discovery: DevDiscovery = {
+    search: (actor, input) => service.search(actor, input),
+    // Callers here want the finished result (the dev discover route, release revalidation).
+    getResults: async (actor, runId) => {
+      await service.wait(runId);
+      return service.getResults(actor, runId);
+    },
+  };
   const repo: BottleRepo = ctx.auth.rpc ? new PgBottleRepo(ctx.auth.rpc) : new MirroredRepo(ctx.devBottles!);
   const bottles = new RealBottleService({
     repo,

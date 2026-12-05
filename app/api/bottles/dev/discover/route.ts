@@ -3,8 +3,8 @@ import { errorResponse } from "@/server/bottles/http";
 import { getBottleRuntime } from "@/server/bottles/runtime";
 
 /**
- * DEV ONLY stand-in for L1's POST /api/discovery: runs the labeled fixture DiscoveryService for
- * the signed-in sender and returns the finished result. 404 in production.
+ * DEV ONLY one-shot discovery: runs the real L1/L2 DiscoveryService (same runs as POST
+ * /api/discovery) for the signed-in sender and returns the finished result. 404 in production.
  */
 export async function POST(req: Request) {
   const rt = process.env.NODE_ENV === "production" ? null : await getBottleRuntime();

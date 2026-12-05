@@ -2,7 +2,7 @@
  * Wiring for the bottle routes.
  *
  * Development: the real RealBottleService over J1 sessions + J2's real DeliveryService
- * (in-memory), with labeled fixture discovery until L1/L2 land (see dev-runtime.ts).
+ * (in-memory), with the real L1/L2 DiscoveryService (see dev-runtime.ts).
  *
  * Production: returns null (routes answer 503) until all of these exist:
  *   - discovery:   L1/L2 real DiscoveryService

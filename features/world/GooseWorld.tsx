@@ -25,14 +25,16 @@ type Props = {
   corner?: React.ReactNode;
   /** Opens the friends panel (from the islands view's empty state). */
   onOpenFriends?: () => void;
+  /** Where the scene remembers replies already played/opened (default: per actor). */
+  storageKey?: string;
 };
 
 export type WorldView = "lake" | "islands";
 
-export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends }: Props) {
+export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends, storageKey }: Props) {
   const reduced = !!useReducedMotion();
   const audio = useAudio();
-  const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, onOpenConversation });
+  const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, storageKey, onOpenConversation });
   useEffect(() => {
     for (const id of readConversationIds ?? []) markRead(id);
   }, [readConversationIds, markRead]);

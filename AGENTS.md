@@ -18,6 +18,27 @@ When a human tells you who they are, look up their two packages in the mapping t
 
 Before you write code, check out your package's branch (`lane/<id>-…`, listed below) in its own worktree. For example: `git worktree add ../goose-l1 lane/l1-local-discovery`. Then run `pnpm install && pnpm check`.
 
+## What's next (updated 2026-12-05)
+
+Every first milestone above is merged. The goal now is the two-minute demo in spec §12, run end to end on `/` (not `/dev/*`) with three real sessions: sender, intermediary and recipient. Take your items in order. Start each one on a fresh branch from `main` (`lane/<id>-<topic>`), and list in the PR which items it closes. When you finish one, update this section in the same PR.
+
+**Wajeeh (W1/W2)**
+1. Review James's open PRs: #14 (Realtime anon-key test), #21 (clear error for unsaved candidates) and #23 (release copy for that error).
+2. Rehearse the whole demo on `/` in three browsers: search → release → intermediary forwards → recipient replies → goose returns → chat → connect. File what breaks with the owning lane.
+3. Fixture discovery still labels people "Someone into …" on `/dev/world`. Use the demo names instead (`shared/fixtures/fake-discovery.ts`; shared, so Wajeeh merges).
+4. Narrow screens: the lake's sun sits off the right edge, and below 768 px the release card covers the found islands.
+
+**Lucas (L1/L2)**
+1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
+2. A live HikerAPI run on the demo network, within the swarm caps, with a labeled cached fallback for a bad network on demo day (spec §12).
+3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell.
+
+**James (J1/J2)**
+1. Land #14 and #21 after review.
+2. Demo steps 3–5 on `/`, checked by hand and fixed where broken. The intermediary sees "Can you pass this on?" and copies the invite. The recipient opens `/invite/…`, confirms their email with a code and replies. The sender's chat then shows the replier's name and the message the goose carried.
+3. Demo step 6: Connect in the chat → request → the other side accepts → `friendship.accepted` with its cue. Check the new friend then shows up on the sender's islands.
+4. Demo accounts for the intermediary and recipient sessions, in README "Demo accounts".
+
 ## How to work
 
 1. Read this file, then the spec sections for your work package (table below). Inspect existing code before writing new code. Follow the repo's conventions.
@@ -58,7 +79,7 @@ pnpm db:seed:fixtures    # fixture rows only, local only; never touches real par
 pnpm test:integration    # needs pnpm db:start
 ```
 
-Copy `.env.example` to `.env.local`. Server-only: `ANTHROPIC_API_KEY`, `GOOSE_ORCHESTRATOR_MODEL`, `GOOSE_WORKER_MODEL`, `HIKERAPI_ACCESS_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Everything works on fixtures with no env vars set.
+Copy `.env.example` to `.env.local`. Server-only: `ANTHROPIC_API_KEY` (or `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` for an Anthropic-compatible gateway such as OpenRouter), `GOOSE_ORCHESTRATOR_MODEL`, `GOOSE_WORKER_MODEL`, `HIKERAPI_ACCESS_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOSE_SESSION_SECRET`. Optional: `GOOSE_STORAGE`, `GOOSE_REALTIME`. Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`. In development you're signed in as `demo_sender` automatically. Everything works on fixtures with no env vars set.
 
 Stack: Next.js 16 (read `node_modules/next/dist/docs/` before using an API you are unsure about), React 19, TypeScript, Tailwind 4, Zod 4, Supabase, Anthropic TypeScript SDK, Motion, React Flow (`@xyflow/react`), Vitest. 2D only: no Three.js/WebGL for the MVP. Design tokens (palette from spec §4) are in `app/globals.css` as Tailwind colors, e.g. `bg-water-teal`, `text-ui-ink`.
 

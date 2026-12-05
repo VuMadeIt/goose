@@ -44,6 +44,13 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 - Migration `20261205010000_bottle_lifecycle.sql`: `bottle_is_live`, `expire_due_bottles`, `withdraw_bottle` (revoke open forward requests and unredeemed links), expiry clamping for links and forward requests. Not applied anywhere yet.
 - `/api/bottles/*` answer `503` until auth (J1), real discovery (L1/L2), real delivery (J2) and a Postgres bottle repo are wired in `server/bottles/runtime.ts`. `/api/goose/chat` allows anonymous use only outside production.
 
+## World, goose and sound (W1)
+
+- `features/world/sceneMachine.ts`: the goose state machine. Only canonical events move the goose; clips end on timers (`choreography.ts`), so state is right with animation off. Opened arrivals persist in `localStorage` (`goose.scene.played.*`) and never replay.
+- `features/world/GooseWorld.tsx`: scene + composer + release card. `WorkspaceShell.tsx`: activity rail and one panel; other lanes pass their panels in (`inbox`, `network`, `me`).
+- `lib/audio/`: one `AudioManager` (synthesized cues, SFX/ambient channels, persisted mute, unlock on first press of the sound button). `AudioProvider`, `useAudio`, `SoundToggle` in `lib/audio/react.tsx`.
+- `/dev/world`: the full loop on fixtures. "auto-reply" makes the fixture recipient reply after 4 s; "+1h clock" moves the dev clock forward to show expiry.
+
 ## Known limitations
 
 - Only fixture adapters exist so far; real services land lane by lane.

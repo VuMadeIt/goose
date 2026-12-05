@@ -48,9 +48,10 @@ describe("friend islands layout", () => {
   });
 
   it("maps interests to props, with a banner for anything else", () => {
-    expect(propFor("bowling")).toBe("bowling");
+    expect(propFor("bowling")).toBe("sport");
     expect(propFor("indie games")).toBe("games");
-    expect(propFor("film photography")).toBe("art");
+    expect(propFor("film photography")).toBe("film");
+    expect(propFor("hackathons")).toBe("code");
     expect(propFor("birdwatching")).toBe("banner");
   });
 });

@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 export function Envelope({ open, children }: { open: boolean; children: React.ReactNode }) {
   const still = useReducedMotion();
   return (
-    <div className="relative mx-auto w-full max-w-md" style={{ perspective: 800 }}>
+    <div className="relative mx-auto w-full max-w-lg" style={{ perspective: 800 }}>
       <AnimatePresence initial={false}>
         {!open && (
           <motion.div
@@ -13,7 +13,7 @@ export function Envelope({ open, children }: { open: boolean; children: React.Re
             exit={still ? { opacity: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: still ? 0 : 0.4 }}
             aria-hidden="true"
-            className="relative mx-auto h-40 w-64 rounded-md bg-goose-cream shadow-lg ring-1 ring-dusty-rose/50"
+            className="relative mx-auto h-40 w-64 rounded-md paper"
           >
             <motion.div
               className="absolute inset-x-0 top-0 h-24 origin-top"
@@ -28,7 +28,7 @@ export function Envelope({ open, children }: { open: boolean; children: React.Re
           initial={still ? false : { opacity: 0, y: 30, rotateX: -12 }}
           animate={{ opacity: 1, y: 0, rotateX: 0 }}
           transition={{ duration: still ? 0 : 0.7, ease: "easeOut" }}
-          className="rounded-xl bg-goose-cream/95 p-6 text-left shadow-xl ring-1 ring-dusty-rose/40"
+          className="paper-torn px-8 py-7 text-center"
         >
           {children}
         </motion.div>

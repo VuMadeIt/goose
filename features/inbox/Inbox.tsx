@@ -8,6 +8,7 @@ import type { ConversationSummary } from "@/server/messaging/service";
 import type { IncomingLetter } from "@/server/delivery/service";
 import { Conversation } from "./Conversation";
 import { useGooseEvents } from "./useGooseEvents";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 
 /**
  * Inbox panel (J2): forward requests to act on, letters waiting for a reply, and conversations.
@@ -90,24 +91,25 @@ export function Inbox({ session, onArrival, openRequest }: {
       {myId && <PassedOn profileId={myId} refreshKey={tick} hide={Object.values(pinned).length > 0} />}
       {letters.length > 0 && (
         <section aria-label="Letters" className="space-y-2">
-          <h3 className="font-semibold">A goose brought you something</h3>
+          <h3 className="font-display text-base">A goose brought you something</h3>
           {letters.map((l) => <Letter key={l.deliveryId} letter={l} onDone={(cid) => { load(); if (cid) setOpen(cid); }} />)}
         </section>
       )}
       <section aria-label="Conversations" className="space-y-1">
-        <h3 className="font-semibold">Conversations</h3>
+        <h3 className="font-display text-base">Conversations</h3>
         {!conversations && <p className="text-ui-muted">Loading…</p>}
         {conversations?.length === 0 && <p className="text-ui-muted">No conversations yet. When someone replies to your goose, it shows up here.</p>}
-        <ul className="divide-y divide-ui-muted/10">
-          {conversations?.map((c) => (
-            <li key={c.id}>
-              <button onClick={() => setOpen(c.id)} className="flex w-full items-start gap-2 py-2 text-left hover:bg-goose-cream/50">
+        <ul className="space-y-2">
+          {conversations?.map((c, i) => (
+            <li key={c.id} className="rise-in" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+              <button onClick={() => setOpen(c.id)} className="painted group flex w-full items-center gap-3 px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 active:translate-y-0">
+                <span className="transition-transform duration-200 group-hover:-rotate-6"><GooseAvatar name={c.title} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate ${c.unread ? "font-semibold" : ""}`}>{c.title}</span>
+                  <span className={`block truncate font-display text-base ${c.unread ? "font-semibold" : ""}`}>{c.title}</span>
                   <span className="block truncate text-xs text-ui-muted">{c.lastMessage?.body ?? ""}</span>
                   {c.bottleBody && <span className="block truncate text-[11px] italic text-ui-muted/80">From your goose: “{c.bottleBody}”</span>}
                 </span>
-                {c.unread > 0 && <span className="rounded-full bg-goose-bill px-1.5 text-xs text-white" aria-label={`${c.unread} unread`}>{c.unread}</span>}
+                {c.unread > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-goose-bill px-1.5 text-xs font-semibold text-white ring-2 ring-[#fbf6ec]" aria-label={`${c.unread} unread`}>{c.unread}</span>}
               </button>
             </li>
           ))}
@@ -136,13 +138,13 @@ function Letter({ letter, onDone }: { letter: IncomingLetter; onDone: (conversat
     onDone();
   }
   return (
-    <div className="space-y-2 rounded-xl bg-goose-cream/80 p-3">
+    <div className="painted painted-teal space-y-2 p-3.5">
       {letter.viaFirstName && <p className="text-xs font-medium text-moss-accent">Reached you through {letter.viaFirstName}</p>}
       <p className="whitespace-pre-wrap">{letter.messageBody}</p>
       <form onSubmit={reply} className="flex gap-2">
         <label className="sr-only" htmlFor={`reply-${letter.deliveryId}`}>Reply</label>
-        <input id={`reply-${letter.deliveryId}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply privately" className="min-w-0 flex-1 rounded border border-ui-muted/30 bg-white px-2 py-1.5" />
-        <button disabled={!text.trim()} className="rounded bg-deep-water px-3 py-1.5 text-white disabled:opacity-40">Reply</button>
+        <input id={`reply-${letter.deliveryId}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply privately" className="paper-field min-w-0 flex-1 rounded-full px-3 py-1.5" />
+        <button disabled={!text.trim()} className="paper-btn paper-btn-teal px-3.5 py-1.5">Reply</button>
         <button type="button" onClick={pass} className="text-xs text-ui-muted underline">Pass</button>
       </form>
       {error && <p role="alert" className="text-xs text-red-800">{error}</p>}
@@ -179,18 +181,18 @@ function PassedOn({ profileId, refreshKey, hide }: { profileId: string; refreshK
   if (hide || saved.length === 0) return null;
   return (
     <section aria-label="Invitations you passed on" className="space-y-1.5">
-      <h3 className="font-semibold">Invitations you passed on</h3>
+      <h3 className="font-display text-base">Invitations you passed on</h3>
       <ul className="space-y-1.5">
         {saved.map((inv) => {
           const state = states[inv.deliveryId];
           const shareable = !state || state === "open";
           return (
-            <li key={inv.deliveryId} className="rounded-xl bg-white/60 px-3 py-2">
+            <li key={inv.deliveryId} className="paper-flat rounded-xl px-3 py-2">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">For {inv.label}</span>
                 <span className="text-xs text-ui-muted">{state ? STATE_TEXT[state] : ""}</span>
                 {shareable && (
-                  <button type="button" onClick={() => setOpen(open === inv.deliveryId ? null : inv.deliveryId)} className="rounded-full border border-deep-water/30 px-2.5 py-0.5 text-xs text-deep-water">
+                  <button type="button" onClick={() => setOpen(open === inv.deliveryId ? null : inv.deliveryId)} className="paper-btn paper-btn-cream px-2.5 py-0.5 text-xs">
                     {open === inv.deliveryId ? "Close" : "Share again"}
                   </button>
                 )}

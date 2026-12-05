@@ -97,14 +97,14 @@ export function ShareInvite({ invite, option, showLabel = true }: { invite: Save
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-ui-muted/20 bg-white/70 p-3">
+    <div className="space-y-2 paper-flat rounded-xl p-3">
       {showLabel && <p className="text-xs font-medium text-ui-muted">For {invite.label}</p>}
       <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-sm [overflow-wrap:anywhere]">{text}</pre>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" onClick={() => copy("message")} className="rounded-full bg-deep-water px-3 py-1.5 font-medium text-white shadow-sm">
+        <button type="button" onClick={() => copy("message")} className="paper-btn paper-btn-teal px-3 py-1.5">
           {copied === "message" ? "Copied ✓" : "Copy message + link"}
         </button>
-        <button type="button" onClick={() => copy("link")} className="rounded-full border border-deep-water/30 px-3 py-1.5 font-medium text-deep-water">
+        <button type="button" onClick={() => copy("link")} className="paper-btn paper-btn-cream px-3 py-1.5">
           {copied === "link" ? "Copied ✓" : "Copy link"}
         </button>
         <button type="button" onClick={() => setQr((q) => !q)} aria-expanded={qr} className="rounded-full px-2 py-1.5 text-ui-muted underline">

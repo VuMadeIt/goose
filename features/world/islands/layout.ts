@@ -48,7 +48,10 @@ export function seedOf(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * SQUASH });
+// Islands sit on a taller ellipse than the island tops are squashed, so back-row islands clear the
+// tall painted cliffs of the ones in front.
+const RING_SQUASH = 0.72;
+const ring = (a: number, R: number, squash = RING_SQUASH) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * squash });
 
 /** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
 export function foundInterests(c: Candidate): string[] {
@@ -60,11 +63,14 @@ export function foundInterests(c: Candidate): string[] {
 }
 
 export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 150, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
+  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 205, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
   const bridges: Bridge[] = [];
 
   const n = friends.length;
-  const R1 = Math.max(500, 100 * n);
+  // A full ring (more than five friends) is flattened so it stays wide and low on the water.
+  const full = n > 5;
+  const R1 = full ? Math.max(700, 85 * n) : Math.max(540, 104 * n);
+  const squash = full ? 0.38 : RING_SQUASH;
   // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
   // more than that and they ring you all the way round.
   const angleOf = new Map<string, number>();
@@ -73,7 +79,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
     angleOf.set(f.id, a);
     const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 92 : 110, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    islands.push({ key, kind: "friend", ...ring(a, R1, squash), r: n > 6 ? 112 : 142, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
@@ -94,7 +100,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     }
     const key = `c:${c.candidateRowId}`;
     islands.push({
-      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120), r: 96, label: c.displayLabel, interests: foundInterests(c),
+      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120, squash), r: 96, label: c.displayLabel, interests: foundInterests(c),
       seed: seedOf(c.candidateRowId), strong: c.isStrong && c.evidence.length > 0, via: viaId ? `p:${viaId}` : undefined,
       explanation: c.explanation, forwarded: c.deliveryChannel === "forwarded",
     });
@@ -111,7 +117,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
  * friend islands never move when a search starts.
  */
 export function mutualSpots(meKey: string, mutuals: { slot: number; label: string }[], friendCount: number): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const R1 = Math.max(500, 100 * friendCount);
+  const R1 = Math.max(520, 100 * friendCount);
   const SIDES = [12, 168, 40].map((d) => (d * Math.PI) / 180);
   const islands: IslandSpot[] = [];
   const bridges: Bridge[] = [];
@@ -156,24 +162,25 @@ export function keptIndexes(n: number, kept: number): Set<number> {
 /** Bounding box of everything, for fitting the camera. */
 export function bounds(islands: IslandSpot[]) {
   const xs = islands.flatMap((i) => [i.x - i.r, i.x + i.r]);
-  const ys = islands.flatMap((i) => [i.y - i.r, i.y + i.r * 0.9]);
+  const ys = islands.flatMap((i) => [i.y - i.r * 0.8, i.y + i.r * 0.8]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 
 /** A prop drawn on an island for an interest. Unknown interests get a little banner. */
-export type PropKind = "games" | "music" | "art" | "books" | "garden" | "bowling" | "cooking" | "code" | "climbing" | "running" | "banner";
+export type PropKind = "code" | "art" | "music" | "books" | "sport" | "film" | "garden" | "cooking" | "games" | "pitch" | "running" | "banner";
 
 const PROP_RULES: Array<[RegExp, PropKind]> = [
-  [/bowl/, "bowling"],
-  [/game/, "games"],
+  [/film|photo|video|youtube|tiktok|vlog|content/, "film"],
+  [/game|arcade/, "games"],
+  [/basket|ball|soccer|tennis|bowl|sport|volley|hockey/, "sport"],
   [/music|band|song|guitar|jazz|piano|sing/, "music"],
-  [/art|draw|paint|illustrat|photo|film/, "art"],
+  [/art|draw|paint|illustrat|design/, "art"],
   [/book|read|poe|writ/, "books"],
   [/garden|plant|flower/, "garden"],
   [/cook|bak|food|coffee/, "cooking"],
-  [/software|code|coding|program|build|weird things|tinker|project/, "code"],
-  [/climb|boulder|hik/, "climbing"],
-  [/run|marathon|jog/, "running"],
+  [/pitch|startup|founder|entrepreneur|business/, "pitch"],
+  [/software|code|coding|program|hackathon|build|weird things|tinker|project/, "code"],
+  [/run|marathon|jog|climb|boulder|hik/, "running"],
 ];
 
 export function propFor(interest: string): PropKind {

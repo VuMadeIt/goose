@@ -54,8 +54,9 @@ function puffsFor(w: number, seed: number): Puff[] {
  * little higher, so the shade shows as a crescent along the round bottom. Width `w`, resting on y = 0.
  */
 export function Cloud({ w = 260, seed = 0.3, tint = "sunset" }: { w?: number; seed?: number; tint?: "sunset" | "day" }) {
-  const puffs = puffsFor(w, seed);
-  const c = tint === "sunset" ? { shade: "#e8c6d2", body: "#fbeae6", top: "#fffaf4" } : { shade: "#d5e2ee", body: "#eef4f9", top: "#ffffff" };
+  // rounded so server and browser render identical numbers (trig can differ in the last digit)
+  const puffs = puffsFor(w, seed).map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, r: Math.round(p.r * 100) / 100 }));
+  const c = tint === "sunset" ? { shade: "#dcaeb8", body: "#f9d3b8", top: "#fff0de" } : { shade: "#d5e2ee", body: "#eef4f9", top: "#ffffff" };
   const lift = w * 0.03;
   const silhouette = (dy: number, k: number) => (
     <>

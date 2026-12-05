@@ -99,7 +99,7 @@ export default function DevMessaging() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr_minmax(0,0.9fr)]">
-        <section className="min-w-0 space-y-3 rounded-xl border border-ui-muted/15 bg-white/60 p-4">
+        <section className="min-w-0 space-y-3 paper-flat rounded-xl p-4">
           <h2 className="font-semibold">Sender</h2>
           {isSender ? (
             <>
@@ -110,7 +110,7 @@ export default function DevMessaging() {
                     <option value={2}>2 minutes</option>
                   </select>
                 </label>
-                <button onClick={release} className="rounded bg-deep-water px-3 py-1.5 text-white">Release fixture bottle</button>
+                <button onClick={release} className="paper-btn paper-btn-teal px-3 py-1.5">Release fixture bottle</button>
                 {bottleId && <button onClick={withdraw} className="rounded border border-ui-muted/30 px-3 py-1.5">Withdraw</button>}
               </div>
               {bottleId && <><h3 className="text-sm font-medium">Where your goose went</h3><RouteStatusList routes={routes} /></>}
@@ -122,20 +122,20 @@ export default function DevMessaging() {
           <p className="text-xs text-ui-muted">To be the guest recipient, open the invite link in a private window, or switch to &ldquo;No identity&rdquo; here and open it in a new tab.</p>
         </section>
 
-        <section className="min-w-0 space-y-3 rounded-xl border border-ui-muted/15 bg-white/60 p-4">
+        <section className="min-w-0 space-y-3 paper-flat rounded-xl p-4">
           <h2 className="font-semibold">Inbox</h2>
           {session?.actor ? <Inbox key={`${current}-${tick}`} session={session} /> : <p className="text-sm text-ui-muted">Pick an identity, or verify as a guest on an invite page.</p>}
         </section>
 
         <section className="min-w-0 space-y-4">
           {session?.actor?.kind === "profile" && (
-            <div className="rounded-xl border border-ui-muted/15 bg-white/60 p-4">
+            <div className="paper-flat rounded-xl p-4">
               <h2 className="mb-2 font-semibold">Friends</h2>
               <FriendsPanel key={current} refreshKey={events.filter((e) => e.type.startsWith("friendship")).length} />
             </div>
           )}
           {session?.profile && (
-            <details className="rounded-xl border border-ui-muted/15 bg-white/60 p-4">
+            <details className="paper-flat rounded-xl p-4">
               <summary className="cursor-pointer font-semibold">Profile</summary>
               <div className="mt-3"><ProfileForm key={session.profile.id} initial={session.profile} /></div>
             </details>

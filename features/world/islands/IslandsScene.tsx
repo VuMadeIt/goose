@@ -2,21 +2,23 @@
 /**
  * Friend islands (W1): you, your friends as islands joined by wooden bridges, and the people your
  * latest search found as misty islands on a rope line behind the friend they're reached through.
- * Drag to look around, scroll or pinch-zoom with the buttons, tap an island to see what they share.
+ * Zoom with the buttons, drag to look around when the islands don't all fit, tap an island to see what they share.
  *
  * Data: /api/goose/islands (you + accepted friends, shared interests only) and the sender's own
  * DiscoveryResult. Research glow follows real `discovery.*` events via the scene state.
  */
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
-import { AMBIENCE_CSS, Clouds } from "../Ambience";
-import { NATURE_CSS, NatureDefs, Sun } from "../art/nature";
+import { AMBIENCE_CSS, Clouds, Flock } from "../Ambience";
+import { NATURE_CSS, NatureDefs } from "../art/nature";
+import seaAnimated from "@/assets/world/sea-anim.webp";
+import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
-import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
-import { MatchResearchPanel } from "./MatchResearchPanel";
-import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
+import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
+import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
+import { bounds, CENTER, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
 type IslandsData = { me: Person; friends: Person[] };
@@ -35,6 +37,8 @@ type Props = {
   onOpenFriends?: () => void;
   /** A card sits on the right (wide screens): fit the islands into the space left of it. */
   rightPanel?: boolean;
+  /** While the message can still be edited: put a researched opener into it. */
+  onUseOpener?: (text: string) => void;
 };
 
 const VIEW = { w: 1600, h: 900 };
@@ -42,17 +46,19 @@ const VIEW = { w: 1600, h: 900 };
 /** How long the keep/sink animation plays after a search's results land, before the swarm clears. */
 const SWARM_LINGER_MS = 3200;
 
-export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends, rightPanel = false }: Props) {
+export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends, rightPanel = false, onUseOpener }: Props) {
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
   const [hidden, setHidden] = useState(false);
-  const drag = useRef<{ px: number; py: number; cx: number; cy: number; moved: boolean } | null>(null);
-  /** True right after a drag, so the click that ends it doesn't select an island. */
-  const justDragged = useRef(false);
-  const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  // What the camera may show: the islands' bounds and the strip of water they fit in. Drag-to-pan is
+  // only on when the islands don't fit, and never lifts an island above the horizon.
+  const frame = useRef<{ b: ReturnType<typeof bounds>; left: number; right: number; top: number; bottom: number } | null>(null);
+  const [pannable, setPannable] = useState(false);
+  const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const dragged = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -104,6 +110,14 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         })
       : [];
 
+  // Keeps the islands inside the water strip: centred when they fit, otherwise pannable edge to edge.
+  function clampCam(c: { x: number; y: number; z: number }) {
+    const f = frame.current;
+    if (!f) return c;
+    const axis = (pos: number, lo: number, hi: number, min: number, max: number) =>
+      (max - min) * c.z <= hi - lo ? (lo + hi) / 2 - ((min + max) / 2) * c.z : Math.min(lo - min * c.z, Math.max(hi - max * c.z, pos));
+    return { z: c.z, x: axis(c.x, f.left, f.right, f.b.minX, f.b.maxX), y: axis(c.y, f.top, f.bottom, f.b.minY, f.b.maxY) };
+  }
   // Fit the camera whenever the set of islands changes.
   // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
   const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
@@ -122,13 +136,17 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     // Narrow screens put the card along the bottom (at most 60% of the screen): fit the islands above it.
     const sheet = rightPanel && !!el && el.clientWidth < 768 && el.clientHeight > 0;
     const top = 240;
-    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 140;
-    const room = panel ? vw * 0.5 : vw - 160;
+    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 190;
+    const room = panel ? vw * 0.5 : vw - 70;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
-    const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.05, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));
-    const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
-    const midY = sheet ? (top + bottom) / 2 : 525;
-    const t = setTimeout(() => setCam({ x: midX - cx * z, y: midY - cy * z, z }), 0);
+    // Always fit the height, so no island ever sits above the horizon; too wide at a readable size pans sideways.
+    const z = Math.min(1.45, (bottom - top) / (b.maxY - b.minY + 70), Math.max(sheet ? 0.25 : 0.42, room / (b.maxX - b.minX)));
+    const midY = (top + bottom) / 2;
+    frame.current = { b, left: midX - room / 2, right: midX + room / 2, top, bottom };
+    const t = setTimeout(() => {
+      setPannable((b.maxX - b.minX) * z > room + 1 || (b.maxY - b.minY) * z > bottom - top + 1);
+      setCam(clampCam({ x: midX - CENTER.x * z, y: midY - CENTER.y * z, z }));
+    }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
@@ -136,17 +154,33 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const researching = (s: IslandSpot) => active.some((r) => r.status === "lit" && anchorKey(r) === s.key);
   const anyResearch = research.some((r) => r.status === "lit");
 
-  const toScene = (clientX: number, clientY: number) => {
-    const ctm = svgRef.current?.getScreenCTM();
-    return ctm ? new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse()) : { x: clientX, y: clientY };
-  };
-
   const zoomBy = (k: number) =>
     setCam((c) => {
       const z = Math.max(0.45, Math.min(1.6, c.z * k));
       const cx = VIEW.w / 2, cy = 525; // zoom around the middle of the view
-      return { z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z };
+      const f = frame.current;
+      if (f) setPannable((f.b.maxX - f.b.minX) * z > f.right - f.left + 1 || (f.b.maxY - f.b.minY) * z > f.bottom - f.top + 1);
+      return clampCam({ z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z });
     });
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    dragged.current = false;
+    if (pannable) drag.current = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+  };
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current, el = svgRef.current;
+    if (!d || !el) return;
+    const mx = e.clientX - d.x, my = e.clientY - d.y;
+    if (!dragged.current && Math.hypot(mx, my) < 5) return;
+    if (!dragged.current) el.setPointerCapture(e.pointerId);
+    dragged.current = true;
+    // svg units per screen px (the scene is cropped to fill)
+    const k = 1 / Math.max(el.clientWidth / VIEW.w, el.clientHeight / VIEW.h);
+    setCam((c) => clampCam({ ...c, x: d.cx + mx * k, y: d.cy + my * k }));
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
 
   const sel = selected ? byKey.get(selected) ?? null : null;
   const ordered = [...islands].sort((a, b) => a.y - b.y);
@@ -157,35 +191,13 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         ref={svgRef}
         viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
         preserveAspectRatio="xMidYMid slice"
-        className={`absolute inset-0 size-full touch-none select-none ${dragging ? "cursor-grabbing" : "cursor-grab"} ${hidden || reduced ? "is-paused lk-paused" : ""}`}
+        className={`absolute inset-0 size-full touch-none select-none ${pannable ? "cursor-grab active:cursor-grabbing" : ""} ${hidden || reduced ? "is-paused lk-paused" : ""}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         role="img"
         aria-label={`Your islands: you${data ? ` and ${data.friends.length} ${data.friends.length === 1 ? "friend" : "friends"}` : ""}${found.length ? `, plus ${found.length} ${found.length === 1 ? "person" : "people"} Goose found` : ""}.`}
-        onPointerDown={(e) => {
-          const p = toScene(e.clientX, e.clientY);
-          drag.current = { px: p.x, py: p.y, cx: cam.x, cy: cam.y, moved: false };
-          justDragged.current = false;
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          const p = toScene(e.clientX, e.clientY);
-          if (!d.moved && Math.hypot(p.x - d.px, p.y - d.py) > 4) {
-            d.moved = true;
-            setDragging(true);
-            // Capture only once it's really a drag, so taps still reach the islands.
-            (e.currentTarget as Element).setPointerCapture(e.pointerId);
-          }
-          if (d.moved) setCam((c) => ({ ...c, x: d.cx + (p.x - d.px), y: d.cy + (p.y - d.py) }));
-        }}
-        onPointerLeave={() => {
-          if (drag.current && !drag.current.moved) drag.current = null;
-        }}
-        onPointerUp={() => {
-          justDragged.current = !!drag.current?.moved;
-          drag.current = null;
-          setDragging(false);
-        }}
-        onWheel={(e) => zoomBy(e.deltaY > 0 ? 0.92 : 1.08)}
       >
         <IslandDefs />
         <NatureDefs />
@@ -193,24 +205,14 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
-          <rect width={VIEW.w} height="230" fill="url(#is-sky)" />
-          <g transform="translate(1210 222)">
-            <Sun r={46} reduced={reduced} />
-          </g>
-          <path d="M 0 222 Q 140 200 300 216 Q 380 206 470 222 Z" fill="#b9a9c3" opacity="0.6" />
-          <path d="M 1380 224 Q 1470 204 1600 214 L 1600 226 Z" fill="#b9a9c3" opacity="0.55" />
-          <rect y="226" width={VIEW.w} height={VIEW.h - 226} fill="url(#is-sea)" />
-          <rect y="224" width={VIEW.w} height="4" fill="#fff1e2" opacity="0.6" />
-          {/* sun path on the water */}
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} className="is-wave" style={{ animationDelay: `${-i * 0.7}s` }} x={1210 - (60 - i * 3)} y={238 + i * 20} width={120 - i * 8} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
-          ))}
+          <image href={reduced ? seaStill.src : seaAnimated.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
           <g transform="translate(0 -70)">
             <clipPath id="is-skyclip">
               <rect width={VIEW.w} height="290" />
             </clipPath>
             <g clipPath="url(#is-skyclip)">
               <Clouds />
+              <Flock />
             </g>
           </g>
           <Sea reduced={reduced} />
@@ -218,69 +220,66 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* the archipelago (pans and zooms) */}
         <g transform={`translate(${cam.x.toFixed(1)} ${cam.y.toFixed(1)}) scale(${cam.z.toFixed(3)})`}>
-          <g aria-hidden="true">
-            {bridges.map((b) => {
-              const A = byKey.get(b.from), B = byKey.get(b.to);
-              if (!A || !B) return null;
-              return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} reduced={reduced} active={selected === b.to || selected === b.from} />;
-            })}
-          </g>
           {ordered.map((s) => (
+            <Fragment key={s.key}>
             <g
-              key={s.key}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
               className="cursor-pointer"
               onClick={() => {
-                if (justDragged.current) return;
+                if (dragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));
               }}
               aria-hidden="true"
             >
               <Island spot={s} selected={selected === s.key} researching={researching(s)} reduced={reduced}>
                 {s.kind === "me" && (
-                  <g transform={`translate(${s.r * 0.42} ${s.r * SQUASH * 0.15}) scale(0.4)`}>
+                  <g transform={`translate(${s.r * 0.42} ${s.r * SQUASH * 0.15}) scale(0.5)`}>
                     <Goose mode={anyResearch ? "listening" : "idle"} standing carrying={false} moving={false} reduced={reduced} />
                   </g>
                 )}
               </Island>
             </g>
+            {/* bridges run grass to grass: drawn over the farther island's cliff, under the nearer island */}
+            <g aria-hidden="true">
+              {bridges.map((b) => {
+                const A = byKey.get(b.from), B = byKey.get(b.to);
+                if (!A || !B || (A.y <= B.y ? A : B) !== s) return null;
+                return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} width={Math.min(A.r, B.r) * (b.kind === "mutual" ? 0.42 : 0.5)} reduced={reduced} active={selected === b.to || selected === b.from} />;
+              })}
+            </g>
+            </Fragment>
           ))}
+          <g aria-hidden="true" className="pointer-events-none">
+            {ordered.map((s) => (
+              <g key={s.key} transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}>
+                <IslandPlate spot={s} />
+              </g>
+            ))}
+          </g>
           <SwarmLayer anchors={anchors} reduced={reduced} />
         </g>
       </svg>
 
       {/* camera controls */}
-      <div className="pointer-events-auto absolute bottom-24 right-4 flex flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/80 shadow-md backdrop-blur-sm">
-        <button type="button" onClick={() => zoomBy(1.15)} className="px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-white" aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-white" aria-label="Zoom out">−</button>
-      </div>
-
-      {/* legend */}
-      <div className={`pointer-events-none absolute left-4 top-14 rounded-2xl ${sel ? "hidden" : "hidden sm:block"} border border-white/60 bg-white/70 px-3 py-2 text-xs text-ui-ink shadow-sm backdrop-blur-sm`}>
-        <p className="flex items-center gap-2"><span className="inline-block h-1.5 w-6 rounded bg-[#c69a78]" /> Bridge: you&apos;re friends</p>
-        {islands.some((i) => i.kind === "mutual") && (
-          <p className="mt-1 flex items-center gap-2"><span className="inline-block h-1 w-6 rounded bg-[#e2c3a0]" /> Footbridge: someone you know off Goose</p>
-        )}
-        <p className="mt-1 flex items-center gap-2"><span className="inline-block w-6 border-t-2 border-dotted border-[#f2b99a]" /> Rope: someone Goose found</p>
-        {anchors.length > 0 && (
-          <p className="mt-1 flex items-center gap-2"><span className="inline-block size-2 rounded-full bg-[#cfd9cf] ring-1 ring-[#a79fbd]" /> Goose keeps only the people who fit</p>
-        )}
+      <div className="scene-ctl pointer-events-auto absolute bottom-24 right-4 h-auto flex-col gap-0 overflow-hidden">
+        <button type="button" onClick={() => zoomBy(1.15)} className="grid size-9 place-items-center text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom in">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.15)} className="grid size-9 place-items-center border-t border-ui-muted/15 text-lg leading-none hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
       </div>
 
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
-        <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 rounded-2xl border border-white/70 bg-white/85 px-4 py-3 text-center text-sm text-ui-ink shadow-md backdrop-blur-md">
-          <p className="font-medium">Your island is a little lonely.</p>
+        <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 paper rounded-2xl px-4 py-3 text-center text-sm text-ui-ink">
+          <p className="font-display text-lg">Your island is a little lonely.</p>
           <p className="mt-1 text-ui-muted">Bridges appear when friends accept your invite.</p>
           {onOpenFriends && (
-            <button type="button" onClick={onOpenFriends} className="mt-2 rounded-full bg-deep-water px-3 py-1 text-xs font-medium text-white">
+            <button type="button" onClick={onOpenFriends} className="paper-btn paper-btn-teal mt-2 px-3 py-1 text-xs">
               Invite a friend
             </button>
           )}
         </div>
       )}
-      {error && <p className="absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-white/85 px-3 py-1 text-sm text-ui-ink">Couldn&apos;t load your islands.</p>}
+      {error && <p className="absolute left-1/2 top-20 -translate-x-1/2 paper-flat rounded-full px-3 py-1 text-sm text-ui-ink">Couldn&apos;t load your islands.</p>}
       <ul className="sr-only">
         {islands.map((s) => (
           <li key={s.key}>
@@ -308,8 +307,8 @@ function edge(A: IslandSpot, B: IslandSpot) {
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const rx = A.r * 0.9, ry = A.r * SQUASH * 1.0;
-  const t = 1 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
-  return { x: A.x + ux * t, y: A.y + uy * t - 2 };
+  const t = 0.86 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
+  return { x: A.x + ux * t, y: A.y + uy * t };
 }
 
 function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
@@ -320,42 +319,39 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onClose: () => void }) {
+function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
+  // The route line already says how they're connected, so that bullet is left off.
+  const reasons = match ? whyBullets(match).filter((b) => !/^Connected through/.test(b)) : [];
   const kindLine =
-    spot.kind === "me" ? "Your island" : spot.kind === "friend" ? "Friend · bridge built" : spot.kind === "mutual" ? "You know them off Goose" : null;
+    spot.kind === "me" ? "Your island" : spot.kind === "mutual" ? "You know them off Goose" : null;
   return (
     <section
       aria-label={found ? "Why Goose found them" : "Island details"}
-      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] rounded-[1.5rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 p-4 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto absolute left-4 top-16 w-[min(21rem,calc(100%-2rem))] paper rounded-[1.5rem] p-4 text-ui-ink"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
           {kindLine && <p className="text-[11px] uppercase tracking-wide text-ui-muted">{kindLine}</p>}
-          <h2 className="text-base font-semibold">{spot.label}</h2>
+          <h2 className="font-display text-lg">{spot.label}</h2>
           {found && <p className="text-sm text-ui-muted">{via ? (spot.forwarded ? `One friend away · ${via} can pass it on` : `One friend away · through ${via}`) : "One friend away"}</p>}
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-ui-muted hover:text-ui-ink">×</button>
       </div>
       {found ? (
         <>
-          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-ui-muted">Why Goose found them</p>
-          <ul className="mt-1 space-y-1 text-sm">
-            {(match ? whyBullets(match) : ["Connected through someone you know"]).map((b) => (
-              <li key={b} className="flex gap-2">
-                <span aria-hidden className="text-[#4f8a57]">✓</span>
-                {b}
-              </li>
-            ))}
-          </ul>
-          {runId && <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} />}
+          {runId ? (
+            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} onUseOpener={onUseOpener} />
+          ) : (
+            <ReasonList items={reasons} />
+          )}
         </>
       ) : spot.interests.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5">
+        <ul className="mt-2.5 flex flex-wrap gap-1.5">
           {spot.interests.map((t) => (
-            <li key={t} className="rounded-full bg-sage-grass/40 px-2.5 py-0.5 text-xs">{t}</li>
+            <li key={t} className="wood-board px-3.5 py-0.5 text-[11px] font-semibold [filter:drop-shadow(0_1px_1px_rgb(40_30_20/0.25))]">{t}</li>
           ))}
         </ul>
       ) : (
@@ -365,26 +361,12 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   );
 }
 
-/** Gentle wave marks and sparkles across the sea. Fixed positions so it never flickers. */
+/** Sparkles across the sea. Fixed positions so it never flickers. */
 function Sea({ reduced }: { reduced: boolean }) {
   const rand = rng(0.4242);
-  const waves = Array.from({ length: 26 }, () => ({ x: rand() * 1600, y: 280 + rand() * 600, w: 18 + rand() * 26, d: rand() * 7 }));
   const sparkles = Array.from({ length: 18 }, () => ({ x: rand() * 1600, y: 260 + rand() * 640, d: rand() * 3.2 }));
   return (
     <g>
-      {waves.map((w, i) => (
-        <path
-          key={i}
-          className={reduced ? "" : "is-wave"}
-          style={{ animationDelay: `${-w.d}s` }}
-          d={`M ${w.x} ${w.y} q ${w.w / 4} -5 ${w.w / 2} 0 t ${w.w / 2} 0`}
-          stroke="#e9f3f0"
-          strokeWidth="2"
-          fill="none"
-          opacity={0.25 + (w.y / 900) * 0.25}
-          strokeLinecap="round"
-        />
-      ))}
       {sparkles.map((s, i) => (
         <path key={i} className={reduced ? "" : "is-twinkle"} style={{ animationDelay: `${-s.d}s` }} d={`M ${s.x} ${s.y - 4} L ${s.x + 1.2} ${s.y} L ${s.x} ${s.y + 4} L ${s.x - 1.2} ${s.y} Z`} fill="#fffaf0" opacity="0" />
       ))}

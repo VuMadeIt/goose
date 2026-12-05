@@ -1,4 +1,5 @@
 "use client";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 /**
  * Dev-only inbox for /dev/world (W1): the people who replied, the goose message that started each
  * chat, and a real back-and-forth on the fixture messaging service. The fixture person answers
@@ -22,10 +23,6 @@ const nameOf = (p: Participant) => (p.kind === "profile" ? (FIXTURE_PROFILES.fin
 const actorOf = (p: Participant): Actor => (p.kind === "profile" ? { kind: "profile", profileId: p.id } : { kind: "guest", guestId: p.id });
 const idOf = (a: Actor) => (a.kind === "profile" ? a.profileId : a.guestId);
 
-function initials(name: string) {
-  const t = name.split(/\s+/).filter(Boolean);
-  return ((t[0]?.[0] ?? "?") + (t[1]?.[0] ?? "")).toUpperCase();
-}
 
 export function DevChat({
   world,
@@ -59,7 +56,7 @@ export function DevChat({
             const unread = !read.includes(c.id);
             return (
               <li key={c.id}>
-                <button type="button" onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 rounded-2xl bg-white/60 px-3 py-2.5 text-left shadow-sm transition hover:bg-white">
+                <button type="button" onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 painted px-3 py-2.5 text-left transition hover:-translate-y-px">
                   <Avatar name={name} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 font-semibold">
@@ -81,9 +78,7 @@ export function DevChat({
 
 function Avatar({ name }: { name: string }) {
   return (
-    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ffd9b8] to-[#f2b99a] text-xs font-semibold text-ui-ink">
-      {initials(name)}
-    </span>
+    <GooseAvatar name={name} className="size-9" />
   );
 }
 
@@ -148,7 +143,7 @@ function Thread({ world, actor, c, them, autoReply, onBack }: { world: FixtureWo
           const mine = m.sender.id === me;
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <p className={`max-w-[80%] rounded-2xl px-3 py-2 ${mine ? "rounded-br-md bg-deep-water text-white" : "rounded-bl-md bg-white text-ui-ink shadow-sm"}`}>{m.body}</p>
+              <p className={`max-w-[80%] rounded-2xl px-3 py-2 ${mine ? "rounded-br-md bg-deep-water text-goose-cream" : "rounded-bl-md paper-flat text-ui-ink"}`}>{m.body}</p>
             </div>
           );
         })}
@@ -166,9 +161,9 @@ function Thread({ world, actor, c, them, autoReply, onBack }: { world: FixtureWo
           onChange={(e) => setDraft(e.target.value)}
           placeholder={`Message ${name}…`}
           maxLength={4000}
-          className="min-w-0 flex-1 rounded-full border border-[#ead9c6] bg-white px-4 py-2 focus:border-deep-water/50 focus:outline-none"
+          className="min-w-0 flex-1 paper-field rounded-full px-4 py-2 focus:border-deep-water/50 focus:outline-none"
         />
-        <button type="submit" disabled={!draft.trim()} className="rounded-full bg-deep-water px-4 py-2 font-medium text-white disabled:opacity-40">
+        <button type="submit" disabled={!draft.trim()} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-40">
           Send
         </button>
       </form>

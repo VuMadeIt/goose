@@ -93,12 +93,12 @@ export function InviteLanding({ token }: { token: string }) {
     }
   }
 
-  const card = "relative z-10 w-full max-w-lg rounded-2xl bg-ui-background/88 p-6 shadow-xl backdrop-blur-sm";
+  const card = "relative z-10 w-full max-w-lg paper rounded-3xl p-6";
   const fade = (delay: number) => (still ? {} : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.8 } });
 
   let body: React.ReactNode;
   if (error === "missing") {
-    body = <div className={card}><h1 className="text-xl font-semibold">This goose seems lost.</h1><p className="mt-2 text-sm text-ui-muted">The link may be incomplete. Ask the person who sent it to copy it again.</p></div>;
+    body = <div className={card}><h1 className="font-display text-2xl">This goose seems lost.</h1><p className="mt-2 text-sm text-ui-muted">The link may be incomplete. Ask the person who sent it to copy it again.</p></div>;
   } else if (error) {
     body = <div className={card}><p className="text-sm">Something went wrong opening this. Try again in a moment.</p></div>;
   } else if (!view) {
@@ -106,22 +106,22 @@ export function InviteLanding({ token }: { token: string }) {
   } else if (view.state === "expired" || view.state === "withdrawn") {
     body = (
       <div className={card}>
-        <h1 className="text-xl font-semibold">{view.state === "expired" ? "This goose has flown home." : "This goose was called back."}</h1>
+        <h1 className="font-display text-2xl">{view.state === "expired" ? "This goose has flown home." : "This goose was called back."}</h1>
         <p className="mt-2 text-sm text-ui-muted">{view.state === "expired" ? "Messages on Goose only travel for a little while, and this one's time is up." : "The sender withdrew this message before it reached you."} Nothing you need to do.</p>
       </div>
     );
   } else if (view.state === "used") {
-    body = <div className={card}><h1 className="text-xl font-semibold">This invite has already been opened.</h1><p className="mt-2 text-sm text-ui-muted">Each Goose invite is for one person. If it was meant for you, ask {view.forwarderFirstName} about it.</p></div>;
+    body = <div className={card}><h1 className="font-display text-2xl">This invite has already been opened.</h1><p className="mt-2 text-sm text-ui-muted">Each Goose invite is for one person. If it was meant for you, ask {view.forwarderFirstName} about it.</p></div>;
   } else if (stage === "arrive") {
     body = (
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center gap-4 text-center">
-        <motion.h1 {...fade(0.6)} className="text-3xl font-semibold tracking-tight text-ui-ink drop-shadow-sm sm:text-4xl">A stray goose has come to find you.</motion.h1>
-        <motion.p {...fade(1.4)} className="max-w-md text-ui-ink/80">Someone in your extended circle sent a message that drifted your way.</motion.p>
-        <motion.p {...fade(1.9)} className="max-w-md text-xs text-ui-ink/70">You weren&apos;t added to a mailing list. This is a one-time Goose delivery through a mutual connection.</motion.p>
+        <motion.h1 {...fade(0.6)} className="scene-text font-display text-4xl sm:text-5xl">A stray goose has come to find you.</motion.h1>
+        <motion.p {...fade(1.4)} className="scene-text max-w-md">Someone in your extended circle sent a message that drifted your way.</motion.p>
+        <motion.p {...fade(1.9)} className="scene-text max-w-md text-xs">You weren&apos;t added to a mailing list. This is a one-time Goose delivery through a mutual connection.</motion.p>
         {ctaReady && (
           <motion.div {...fade(0)} className="flex flex-col items-center gap-2">
-            <button onClick={() => setStage("revealed")} className="rounded-full bg-deep-water px-6 py-3 font-medium text-white shadow-lg hover:bg-deep-water/90">See what the goose brought</button>
-            <button onClick={() => setShowHow((s) => !s)} aria-expanded={showHow} className="text-sm text-ui-ink/80 underline">How did this reach me?</button>
+            <button onClick={() => setStage("revealed")} className="paper-btn paper-btn-teal px-6 py-3">See what the goose brought</button>
+            <button onClick={() => setShowHow((s) => !s)} aria-expanded={showHow} className="scene-text text-sm underline">How did this reach me?</button>
           </motion.div>
         )}
         {showHow && <HowItWorks forwarder={view.forwarderFirstName} />}
@@ -129,28 +129,32 @@ export function InviteLanding({ token }: { token: string }) {
     );
   } else {
     body = (
-      <div className="relative z-10 w-full max-w-lg space-y-4">
+      <div className="relative z-10 w-full max-w-3xl space-y-5">
+        <h1 className="scene-text text-center font-display text-4xl sm:text-5xl">A stray goose has come to find you.</h1>
         <Envelope open>
-          <p className="text-xs uppercase tracking-wider text-ui-muted">{view.senderLabel}</p>
-          <p className="mt-1 text-sm font-medium text-moss-accent">Reached you through {view.forwarderFirstName}</p>
-          <p className="mt-4 whitespace-pre-wrap text-lg leading-relaxed">{view.messageBody}</p>
-          <p className="mt-4 text-xs text-ui-muted">Open for replies until {new Date(view.expiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}.</p>
-        </Envelope>
-        <div className="rounded-2xl bg-ui-background/90 p-4 shadow-lg backdrop-blur-sm">
+          <p className="text-xs uppercase tracking-[0.14em] text-ui-muted">{view.senderLabel}</p>
+          <p className="mt-1 font-display text-3xl text-moss-accent">Reached you through {view.forwarderFirstName}</p>
+          <hr className="mx-auto my-4 w-2/3 border-[#e3d3b8]" />
+          <p className="whitespace-pre-wrap font-display text-xl italic leading-relaxed">{view.messageBody}</p>
           {stage === "revealed" && (view.canReply ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <button disabled={busy} onClick={startReply} className="rounded-lg bg-deep-water px-5 py-2 font-medium text-white">Reply</button>
-              <button onClick={() => setStage("passed")} className="text-sm text-ui-muted underline">Pass</button>
-              <button onClick={() => setShowHow((s) => !s)} className="ml-auto text-xs text-ui-muted underline">How this works</button>
+            <div className="mt-5 flex items-center justify-center gap-5">
+              <button disabled={busy} onClick={startReply} className="paper-btn bg-sunset-apricot px-10 py-2.5 font-display text-xl font-normal text-ui-ink hover:bg-[#eeab88]">Reply</button>
+              <button onClick={() => setStage("passed")} className="font-display text-lg text-ui-muted underline">Pass</button>
             </div>
-          ) : <p className="text-sm text-ui-muted">Replies are closed for this message.</p>)}
+          ) : <p className="mt-4 text-sm text-ui-muted">Replies are closed for this message.</p>)}
+          <p className="mt-4 text-xs text-ui-muted">
+            Open for replies until {new Date(view.expiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}.
+            {stage === "revealed" && <> <button onClick={() => setShowHow((s) => !s)} className="underline">How this works</button></>}
+          </p>
+        </Envelope>
+        {(stage !== "revealed" || line || showHow) && <div className="paper rounded-2xl p-4">
           {stage === "verify" && <GuestVerify onVerified={() => void redeemThenCompose()} />}
           {stage === "compose" && (
             <form onSubmit={sendReply} className="space-y-2">
               <label htmlFor="invite-reply" className="text-sm font-medium">Your reply</label>
-              <textarea id="invite-reply" required maxLength={4000} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} className="w-full rounded-lg border border-ui-muted/30 bg-white px-3 py-2 text-sm" placeholder="Say hi, share why this landed with you…" />
+              <textarea id="invite-reply" required maxLength={4000} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} className="w-full paper-field rounded-xl px-3 py-2 text-sm" placeholder="Say hi, share why this landed with you…" />
               <div className="flex items-center gap-3">
-                <button disabled={busy || !reply.trim()} className="rounded-lg bg-deep-water px-5 py-2 font-medium text-white disabled:opacity-40">Send reply</button>
+                <button disabled={busy || !reply.trim()} className="paper-btn paper-btn-teal px-5 py-2 disabled:opacity-40">Send reply</button>
                 <span className="text-xs text-ui-muted">This opens a private conversation. Nothing is public.</span>
               </div>
             </form>
@@ -168,7 +172,7 @@ export function InviteLanding({ token }: { token: string }) {
           )}
           {line && <p role="alert" className="mt-2 text-sm text-red-800">{line}</p>}
           {showHow && <div className="mt-3"><HowItWorks forwarder={view.forwarderFirstName} /></div>}
-        </div>
+        </div>}
       </div>
     );
   }
@@ -177,14 +181,14 @@ export function InviteLanding({ token }: { token: string }) {
     <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center overflow-hidden p-4">
       <LakeScene />
       {body}
-      <footer className="absolute inset-x-0 bottom-3 z-10 text-center text-xs text-goose-cream/90">Delivered by Goose · shared via someone you know</footer>
+      <footer className="absolute inset-x-0 bottom-3 z-10 text-center text-xs scene-text">Delivered by Goose · shared via someone you know</footer>
     </main>
   );
 }
 
 function HowItWorks({ forwarder }: { forwarder: string }) {
   return (
-    <div className="max-w-md rounded-xl bg-ui-background/90 p-4 text-left text-sm text-ui-ink shadow">
+    <div className="paper max-w-md rounded-xl p-4 text-left text-sm text-ui-ink">
       <p className="font-medium">How this reached you</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-ui-muted">
         <li>Someone wrote a message for people who might relate to it, and approved exactly who could get it.</li>

@@ -17,13 +17,13 @@ export function ExpiryPicker({ value, onChange }: { value: ExpiryChoice; onChang
             type="button"
             aria-pressed={active}
             onClick={() => onChange({ kind: "preset", hours: h })}
-            className={`rounded-full px-2.5 py-0.5 text-xs transition ${active ? "bg-deep-water text-white" : "bg-ui-background text-ui-ink hover:bg-white"}`}
+            className={`rounded-full px-2.5 py-0.5 text-xs transition ${active ? "bg-deep-water text-goose-cream" : "paper-chip text-ui-ink"}`}
           >
             {h}h
           </button>
         );
       })}
-      <label className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${value.kind === "custom" ? "bg-deep-water text-white" : "bg-ui-background text-ui-ink"}`}>
+      <label className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${value.kind === "custom" ? "bg-deep-water text-goose-cream" : "paper-chip text-ui-ink"}`}>
         <span>Custom</span>
         <input
           type="datetime-local"

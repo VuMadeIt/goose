@@ -53,7 +53,7 @@ export function WorkspaceHome() {
   if (backend === "down")
     return (
       <Centered>
-        <h1 className="text-2xl font-semibold tracking-tight">Goose</h1>
+        <h1 className="font-display text-4xl">Goose</h1>
         <p className="mt-2 text-sm text-ui-muted">Good people are closer than you think.</p>
         <p className="mt-4 text-sm">Goose isn&apos;t connected to its database yet. Check back soon.</p>
       </Centered>
@@ -125,8 +125,9 @@ function Workspace({ session }: { session: SessionInfo }) {
   };
 
   const devSwitcher = session.devMode ? (
-    <label className="flex items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 text-xs text-ui-ink shadow-sm backdrop-blur-sm">
-      <span className="rounded-full bg-lavender-haze/50 px-2 py-0.5">Dev · fixture people</span>
+    <label className="scene-ctl pl-3 pr-2">
+      <span className="scene-ctl-label">Dev</span>
+      <span className="scene-ctl-rule" aria-hidden />
       <select
         value={actor.profileId}
         onChange={async (e) => {

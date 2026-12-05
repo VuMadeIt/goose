@@ -10,6 +10,8 @@ import { Composer, ReleaseCard, useComposeFlow, type ComposeAdapter } from "@/fe
 import { SoundToggle, useAudio } from "@/lib/audio/react";
 import { MODE_TEXT } from "./choreography";
 import { IslandsScene } from "./islands/IslandsScene";
+import islandsIcon from "@/assets/world/icons/islands.webp";
+import lakeIcon from "@/assets/world/icons/lake.webp";
 import { LakeScene } from "./LakeScene";
 import { ReplyReveal, type RevealData } from "./ReplyReveal";
 import { useSceneController } from "./useSceneController";
@@ -96,6 +98,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
     return () => clearTimeout(t);
   }, [phase, composeDispatch]);
 
+  const useOpener = useCallback((body: string) => composeDispatch({ type: "edit_body", body }), [composeDispatch]);
   const onRippleDone = useCallback((bottleId: string) => dispatch({ type: "ripple.done", bottleId }), [dispatch]);
   const delivering = scene.mode === "delivering";
   // Taps are decoration: a sound if sound is on, nothing else.
@@ -116,7 +119,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           </motion.div>
         ) : (
           <motion.div key="islands" className="absolute inset-0" {...zoom("islands", reduced)}>
-            <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} rightPanel={phase === "review" || phase === "releasing"} />
+            <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} rightPanel={phase === "review" || phase === "releasing"} onUseOpener={phase === "review" ? useOpener : undefined} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -130,7 +133,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
-            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center text-[clamp(2rem,5vw,3.6rem)] font-semibold leading-[1.05] tracking-tight text-white [text-shadow:0_2px_18px_rgba(90,60,90,0.45),0_1px_2px_rgba(90,60,90,0.35)]"
+            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_1px_2px_rgba(52,40,64,0.6),0_3px_10px_rgba(70,45,80,0.45),0_6px_32px_rgba(70,45,80,0.5)]"
           >
             Good people are closer
             <br />
@@ -170,7 +173,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             <button
               type="button"
               onClick={openEnvelope}
-              className="pointer-events-auto flex items-center gap-3 rounded-[1.25rem] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 py-2.5 pl-3 pr-4 text-left text-ui-ink shadow-[0_14px_40px_-10px_rgba(60,40,70,0.5)] backdrop-blur-md transition hover:brightness-105"
+              className="paper pointer-events-auto flex items-center gap-3 rounded-[1.25rem] py-2.5 pl-3 pr-4 text-left text-ui-ink transition hover:-translate-y-px"
             >
               <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-[#ffe7cf]">
                 <svg viewBox="0 0 24 24" className="size-6">
@@ -211,7 +214,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           </div>
         )}
         {phase === "searching" && (
-          <p className="mx-auto rounded-full bg-[#fffaf2]/85 px-4 py-1.5 text-sm font-medium text-ui-ink shadow-md backdrop-blur-sm" role="status">
+          <p className="paper-flat mx-auto rounded-full px-4 py-1.5 text-sm font-medium text-ui-ink" role="status">
             Goose is asking around your friends&apos; islands…
           </p>
         )}
@@ -239,13 +242,13 @@ function PeekButton({ onClick, label, icon }: { onClick: () => void; label: stri
     <button
       type="button"
       onClick={onClick}
-      className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/70 bg-[#fffaf2]/80 px-3 py-1.5 text-xs font-medium text-ui-ink shadow-sm backdrop-blur-sm transition hover:bg-white"
+      className="scene-ctl pointer-events-auto px-3 font-medium transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water"
     >
-      {icon === "islands" ? (
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>
-      ) : (
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M1 10q2-2 4 0t4 0 4 0 2 0M1 13q2-2 4 0t4 0 4 0 2 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>
-      )}
+      <span
+        aria-hidden
+        className="h-6 w-7 shrink-0 bg-contain bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${(icon === "islands" ? islandsIcon : lakeIcon).src})` }}
+      />
       {label}
     </button>
   );

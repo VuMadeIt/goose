@@ -59,7 +59,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
     <div className="relative flex h-dvh w-full overflow-hidden bg-ui-background text-ui-ink">
       <nav
         aria-label="Workspace"
-        className="z-20 order-last flex shrink-0 items-center justify-around border-t border-ui-muted/15 bg-ui-background/95 py-1.5 max-md:absolute max-md:inset-x-0 max-md:bottom-0 md:order-first md:w-[var(--activity-rail-width)] md:flex-col md:justify-start md:gap-1 md:border-r md:border-t-0 md:py-3"
+        className="z-20 order-last flex shrink-0 items-center justify-around paper-panel border-t border-[var(--paper-edge)] py-1.5 max-md:absolute max-md:inset-x-0 max-md:bottom-0 md:order-first md:w-[var(--activity-rail-width)] md:flex-col md:justify-start md:gap-1 md:border-r md:border-t-0 md:py-3"
       >
         {PANEL_IDS.map((id) => (
           <button
@@ -69,7 +69,7 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
             aria-pressed={active === id}
             aria-label={attention[id] ? `${LABELS[id]} (new)` : LABELS[id]}
             title={LABELS[id]}
-            className={`group relative grid size-10 place-items-center rounded-xl transition ${active === id ? "bg-white text-ui-ink shadow-sm" : "text-ui-muted hover:bg-white/60 hover:text-ui-ink"} ${id === "me" ? "md:mt-auto" : ""}`}
+            className={`group relative grid size-10 place-items-center rounded-xl transition ${active === id ? "paper-flat text-ui-ink" : "text-ui-muted hover:bg-goose-cream/70 hover:text-ui-ink"} ${id === "me" ? "md:mt-auto" : ""}`}
           >
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {ICONS[id]}
@@ -83,12 +83,12 @@ export function WorkspaceShell({ panels, attention = {}, active: controlled, onA
       {panel && (
         <aside
           aria-label={LABELS[active]}
-          className="z-10 flex flex-col border-ui-muted/15 bg-ui-background max-md:absolute max-md:inset-x-0 max-md:bottom-14 max-md:max-h-[62dvh] max-md:rounded-t-2xl max-md:border-t max-md:shadow-xl md:w-[var(--workspace-panel-width)] md:shrink-0 md:border-r"
+          className="paper-panel z-10 flex flex-col border-[var(--paper-edge)] max-md:absolute max-md:inset-x-0 max-md:bottom-14 max-md:max-h-[62dvh] max-md:rounded-t-2xl max-md:border-t max-md:shadow-[var(--paper-lift)] md:w-[var(--workspace-panel-width)] md:shrink-0 md:border-r"
         >
           <header className="flex items-center justify-between px-4 pb-2 pt-4">
-            <h2 className="text-sm font-semibold tracking-tight">{LABELS[active]}</h2>
-            <button type="button" onClick={() => select("home")} className="rounded-md px-2 py-1 text-xs text-ui-muted hover:bg-white hover:text-ui-ink">
-              Close
+            <h2 className="font-display text-xl">{LABELS[active]}</h2>
+            <button type="button" onClick={() => select("home")} aria-label="Close panel" className="grid size-8 place-items-center rounded-lg text-ui-muted transition hover:bg-goose-cream hover:text-ui-ink focus-visible:outline-2 focus-visible:outline-deep-water">
+              <svg viewBox="0 0 16 16" className="size-4" aria-hidden><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
             </button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{panel}</div>

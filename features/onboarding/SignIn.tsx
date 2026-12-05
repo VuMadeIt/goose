@@ -30,20 +30,20 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     else onSignedIn();
   }
 
-  const input = "rounded-lg border border-ui-muted/30 bg-white/80 px-3 py-2";
+  const input = "paper-field rounded-xl px-3 py-2";
   return (
     <div className="space-y-2 text-sm">
       {!sent ? (
         <form onSubmit={send} className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="signin-email">Email</label>
           <input id="signin-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={`${input} min-w-0 flex-1`} />
-          <button className="rounded-lg bg-deep-water px-4 py-2 font-medium text-white">Email me a code</button>
+          <button className="paper-btn paper-btn-teal px-4 py-2">Email me a code</button>
         </form>
       ) : (
         <form onSubmit={verify} className="flex gap-2">
           <label className="sr-only" htmlFor="signin-code">Code</label>
           <input id="signin-code" inputMode="numeric" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value)} className={`${input} w-32 font-mono tracking-widest`} />
-          <button className="rounded-lg bg-deep-water px-4 py-2 font-medium text-white">Sign in</button>
+          <button className="paper-btn paper-btn-teal px-4 py-2">Sign in</button>
         </form>
       )}
       {error && <p role="alert" className="text-red-800">{error}</p>}

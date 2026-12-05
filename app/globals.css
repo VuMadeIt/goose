@@ -19,7 +19,7 @@
   --ui-muted: #637471;
 
   --activity-rail-width: 56px;
-  --workspace-panel-width: 340px;
+  --workspace-panel-width: clamp(340px, 32vw, 460px);
 }
 
 @theme inline {
@@ -35,14 +35,15 @@
   --color-ui-background: var(--ui-background);
   --color-ui-ink: var(--ui-ink);
   --color-ui-muted: var(--ui-muted);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-funnel-sans);
+  --font-display: var(--font-alice);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--ui-background);
   color: var(--ui-ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-funnel-sans), system-ui, sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -54,3 +55,188 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Cut-paper materials (visual refresh). Plain classes in the components layer so Tailwind
+ * utilities on the same element still win. Grain is a tiny inline SVG noise tile.
+ */
+:root {
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --torn-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cfilter id='t' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='3' seed='3'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='7' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Crect x='5' y='5' width='390' height='290' rx='2' filter='url(%23t)'/%3E%3C/svg%3E");
+  --torn-mask-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cfilter id='t' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.07' numOctaves='3' seed='8'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='7' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Crect x='5' y='5' width='390' height='290' rx='2' filter='url(%23t)'/%3E%3C/svg%3E");
+  --paper-edge: #e4d7bf;
+  --paper-lift: 0 1px 0 rgb(255 255 255 / 0.75) inset, 0 2px 0 var(--paper-edge), 0 12px 26px -14px rgb(64 84 96 / 0.55);
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-alice), Georgia, serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  .paper {
+    background-color: var(--goose-cream);
+    background-image: var(--paper-grain);
+    box-shadow: var(--paper-lift);
+  }
+  .paper-flat {
+    background-color: var(--goose-cream);
+    background-image: var(--paper-grain);
+    box-shadow: inset 0 0 0 1px var(--paper-edge);
+  }
+
+  .paper-panel {
+    background-color: #f3ead9;
+    background-image: var(--paper-grain);
+  }
+
+  .paper-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    background-color: var(--sunset-apricot);
+    background-image: var(--paper-grain);
+    color: var(--ui-ink);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgb(52 70 74 / 0.08);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .paper-btn:hover:not(:disabled) {
+    filter: brightness(1.04);
+    transform: translateY(-1px);
+  }
+  .paper-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .paper-btn:disabled {
+    opacity: 0.5;
+  }
+  .paper-btn-teal {
+    background-color: var(--deep-water);
+    color: var(--goose-cream);
+    box-shadow: inset 0 0 0 1px rgb(20 40 50 / 0.18);
+  }
+  .paper-btn-lavender {
+    background-color: var(--lavender-haze);
+    box-shadow: inset 0 0 0 1px rgb(70 60 110 / 0.14);
+  }
+  .paper-btn-cream {
+    background-color: var(--goose-cream);
+    font-weight: 500;
+    box-shadow: inset 0 0 0 1px var(--paper-edge);
+  }
+  .paper-btn:focus-visible,
+  .paper-field:focus-visible,
+  .paper-chip:focus-visible {
+    outline: 2px solid var(--deep-water);
+    outline-offset: 2px;
+  }
+
+  /* White text set directly over a painted scene (headlines, captions on the lake). */
+
+  /* Torn-edge paper sheet for letters and the cards that float over a scene (invite, forward). */
+  .paper-torn {
+    position: relative;
+    isolation: isolate;
+    filter: drop-shadow(0 1px 0 rgb(170 140 100 / 0.35)) drop-shadow(0 14px 20px rgb(64 60 90 / 0.28));
+  }
+  .paper-torn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: #f8f1e2;
+    background-image: var(--paper-grain);
+    -webkit-mask: var(--torn-mask) center / 100% 100% no-repeat;
+    mask: var(--torn-mask) center / 100% 100% no-repeat;
+  }
+  /* A second sheet peeking out behind a torn card. */
+  .paper-stack::after {
+    content: "";
+    position: absolute;
+    inset: 9px -9px -12px 9px;
+    z-index: -2;
+    background-color: #e9dcc2;
+    background-image: var(--paper-grain);
+    transform: rotate(1.4deg);
+    -webkit-mask: var(--torn-mask-2) center / 100% 100% no-repeat;
+    mask: var(--torn-mask-2) center / 100% 100% no-repeat;
+  }
+
+  .scene-text {
+    color: #fff;
+    text-shadow: 0 1px 2px rgb(52 40 64 / 0.6), 0 3px 10px rgb(70 45 80 / 0.45), 0 6px 32px rgb(70 45 80 / 0.5);
+  }
+
+  /* Small controls that float over the painted scene (view switch, dev bar, zoom, sound). */
+  .scene-ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    border-radius: 0.75rem;
+    background-color: color-mix(in srgb, var(--goose-cream) 94%, transparent);
+    background-image: var(--paper-grain);
+    box-shadow: inset 0 0 0 1px var(--paper-edge), 0 1px 0 rgb(120 96 70 / 0.12);
+    color: var(--ui-ink);
+    font-size: 0.8125rem;
+    line-height: 1;
+  }
+  .scene-ctl-label {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ui-muted);
+  }
+  .scene-ctl-rule {
+    width: 1px;
+    align-self: stretch;
+    margin-block: 0.5rem;
+    background: rgb(52 70 74 / 0.14);
+  }
+
+  .paper-chip {
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--sage-grass) 45%, var(--goose-cream));
+    background-image: var(--paper-grain);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--moss-accent) 22%, transparent);
+  }
+
+  .paper-field {
+    background-color: #fffaf1;
+    background-image: var(--paper-grain);
+    box-shadow: 0 2px 3px -1px rgb(64 84 96 / 0.18) inset, 0 0 0 1px var(--paper-edge);
+  }
+  .paper-field:focus {
+    outline: none;
+  }
+
+  /* Gouache cards: irregular hand-painted edge, brushy fill, painted offset shadow. */
+  .painted {
+    border-radius: 16px 22px 14px 24px / 22px 14px 24px 16px;
+    background-color: var(--goose-cream);
+    background-image:
+      var(--paper-grain),
+      radial-gradient(120% 90% at 12% 0%, #fff8ec 0%, transparent 60%);
+    box-shadow: 3px 4px 0 color-mix(in srgb, var(--lavender-haze) 55%, transparent), 0 10px 22px -16px rgb(64 84 96 / 0.6);
+  }
+  /* A small carved wooden board (island legend, signs). */
+  .wood-board {
+    background: url("../assets/world/islands/board.webp") center / 100% 100% no-repeat;
+    color: #3f2a1c;
+    text-shadow: 0 1px 0 rgb(251 230 196 / 0.6);
+    filter: drop-shadow(0 6px 8px rgb(40 30 20 / 0.25));
+    line-height: 1.9;
+  }
+  .painted-teal {
+    background-color: color-mix(in srgb, var(--water-teal) 30%, var(--goose-cream));
+  }
+}
+
+/* Small entrance for list items and avatars; skipped with reduced motion (see the global rule above). */
+.rise-in { animation: rise-in 0.36s cubic-bezier(.2,.8,.3,1.2) both; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }

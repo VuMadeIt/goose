@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError, type SessionInfo } from "./api";
+import { GooseAvatar } from "@/features/world/GooseAvatar";
 
 type Profile = NonNullable<SessionInfo["profile"]>;
 
@@ -41,9 +42,14 @@ export function ProfileForm({ initial, onSaved, submitLabel }: { initial?: Profi
     }
   }
 
-  const field = "w-full rounded-lg border border-ui-muted/30 bg-white/80 px-3 py-2";
+  const field = "w-full paper-field rounded-xl px-3 py-2";
   return (
     <form onSubmit={submit} className="space-y-3 text-sm">
+      {/* your goose: its colour and accessory follow your name */}
+      <div className="flex items-center gap-3 pb-1">
+        <GooseAvatar key={displayName.trim().toLowerCase()} name={displayName || "you"} className="rise-in size-14" />
+        <p className="text-xs text-ui-muted">This goose stands for you in other people&apos;s inboxes.</p>
+      </div>
       <label className="block space-y-1">
         <span className="font-medium">Name</span>
         <input required maxLength={80} value={displayName} onChange={(e) => setDisplayName(e.target.value)} className={field} />
@@ -75,7 +81,7 @@ export function ProfileForm({ initial, onSaved, submitLabel }: { initial?: Profi
         <span>Geese may bring me messages from friends of friends</span>
       </label>
       <div className="flex items-center gap-3">
-        <button disabled={busy} className="rounded-lg bg-deep-water px-4 py-2 font-medium text-white disabled:opacity-50">{submitLabel ?? (editing ? "Save" : "Create my profile")}</button>
+        <button disabled={busy} className="paper-btn paper-btn-teal px-4 py-2 disabled:opacity-50">{submitLabel ?? (editing ? "Save" : "Create my profile")}</button>
         {saved && <span role="status" className="text-moss-accent">Saved</span>}
         {error && <span role="alert" className="text-red-800">{error}</span>}
       </div>

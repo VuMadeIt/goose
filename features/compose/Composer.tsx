@@ -50,8 +50,8 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
           {recent.map((l, i) => (
             <li
               key={transcript.length - recent.length + i}
-              className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm shadow-sm backdrop-blur-sm ${
-                l.role === "user" ? "self-end bg-white/75 text-ui-ink" : "self-start bg-goose-cream/85 text-ui-ink"
+              className={`paper-flat max-w-[85%] rounded-2xl px-3.5 py-2 text-sm text-ui-ink ${
+                l.role === "user" ? "self-end !bg-[#f6dccd]" : "self-start"
               }`}
             >
               {l.role === "goose" && <span className="sr-only">Goose: </span>}
@@ -68,7 +68,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
               key={o}
               type="button"
               onClick={() => submit(o)}
-              className="rounded-full border border-deep-water/25 bg-white/70 px-3 py-1 text-sm text-ui-ink backdrop-blur-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-deep-water"
+              className="paper-btn paper-btn-cream px-3.5 py-1 text-sm focus-visible:outline-2 focus-visible:outline-deep-water"
             >
               {o}
             </button>
@@ -94,7 +94,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
             e.preventDefault();
             submit(text);
           }}
-          className="flex items-center gap-2 rounded-full border border-white/80 bg-[#fffaf2]/90 py-2 pl-6 pr-2 shadow-[0_14px_40px_-10px_rgba(60,40,70,0.45)] ring-1 ring-black/5 backdrop-blur-md"
+          className="paper flex items-center gap-2 rounded-full py-2 pl-6 pr-2"
         >
           <label htmlFor="goose-composer" className="sr-only">
             Message to Goose
@@ -140,7 +140,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
             disabled={busy || !text.trim()}
             aria-label={busy ? "Goose is busy" : "Tell Goose"}
             title="Tell Goose"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#2f7f8c] to-deep-water text-white shadow-md transition hover:brightness-110 disabled:opacity-40"
+            className="paper-btn paper-btn-teal size-11 shrink-0"
           >
             {busy ? (
               <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />

@@ -12,6 +12,7 @@
  * calls, profile counts or API numbers.
  */
 import { keptIndexes, scoutSpots } from "./layout";
+import boardImg from "@/assets/world/islands/board.webp";
 
 export type SwarmAnchor = {
   slot: number;
@@ -71,12 +72,15 @@ function AnchorSwarm({ a, reduced }: { a: SwarmAnchor; reduced: boolean }) {
         </>
       )}
 
-      <g transform={`translate(${a.x.toFixed(1)} ${(a.y - a.r * 0.95 - 34).toFixed(1)})`}>
-        <rect x={-tag.length * 3.9 - 14} y="-15" width={tag.length * 7.8 + 28} height="30" rx="15" fill="#fffaf2" opacity="0.92" stroke={a.status === "failed" ? "#d9b6b6" : "#e8cfae"} strokeWidth="1.5" />
-        <text y="5" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--ui-ink)">
-          {tag}
-        </text>
-      </g>
+      {/* a small hanging board over the friend's roof; once results are in, the found islands speak for themselves */}
+      {!(a.status === "done" && a.kept > 0) && (
+        <g transform={`translate(${a.x.toFixed(1)} ${(a.y - a.r * 1.1 - 30).toFixed(1)})`}>
+          <image href={boardImg.src} x={-tag.length * 3.7 - 16} y="-16" width={tag.length * 7.4 + 32} height="30" preserveAspectRatio="none" style={a.status === "failed" ? { filter: "saturate(.3)" } : undefined} />
+          <text y="4" textAnchor="middle" fontSize="14" className="font-display" fill="#3f2a1c">
+            {tag}
+          </text>
+        </g>
+      )}
     </g>
   );
 }

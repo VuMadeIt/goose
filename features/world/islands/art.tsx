@@ -5,8 +5,32 @@
  * and one small prop per shared interest. Decorative: aria-hidden; the caller labels the scene.
  */
 import { Tree as NatureTree } from "../art/nature";
-import type { ReactNode } from "react";
-import { propFor, SQUASH, type IslandSpot, type PropKind } from "./layout";
+import { useId, type ReactNode } from "react";
+import type { StaticImageData } from "next/image";
+import { SQUASH, propFor, type IslandSpot, type PropKind } from "./layout";
+import propCode from "@/assets/world/islands/props/code.webp";
+import propArt from "@/assets/world/islands/props/art.webp";
+import propMusic from "@/assets/world/islands/props/music.webp";
+import propBooks from "@/assets/world/islands/props/books.webp";
+import propSport from "@/assets/world/islands/props/sport.webp";
+import propFilm from "@/assets/world/islands/props/film.webp";
+import propGarden from "@/assets/world/islands/props/garden.webp";
+import propCooking from "@/assets/world/islands/props/cooking.webp";
+import propGames from "@/assets/world/islands/props/games.webp";
+import propPitch from "@/assets/world/islands/props/pitch.webp";
+import propRunning from "@/assets/world/islands/props/running.webp";
+import propBanner from "@/assets/world/islands/props/banner.webp";
+import spriteMe from "@/assets/world/islands/me.webp";
+import spriteFriendA from "@/assets/world/islands/friend-a.webp";
+import spriteFriendB from "@/assets/world/islands/friend-b.webp";
+import spriteFound from "@/assets/world/islands/found.webp";
+import bridge0 from "@/assets/world/islands/bridge-0.webp";
+import bridge20 from "@/assets/world/islands/bridge-20.webp";
+import bridge40 from "@/assets/world/islands/bridge-40.webp";
+import bridge60 from "@/assets/world/islands/bridge-60.webp";
+import bridge90 from "@/assets/world/islands/bridge-90.webp";
+import foamImg from "@/assets/world/islands/foam.webp";
+import surfCollarImg from "@/assets/world/islands/surf-collar.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
 export function rng(seed: number) {
@@ -33,8 +57,6 @@ export function blob(r: number, seed: number, points = 12, wobble = 0.09): strin
   return `${d} Z`;
 }
 
-const HUT_COLORS = ["#c7a3c9", "#f2b99a", "#9fbf9a", "#e7a3a6", "#a9c1d9"];
-
 type IslandProps = {
   spot: IslandSpot;
   selected: boolean;
@@ -44,30 +66,55 @@ type IslandProps = {
   children?: ReactNode;
 };
 
-/** One island, drawn around its own origin: cliff, sand, grass, trees, home, props, name plate. */
+/** Painted island art; anchor (cx, cy) is the centre of the grass top, half its half-width (px). */
+const SPRITES = {
+  me: { img: spriteMe, cx: 279, cy: 332, half: 276, bottom: 527, smoke: { x: 348, y: 88 } },
+  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 225, half: 236.5, bottom: 409, smoke: { x: 308, y: 34 } },
+  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 257, half: 236.5, bottom: 451, smoke: { x: 257, y: 57 } },
+  found: { img: spriteFound, cx: 239.5, cy: 218, half: 236.5, bottom: 402, smoke: null },
+} as const;
+
+function spriteFor(spot: IslandSpot) {
+  if (spot.kind === "me") return SPRITES.me;
+  if (spot.kind === "found") return SPRITES.found;
+  return spot.seed < 0.5 ? SPRITES["friend-a"] : SPRITES["friend-b"];
+}
+
+/** One island, drawn around its own origin: painted island and interest props. */
+/** Where an island's name plate sits, below its grass top (island-local px). */
+function plateY(spot: IslandSpot) {
+  const art = spriteFor(spot);
+  const k = spot.r / art.half;
+  const ry = spot.r * SQUASH * 1.1;
+  const depth = (art.bottom - art.cy) * k - ry;
+  return ry + depth * (spot.kind === "me" ? 0.22 : 0.45);
+}
+
+/** The island's name plate, drawn in its own layer so bridges never cover it. */
+export function IslandPlate({ spot }: { spot: IslandSpot }) {
+  return <NamePlate y={plateY(spot)} label={spot.label} kind={spot.kind} />;
+}
+
 export function Island({ spot, selected, researching, reduced, children }: IslandProps) {
   const { r, seed, kind } = spot;
   const found = kind === "found";
-  const depth = Math.round(r * (found ? 0.3 : 0.34));
   // Someone Goose only guessed at (no evidence) stays faint; a real match is bright and glowing.
   const faint = found && !spot.strong;
-  const top = blob(r, seed);
-  const grass = blob(r * 0.84, seed + 0.13, 12, 0.07);
-  const rand = rng(seed + 0.5);
-  const grassFill = found ? "url(#is-grass-found)" : "url(#is-grass)";
-
-  // Trees and flowers sit on the back half; props and the plate go in front.
-  const trees = Array.from({ length: kind === "me" ? 4 : found ? 1 : 3 }, (_, i) => {
-    const a = Math.PI + 0.35 + (i / 3) * (Math.PI - 0.7) + (rand() - 0.5) * 0.4;
-    const k = 0.55 + rand() * 0.18;
-    return { x: Math.cos(a) * r * k, y: Math.sin(a) * r * k * SQUASH, s: 0.75 + rand() * 0.45, fruit: rand() > 0.6, i };
-  }).sort((a, b) => a.y - b.y);
-  const flowers = Array.from({ length: found ? 3 : 7 }, () => {
-    const a = rand() * Math.PI * 2;
-    const k = 0.3 + rand() * 0.45;
-    return { x: Math.cos(a) * r * k, y: Math.sin(a) * r * k * SQUASH, c: ["#f6c6cf", "#fff4dc", "#f2b99a", "#d9c2ec"][Math.floor(rand() * 4)] };
-  });
-  const props = spot.interests.slice(0, found ? 2 : 3).map(propFor);
+  const art = spriteFor(spot);
+  const k = r / art.half;
+  const at = (p: { x: number; y: number }) => ({ x: (p.x - art.cx) * k, y: (p.y - art.cy) * k });
+  const base = (art.bottom - art.cy) * k;
+  const ry = r * SQUASH * 1.1;
+  const depth = base - ry;
+  // The painted ring's open centre spans ~84% of its width and ends ~74% down; fit that hole to the cliff foot.
+  const foamW = r * 2.24;
+  const foamH = foamW * 0.33;
+  const foamY = base - r * 0.02 - foamH * 0.74;
+  const chimney = art.smoke && at(art.smoke);
+  // Up to three painted props, one per distinct interest kind.
+  const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
+    .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
+    .slice(0, 3);
 
   return (
     <g opacity={faint ? 0.72 : 1}>
@@ -80,70 +127,68 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
           opacity={researching ? 1 : selected ? 0.8 : 0.7}
         />
       )}
-      {/* a soft ring marks someone Goose found for you */}
-      {found && spot.strong && (
-        <ellipse cx="0" cy={depth * 0.35} rx={r * 1.28} ry={r * 0.78} fill="none" stroke="#ffd98a" strokeWidth="4" strokeDasharray="2 10" strokeLinecap="round" opacity="0.95" className={reduced ? "" : "is-ring"} />
-      )}
-      {/* water shadow and foam */}
-      <ellipse cx="4" cy={depth + 10} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" />
-      <path d={blob(r * 1.1, seed + 0.07)} transform={`translate(0 ${depth + 2})`} fill="none" stroke="#f7fbf8" strokeWidth="2.5" opacity="0.5" className={reduced ? "" : "is-foam"} />
-      {/* cliff: the top shape extruded down, darker with depth */}
-      {Array.from({ length: Math.ceil(depth / 4) + 1 }, (_, i) => {
-        const y = depth - i * 4;
-        const t = i / Math.ceil(depth / 4);
-        return <path key={i} d={top} transform={`translate(0 ${Math.max(0, y)})`} fill={found ? mix("#8f86a8", "#b7aecb", t) : mix("#8a6450", "#b98b6a", t)} />;
-      })}
-      <path d={top} transform={`translate(0 ${depth * 0.55})`} fill="none" stroke={found ? "#c9c0da" : "#c9a07c"} strokeWidth="2" opacity="0.6" />
-      {/* sandy rim, grass top, sunlit highlight */}
-      <path d={top} fill={found ? "#ece3ef" : "#f3dfc1"} />
-      <path d={grass} transform="translate(0 -3)" fill={grassFill} />
-      <path d={blob(r * 0.5, seed + 0.31, 10, 0.12)} transform={`translate(${-r * 0.18} ${-r * 0.12})`} fill="#fff6dc" opacity="0.22" />
-      <path d={grass} transform="translate(0 -3)" fill="none" stroke="#fff3dd" strokeWidth="2" opacity="0.35" />
+      {/* water shadow and lapping foam around the base */}
+      <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
+      <image href={foamImg.src} x={-foamW / 2} y={foamY} width={foamW} height={foamH} preserveAspectRatio="none" opacity="0.55" className={reduced ? "" : "is-ripple"} />
 
-      {flowers.map((f, i) => (
-        <g key={i} transform={`translate(${f.x.toFixed(1)} ${(f.y - 3).toFixed(1)})`}>
-          <circle r="3.2" fill={f.c} />
-          <circle cx="5" cy="2" r="2.6" fill={f.c} opacity="0.85" />
-          <circle cx="2" cy="1" r="1.2" fill="#f7d77e" />
-        </g>
-      ))}
-      {trees.map((t) => (
-        <Tree key={t.i} x={t.x} y={t.y - 4} s={t.s * (found ? 0.85 : 1)} fruit={t.fruit} reduced={reduced} delay={t.i} />
-      ))}
+      <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
+        <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
+        {chimney && <Smoke x={chimney.x} y={chimney.y} reduced={reduced} delay={seed * 4} />}
+        {!found && Array.from({ length: kind === "me" ? 2 : seed > 0.45 ? 1 : 0 }, (_, i) => (
+          <Butterfly key={i} x={(i ? -1 : 1) * r * (0.3 + seed * 0.2)} y={-r * SQUASH * (0.1 + i * 0.25)} color={["#f6c6cf", "#fff1c9", "#d9c2ec"][(i + Math.floor(seed * 3)) % 3]} delay={seed * 9 + i * 3} reduced={reduced} />
+        ))}
 
-      {kind === "me" && <Cottage x={-8} y={-r * 0.12} />}
-      {(kind === "friend" || kind === "mutual") && <Hut x={-r * 0.12} y={-r * 0.14} color={HUT_COLORS[Math.floor(seed * HUT_COLORS.length)]} />}
-      {found && <Lantern x={-r * 0.05} y={-r * 0.1} lit={!!spot.strong} reduced={reduced} />}
+        {props.map((p, i) => {
+          const [px, py] = (kind === "me" ? PROP_SPOTS_ME : PROP_SPOTS)[i]!;
+          return <Prop key={p.kind} kind={p.kind} label={p.label} x={px * r} y={py * r * SQUASH} size={r * 0.58} />;
+        })}
 
-      {props.map((p, i) => {
-        const n = props.length;
-        const x = (i - (n - 1) / 2) * Math.min(48, r * 0.42) + r * 0.12;
-        const y = r * SQUASH * 0.42 + (i % 2) * 6;
-        return <Prop key={`${p}-${i}`} kind={p} x={x} y={y} label={spot.interests[i]} />;
-      })}
-
-      {children}
-      <NamePlate y={depth + 26} label={spot.label} kind={kind} />
+        {children}
+      </g>
+      <Surf r={r} base={base} seed={seed} reduced={reduced} />
     </g>
   );
 }
 
-function mix(a: string, b: string, t: number) {
-  const pa = a.match(/\w\w/g)!.map((h) => parseInt(h, 16));
-  const pb = b.match(/\w\w/g)!.map((h) => parseInt(h, 16));
-  return `rgb(${pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(",")})`;
+/**
+ * Surf breaking against the front of the cliff: a painted collar pre-curved to the cliff foot. Two
+ * copies surge up the wall and fall back out of step, so the water keeps hitting the rock.
+ */
+// collar.webp is 1000px wide; its arc has rx 490px and the arc top sits 105px from the image top.
+const COLLAR = { w: 1000, rx: 490, top: 105 };
+function Surf({ r, base, seed, reduced }: { r: number; base: number; seed: number; reduced: boolean }) {
+  const rx = r * 0.99, ry = r * 0.47;
+  const k = rx / COLLAR.rx;
+  const w = COLLAR.w * k, h = surfCollarImg.height * k;
+  const x = -w / 2, y = base - ry - COLLAR.top * k;
+  const d = seed * 3;
+  return (
+    <g aria-hidden="true">
+      <g className={reduced ? "" : "is-surge"} style={{ animationDelay: `${-d}s` }}>
+        <image href={surfCollarImg.src} x={x} y={y} width={w} height={h} />
+      </g>
+      {!reduced && (
+        <g className="is-surge" style={{ animationDelay: `${-(d + 1.6)}s` }} opacity="0.75">
+          <image href={surfCollarImg.src} x={x} y={y} width={w} height={h} transform={`scale(-1 1)`} style={{ transformOrigin: "0 0" }} />
+        </g>
+      )}
+    </g>
+  );
 }
 
 function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandSpot["kind"] }) {
-  const text = label.length > 30 ? `${label.slice(0, 29)}…` : label;
-  const fs = kind === "found" ? 15 : 14;
-  const w = Math.max(70, text.length * fs * 0.56 + 28);
-  const fill = kind === "me" ? "#fff6e8" : kind === "friend" || kind === "mutual" ? "#fbefe2" : "#f1eaf6";
+  const short = label.length > 30 ? `${label.slice(0, 29)}…` : label;
+  const text = kind === "me" ? "You" : short;
+  const fs = kind === "me" ? 21 : kind === "found" ? 18 : 19;
+  const w = Math.max(86, text.length * fs * 0.5 + 36);
+  const fill = kind === "found" ? "#f4eef8" : "#fffaf0";
+  // A cut-paper tag: a darker sheet offset below, then the cream tag with a thin edge.
   return (
     <g transform={`translate(0 ${y})`}>
-      <rect x={-w / 2} y="-14" width={w} height="28" rx="14" fill={fill} stroke={kind === "found" ? "#c9bedb" : "#d9b99c"} strokeWidth="1.5" />
-      <text y="5" textAnchor="middle" fontSize={fs} fontWeight={kind === "found" ? 500 : 650} fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
-        {kind === "me" ? `${text} (you)` : text}
+      <rect x={-w / 2 + 1.5} y={-fs * 0.85 + 3} width={w} height={fs * 1.7} rx={fs * 0.6} fill={kind === "found" ? "#a99cc4" : "#8f6a4a"} opacity="0.45" />
+      <rect x={-w / 2} y={-fs * 0.85} width={w} height={fs * 1.7} rx={fs * 0.6} fill={fill} stroke={kind === "found" ? "#cbbfe0" : "#d8c09a"} strokeWidth="1.3" />
+      <text y={fs * 0.34} textAnchor="middle" fontSize={fs} className="font-display" fill="var(--ui-ink)" style={{ letterSpacing: 0.2 }}>
+        {text}
       </text>
     </g>
   );
@@ -157,254 +202,132 @@ export function Tree({ x, y, s, fruit, reduced, delay }: { x: number; y: number;
   );
 }
 
-/** Your home: a small cottage with a warm window. */
-function Cottage({ x, y }: { x: number; y: number }) {
+/** Three soft puffs drifting up from a chimney. */
+function Smoke({ x, y, reduced, delay = 0 }: { x: number; y: number; reduced: boolean; delay?: number }) {
+  if (reduced) return null;
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="6" cy="2" rx="50" ry="12" fill="#4f7d5a" opacity="0.25" />
-      {/* side wall (shaded) and front wall */}
-      <path d="M 14 0 L 38 -10 L 38 -46 L 14 -38 Z" fill="#ead8c4" />
-      <rect x="-30" y="-38" width="44" height="38" rx="3" fill="#fbf1e3" />
-      {/* roof: front gable and side slope */}
-      <path d="M -36 -36 L -8 -66 L 20 -36 Z" fill="var(--dusty-rose)" />
-      <path d="M -8 -66 L 16 -76 L 44 -46 L 20 -36 Z" fill="#d9958f" />
-      <path d="M -36 -36 L -8 -66 L 20 -36" stroke="#c07f7d" strokeWidth="3" fill="none" strokeLinejoin="round" />
-      <rect x="22" y="-80" width="8" height="14" rx="2" fill="#b07e66" />
-      {/* door, window, step */}
-      <rect x="-24" y="-24" width="13" height="24" rx="6" fill="#a97f62" />
-      <circle cx="-14" cy="-12" r="1.4" fill="#f7d77e" />
-      <rect x="-4" y="-28" width="13" height="12" rx="2" fill="#ffd9a0" />
-      <path d="M 2.5 -28 V -16 M -4 -22 H 9" stroke="#e5b77e" strokeWidth="1.5" />
-      <rect x="-28" y="-1" width="20" height="4" rx="2" fill="#d8c3ad" />
-      {/* mailbox: letters arrive here */}
-      <rect x="-50" y="-22" width="3" height="22" fill="#8f6a52" />
-      <rect x="-56" y="-30" width="15" height="10" rx="5" fill="#a9c1d9" />
-      <rect x="-42" y="-34" width="2" height="8" fill="#e7a3a6" />
+    <g transform={`translate(${x} ${y})`} fill="#f7efe6">
+      {[0, 1, 2].map((i) => (
+        <circle key={i} r={4 + i} className="is-smoke" style={{ animationDelay: `${-(delay + i * 1.6)}s` }} />
+      ))}
     </g>
   );
 }
 
-/** A friend's place: a round little hut in their own color. */
-function Hut({ x, y, color }: { x: number; y: number; color: string }) {
+/** A butterfly flitting around a small loop over the grass. */
+function Butterfly({ x, y, color, delay, reduced }: { x: number; y: number; color: string; delay: number; reduced: boolean }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="4" cy="2" rx="34" ry="9" fill="#4f7d5a" opacity="0.25" />
-      <path d="M -26 0 Q -26 -30 0 -34 Q 26 -30 26 0 Z" fill="#fbf1e3" />
-      <path d="M -32 -22 Q 0 -66 32 -22 Q 0 -30 -32 -22 Z" fill={color} />
-      <path d="M -32 -22 Q 0 -30 32 -22" stroke="#00000022" strokeWidth="3" fill="none" />
-      <path d="M -8 0 V -14 A 8 8 0 0 1 8 -14 V 0 Z" fill="#a97f62" />
-      <circle cx="0" cy="-50" r="3" fill="#fff4dc" />
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
+      <g className={reduced ? "" : "is-flit"} style={{ animationDelay: `${-delay}s` }}>
+        <g className={reduced ? "" : "is-flap"} style={{ animationDelay: `${-delay * 0.37}s` }}>
+          <path d="M 0 0 Q -6 -7 -7 -2 Q -6 2 0 0 Z M 0 0 Q -5 4 -3 6 Q 0 5 0 0 Z" fill={color} />
+          <path d="M 0 0 Q 6 -7 7 -2 Q 6 2 0 0 Z M 0 0 Q 5 4 3 6 Q 0 5 0 0 Z" fill={color} />
+        </g>
+        <path d="M 0 -3 V 4" stroke="#6b5a5a" strokeWidth="1" strokeLinecap="round" />
+      </g>
     </g>
   );
 }
 
-/** Someone Goose found: a lantern on a post, lit when there's real evidence. */
-function Lantern({ x, y, lit, reduced }: { x: number; y: number; lit: boolean; reduced: boolean }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect x="-2" y="-40" width="4" height="40" rx="2" fill="#8f6a52" />
-      <path d="M -2 -40 Q 10 -46 14 -38" stroke="#8f6a52" strokeWidth="3" fill="none" />
-      {lit && <circle className={reduced ? "" : "is-pulse"} cx="14" cy="-28" r="16" fill="url(#is-halo)" />}
-      <rect x="8" y="-36" width="12" height="15" rx="4" fill={lit ? "#ffe2a8" : "#e9e2ee"} stroke="#a58aa8" strokeWidth="1.5" />
-      <text x="14" y="-24.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#8b6f8f">?</text>
-    </g>
-  );
-}
+/** Interest props sit on the open front grass, clear of the house (and the goose on your island). */
+const PROP_SPOTS: Array<[number, number]> = [[-0.44, 0.36], [0.4, 0.4], [-0.02, 0.74]];
+const PROP_SPOTS_ME: Array<[number, number]> = [[-0.46, 0.42], [0.02, 0.7], [-0.74, 0.0]];
 
-/** One small prop per interest. `label` becomes the tooltip. */
-export function Prop({ kind, x, y, label }: { kind: PropKind; x: number; y: number; label?: string }) {
+const PROP_IMG: Record<PropKind, StaticImageData> = {
+  code: propCode, art: propArt, music: propMusic, books: propBooks, sport: propSport, film: propFilm,
+  garden: propGarden, cooking: propCooking, games: propGames, pitch: propPitch, running: propRunning, banner: propBanner,
+};
+
+/** One painted prop per interest, anchored at its base. `label` becomes the tooltip. */
+export function Prop({ kind, x, y, size, label }: { kind: PropKind; x: number; y: number; size: number; label?: string }) {
+  const img = PROP_IMG[kind];
+  const k = size / Math.max(img.width, img.height);
+  const w = img.width * k, h = img.height * k;
   return (
     <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
       {label && <title>{label}</title>}
-      <ellipse cx="2" cy="1" rx="15" ry="4.5" fill="#4f7d5a" opacity="0.25" />
-      {PROPS[kind](label ?? "")}
+      <ellipse cx="0" cy="-1" rx={w * 0.42} ry={w * 0.1} fill="#4f6b45" opacity="0.28" style={{ filter: "blur(2px)" }} />
+      <image href={img.src} x={-w / 2} y={-h} width={w} height={h} />
     </g>
   );
 }
-
-const PROPS: Record<PropKind, (label: string) => ReactNode> = {
-  bowling: () => (
-    <>
-      {[-9, 0, 9].map((px, i) => (
-        <g key={i} transform={`translate(${px} ${i === 1 ? -3 : 0})`}>
-          <path d="M 0 -22 C 4 -22 4 -16 2.5 -13 C 6 -9 5 -2 3.5 0 H -3.5 C -5 -2 -6 -9 -2.5 -13 C -4 -16 -4 -22 0 -22 Z" fill="#fffaf2" stroke="#d6c8bc" strokeWidth="1" />
-          <rect x="-3" y="-15.5" width="6" height="2" fill="#e7a3a6" />
-        </g>
-      ))}
-      <circle cx="15" cy="-6" r="7" fill="#7f8fc0" />
-      <circle cx="13" cy="-8" r="1.2" fill="#3f4a6e" />
-      <circle cx="16" cy="-9" r="1.2" fill="#3f4a6e" />
-    </>
-  ),
-  games: () => (
-    <>
-      <path d="M -11 0 V -30 Q -11 -34 -7 -34 H 7 Q 11 -34 11 -30 V 0 Z" fill="#c7a3c9" />
-      <path d="M 11 -30 L 16 -32 V -3 L 11 0 Z" fill="#a988ad" />
-      <rect x="-8" y="-29" width="16" height="12" rx="2" fill="#a9e0d6" />
-      <path d="M -4 -24 h 3 M 2 -21 h 3" stroke="#5f8f88" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="-4" cy="-11" r="2" fill="#e7a3a6" />
-      <circle cx="3" cy="-11" r="2" fill="#f7d77e" />
-    </>
-  ),
-  music: () => (
-    <>
-      <ellipse cx="-2" cy="-9" rx="10" ry="9" fill="#d9a27c" />
-      <circle cx="-2" cy="-9" r="3" fill="#8f6a52" />
-      <rect x="-2.5" y="-36" width="4" height="22" rx="2" fill="#b07e66" transform="rotate(12 -2 -14)" />
-      <path d="M 12 -30 v -10 l 7 -2 v 10" stroke="var(--ui-ink)" strokeWidth="1.6" fill="none" />
-      <circle cx="11" cy="-30" r="2.4" fill="var(--ui-ink)" />
-      <circle cx="18" cy="-32" r="2.4" fill="var(--ui-ink)" />
-    </>
-  ),
-  art: () => (
-    <>
-      <path d="M -10 0 L -3 -32 M 10 0 L 3 -32 M 0 -32 V 2" stroke="#8f6a52" strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="-12" y="-34" width="24" height="18" rx="2" fill="#fffaf2" stroke="#d6c8bc" />
-      <path d="M -8 -22 Q -3 -30 2 -24 T 9 -28" stroke="#e7a3a6" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <circle cx="5" cy="-30" r="2.5" fill="#f7d77e" />
-    </>
-  ),
-  books: () => (
-    <>
-      <rect x="-13" y="-7" width="26" height="7" rx="1.5" fill="#a9c1d9" />
-      <rect x="-11" y="-14" width="22" height="7" rx="1.5" fill="#e7a3a6" />
-      <rect x="-12" y="-21" width="23" height="7" rx="1.5" fill="#9fbf9a" />
-      <path d="M -9 -19 h 16 M -8 -12 h 15 M -10 -5 h 19" stroke="#ffffff88" strokeWidth="1" />
-      <path d="M 6 -21 l 3 -9 l 3 9" fill="#f7d77e" />
-    </>
-  ),
-  garden: () => (
-    <>
-      <rect x="-15" y="-6" width="30" height="7" rx="3" fill="#b07e66" />
-      {[-10, -3, 4, 11].map((px, i) => (
-        <g key={i}>
-          <path d={`M ${px} -6 V -18`} stroke="#6f9a73" strokeWidth="2" />
-          <path d={`M ${px - 3.5} -18 Q ${px} -27 ${px + 3.5} -18 Q ${px} -15 ${px - 3.5} -18 Z`} fill={["#e7a3a6", "#f7d77e", "#c7a3c9", "#f2b99a"][i]} />
-        </g>
-      ))}
-    </>
-  ),
-  cooking: () => (
-    <>
-      {[-12, -4, 4, 12].map((px) => <ellipse key={px} cx={px} cy="-2" rx="5" ry="3.5" fill="#bdb2a8" />)}
-      <path d="M -6 -4 Q 0 -16 6 -4 Z" fill="#f2b99a" />
-      <path d="M -11 -10 H 11 V -20 Q 11 -24 7 -24 H -7 Q -11 -24 -11 -20 Z" fill="#7f8fc0" />
-      <path d="M -3 -27 q 3 -5 0 -9 M 3 -27 q 3 -5 0 -9" stroke="#ffffffaa" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </>
-  ),
-  code: () => (
-    <>
-      <path d="M -16 0 H 16 L 14 -10 H -14 Z" fill="#b07e66" />
-      <path d="M -12 -10 L -9 -28 H 9 L 12 -10 Z" fill="#5e5a74" />
-      <path d="M -9 -13 L -7 -25 H 7 L 9 -13 Z" fill="#a9e0d6" />
-      <path d="M -3 -22 l -3 3 l 3 3 M 3 -22 l 3 3 l -3 3" stroke="#3f6f68" strokeWidth="1.4" fill="none" />
-      <rect x="10" y="-16" width="5" height="6" rx="1.5" fill="#fffaf2" />
-    </>
-  ),
-  climbing: () => (
-    <>
-      <path d="M -16 0 Q -18 -22 -4 -30 Q 12 -34 16 -14 Q 18 -2 12 0 Z" fill="#b9b0bf" />
-      <path d="M -10 -18 Q 0 -26 10 -20" stroke="#ffffff55" strokeWidth="3" fill="none" />
-      {[[-8, -10, "#e7a3a6"], [2, -20, "#f7d77e"], [8, -9, "#9fbf9a"], [-2, -14, "#a9c1d9"]].map(([cx, cy, c], i) => (
-        <circle key={i} cx={cx as number} cy={cy as number} r="2.6" fill={c as string} />
-      ))}
-    </>
-  ),
-  running: () => (
-    <>
-      <path d="M -14 -2 Q -14 -12 -6 -12 L 0 -18 Q 6 -14 6 -9 Q 14 -8 15 -2 Z" fill="#e7a3a6" />
-      <path d="M -15 -1 H 16" stroke="#fffaf2" strokeWidth="3" strokeLinecap="round" />
-      <path d="M -4 -12 l 4 3 M -1 -15 l 4 3" stroke="#fffaf2" strokeWidth="1.4" />
-    </>
-  ),
-  banner: (label) => {
-    const word = (label.split(/\s+/)[0] ?? "").slice(0, 9);
-    const w = Math.max(30, word.length * 6 + 12);
-    return (
-      <>
-        <rect x="-2" y="-34" width="3" height="34" fill="#8f6a52" />
-        <path d={`M 1 -33 H ${w} L ${w - 5} -26 L ${w} -19 H 1 Z`} fill="#f2b99a" />
-        <text x={w / 2 + 0.5} y="-22.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--ui-ink)">
-          {word}
-        </text>
-      </>
-    );
-  },
-};
 
 /**
  * A wooden plank bridge (built friendship), a narrow footbridge (someone you know elsewhere, e.g. an
  * Instagram mutual) or a glowing rope line (someone found, not connected).
  */
-export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; reduced: boolean; active: boolean }) {
-  const dx = b.x - a.x, dy = b.y - a.y;
+/**
+ * Painted bridges at five angles (flat, gentle, diagonal, steep, straight back), posts and ropes
+ * painted in, so the posts always stand upright. Each one's deck runs from p0 (lower left) to p1
+ * (upper right) in image px; `thick` is its painted width across the deck. The deck repeats every
+ * `period` px along it; `cut` is where along it a repeat joins with no visible seam.
+ */
+const BRIDGES = [
+  { img: bridge0, w: 640, p0: [20.3, 135.7], p1: [618.9, 140.4], thick: 184.8, period: 141, cut: 243 },
+  { img: bridge20, w: 640, p0: [22.0, 343.0], p1: [620.4, 66.9], thick: 163.3, period: 120, cut: 212 },
+  { img: bridge40, w: 640, p0: [43.0, 514.2], p1: [621.0, 80.4], thick: 219.6, period: 131, cut: 503 },
+  { img: bridge60, w: 424, p0: [52.7, 594.0], p1: [381.2, 37.4], thick: 163.3, period: 124, cut: 261 },
+  { img: bridge90, w: 351, p0: [174.9, 623.0], p1: [174.5, 16.6], thick: 288.0, period: 80, cut: 395 },
+].map((v) => ({ ...v, rise: (-Math.atan2(v.p1[1] - v.p0[1], v.p1[0] - v.p0[0]) * 180) / Math.PI }));
+
+/**
+ * A painted bridge (built friendship) or a lighter one (someone you know elsewhere, e.g. an Instagram
+ * mutual). `width` is the painted width across the deck. Long bridges repeat a middle section of the
+ * painting between its two ends, joined where the deck repeats, so they read as one unbroken span.
+ */
+export function BridgeArt({ a, b, kind, width, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; width: number; reduced: boolean; active: boolean }) {
+  const id = useId();
+  // Nobody is connected until they reply: someone Goose found has no bridge yet.
+  if (kind === "possible") return null;
+  const [p, q] = b.x < a.x ? [b, a] : [a, b];
+  const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len, ny = dx / len; // perpendicular
-  const sag = Math.min(18, len * 0.06);
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + sag };
-  const at = (t: number) => ({
-    x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mid.x + t * t * b.x,
-    y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * mid.y + t * t * b.y,
-  });
-  const curve = (ox: number, oy: number) => `M ${a.x + ox} ${a.y + oy} Q ${mid.x + ox} ${mid.y + oy} ${b.x + ox} ${b.y + oy}`;
-
-  if (kind === "possible") {
-    return (
-      <g>
-        <path d={curve(0, 0)} stroke="#fff3dd" strokeWidth="10" fill="none" opacity="0.3" strokeLinecap="round" />
-        <path d={curve(0, 0)} stroke={active ? "#ffcf8a" : "#f7c39b"} strokeWidth="4" fill="none" strokeDasharray="1 12" strokeLinecap="round" className={reduced ? "" : "is-flow"} />
-        {[0.28, 0.52, 0.76].map((t) => {
-          const p = at(t);
-          return (
-            <g key={t}>
-              <ellipse cx={p.x} cy={p.y + 4} rx="12" ry="5" fill="#7fa77f" />
-              <path d={`M ${p.x} ${p.y + 4} l 10 -3`} stroke="#5f8a62" strokeWidth="1.5" />
-              <circle cx={p.x - 4} cy={p.y + 1} r="2.5" fill="#f6c6cf" />
-            </g>
-          );
-        })}
-      </g>
-    );
-  }
-
-  if (kind === "mutual") {
-    const steps = Math.max(5, Math.floor(len / 22));
-    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-    return (
-      <g>
-        <path d={curve(3, 8)} stroke="#2f5f6a" strokeWidth="10" fill="none" opacity="0.14" strokeLinecap="round" />
-        <path d={curve(0, 3)} stroke="#a98a72" strokeWidth="2.5" fill="none" />
-        {Array.from({ length: steps }, (_, i) => {
-          const p = at((i + 0.5) / steps);
-          return <rect key={i} x={p.x - 4} y={p.y - 7} width="8" height="14" rx="2" fill={active ? "#efd2ad" : "#e2c3a0"} stroke="#b9946f" strokeWidth="1" transform={`rotate(${angle} ${p.x} ${p.y})`} />;
-        })}
-      </g>
-    );
-  }
-
-  const planks = Math.max(6, Math.floor(len / 15));
-  const half = 13;
-  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const rise = Math.abs(deg);
+  // Bridges that fall to the right use the mirrored painting.
+  const mirror = deg > 0.5 && rise < 89.5;
+  const v = BRIDGES.reduce((best, c) => (Math.abs(c.rise - rise) < Math.abs(best.rise - rise) ? c : best));
+  const L0 = Math.hypot(v.p1[0] - v.p0[0], v.p1[1] - v.p0[1]);
+  const ux = (v.p1[0] - v.p0[0]) / L0, uy = (v.p1[1] - v.p0[1]) / L0;
+  const s = width / v.thick;
+  const k = Math.max(0, Math.round((len / s - L0) / v.period));
+  const P1 = [v.p1[0] + ux * k * v.period, v.p1[1] + uy * k * v.period];
+  const S = mirror ? [v.w - P1[0], P1[1]] : v.p0;
+  const E = mirror ? [v.w - v.p0[0], v.p0[1]] : P1;
+  const vDeg = (Math.atan2(E[1] - S[1], E[0] - S[0]) * 180) / Math.PI;
+  const sl = len / (L0 + k * v.period);
+  // Clip bands across the deck, in the painting's own px: before the cut, one period, from the cut on.
+  // Each band starts a pixel early so neighbouring pieces overlap instead of leaving a hairline.
+  const band = (lo: number, hi: number) => {
+    const at = (t: number, m: number) => `${(v.p0[0] + ux * t - uy * m).toFixed(1)},${(v.p0[1] + uy * t + ux * m).toFixed(1)}`;
+    return [at(lo, -2000), at(hi, -2000), at(hi, 2000), at(lo, 2000)].join(" ");
+  };
+  const pieces: { shift: number; clip: string }[] = [
+    { shift: 0, clip: "a" },
+    ...Array.from({ length: k }, (_, j) => ({ shift: j * v.period, clip: "m" })),
+    { shift: k * v.period, clip: "z" },
+  ];
+  const tail = `rotate(${deg.toFixed(2)}) scale(${sl.toFixed(4)} ${s.toFixed(4)}) rotate(${(-vDeg).toFixed(2)}) translate(${-S[0]} ${-S[1]})${mirror ? ` matrix(-1 0 0 1 ${v.w} 0)` : ""}`;
   return (
-    <g>
-      <path d={curve(4, 10)} stroke="#2f5f6a" strokeWidth={half * 1.8} fill="none" opacity="0.18" strokeLinecap="round" />
-      {/* under-beams */}
-      <path d={curve(nx * (half - 2), ny * (half - 2) + 3)} stroke="#8a6450" strokeWidth="4" fill="none" />
-      <path d={curve(-nx * (half - 2), -ny * (half - 2) + 3)} stroke="#8a6450" strokeWidth="4" fill="none" />
-      {Array.from({ length: planks }, (_, i) => {
-        const p = at((i + 0.5) / planks);
-        return <rect key={i} x={p.x - 5} y={p.y - half} width="10" height={half * 2} rx="2" fill={i % 2 ? "#c69a78" : "#d2a888"} stroke="#a97f62" strokeWidth="1" transform={`rotate(${angle} ${p.x} ${p.y})`} />;
-      })}
-      {/* rope rails on posts */}
-      {[1, -1].map((side) => (
-        <g key={side}>
-          <path d={curve(nx * half * side, ny * half * side - 12)} stroke="#e9d2b4" strokeWidth="2" fill="none" />
-          {[0.04, 0.5, 0.96].map((t) => {
-            const p = at(t);
-            return <rect key={t} x={p.x + nx * half * side - 2} y={p.y + ny * half * side - 14} width="4" height="15" rx="2" fill="#8f6a52" />;
-          })}
-        </g>
-      ))}
+    <g className={reduced ? "" : "is-reveal"} opacity={kind === "mutual" ? 0.85 : 1}>
+      <defs>
+        <clipPath id={`${id}a`} clipPathUnits="userSpaceOnUse"><polygon points={band(-5000, v.cut)} /></clipPath>
+        <clipPath id={`${id}m`} clipPathUnits="userSpaceOnUse"><polygon points={band(v.cut - 1.5, v.cut + v.period)} /></clipPath>
+        <clipPath id={`${id}z`} clipPathUnits="userSpaceOnUse"><polygon points={band(v.cut - 1.5, 5000)} /></clipPath>
+      </defs>
+      <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)})`}>
+        <rect x="4" y={width * 0.05} width={len - 8} height={width * 0.4} rx={width * 0.2} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
+        {active && <rect x="0" y={-width * 0.4} width={len} height={width * 0.8} rx={width * 0.35} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
+      </g>
+      <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) ${tail}`}>
+        {pieces.map((pc, i) => (
+          <g key={i} transform={`translate(${(ux * pc.shift).toFixed(2)} ${(uy * pc.shift).toFixed(2)})`}>
+            <g clipPath={`url(#${id}${pc.clip})`}>
+              <image href={v.img.src} width={v.img.width} height={v.img.height} />
+            </g>
+          </g>
+        ))}
+      </g>
     </g>
   );
 }
@@ -414,17 +337,33 @@ export function IslandDefs() {
   return (
     <defs>
       <linearGradient id="is-grass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#b5d39f" />
-        <stop offset="1" stopColor="#86b07f" />
+        <stop offset="0" stopColor="#bcd986" />
+        <stop offset="1" stopColor="#92bd68" />
       </linearGradient>
       <linearGradient id="is-grass-found" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#c9d8b8" />
         <stop offset="1" stopColor="#a6bba5" />
       </linearGradient>
+      <linearGradient id="is-cliff-shade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#4a2f3a" stopOpacity="0.22" />
+        <stop offset="0.55" stopColor="#4a2f3a" stopOpacity="0.04" />
+        <stop offset="1" stopColor="#fff1d6" stopOpacity="0.12" />
+      </linearGradient>
       <radialGradient id="is-halo">
         <stop offset="0" stopColor="#ffe2b0" stopOpacity="0.85" />
         <stop offset="1" stopColor="#ffe2b0" stopOpacity="0" />
       </radialGradient>
+      <filter id="is-watercolor" x="-15%" y="-25%" width="130%" height="150%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="1" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="4" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="1" seed="9" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.42  0 0 0 0 0.34  0 0 0 0 0.4  0 0 0 0.28 0" result="grainTint" />
+        <feComposite in="grainTint" in2="wob" operator="in" result="grainIn" />
+        <feMerge>
+          <feMergeNode in="wob" />
+          <feMergeNode in="grainIn" />
+        </feMerge>
+      </filter>
       <linearGradient id="is-sea" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#d9b8b6" />
         <stop offset="0.12" stopColor="#a9c0bf" />
@@ -448,14 +387,26 @@ export function IslandDefs() {
 export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
-.is-ring { animation: is-ring 6s linear infinite; }
-@keyframes is-ring { to { stroke-dashoffset: -120; } }
+.is-surge { animation: is-surge 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.is-ripple { animation: is-ripple 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-flow { animation: is-flow 1.4s linear infinite; }
 .is-twinkle { animation: is-twinkle 3.2s ease-in-out infinite; }
 .is-wave { animation: is-wave 7s ease-in-out infinite alternate; }
+.is-smoke { animation: is-smoke 4.8s ease-out infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes is-smoke { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 20% { opacity: .65; } 100% { transform: translate(9px, -30px) scale(1.5); opacity: 0; } }
+.is-flit { animation: is-flit 9s ease-in-out infinite; }
+@keyframes is-flit { 0%,100% { transform: translate(0, 0); } 25% { transform: translate(16px, -10px); } 50% { transform: translate(4px, -20px); } 75% { transform: translate(-14px, -8px); } }
+.is-flap { animation: is-flap .32s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes is-flap { from { transform: scaleX(1); } to { transform: scaleX(.35); } }
+.is-reveal { animation: is-reveal 1.6s ease-out 1 both; }
+@keyframes is-reveal { from { opacity: 0; } to { opacity: 1; } }
+.is-bob { animation: is-bob 6s ease-in-out infinite; }
+@keyframes is-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 .is-paused *, .is-paused { animation-play-state: paused !important; }
 @keyframes is-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+@keyframes is-ripple { 0%,100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
+@keyframes is-surge { 0%,100% { transform: translateY(1.2%) scale(1.004,.96); opacity: .55; } 40% { transform: translateY(-1.6%) scale(1,1.024); opacity: 1; } 70% { transform: translateY(.4%) scale(1.006,.98); opacity: .8; } }
 @keyframes is-foam { 0%,100% { opacity: .25; } 50% { opacity: .6; } }
 @keyframes is-pulse { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
 @keyframes is-flow { to { stroke-dashoffset: -22; } }

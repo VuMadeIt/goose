@@ -7,7 +7,7 @@ export function Results({ result }: { result: DiscoveryView }) {
       {result.candidates.length === 0 && <p className="text-ui-muted">Nobody clear yet. A friend could forward your message by hand.</p>}
       <ol className="space-y-2">
         {result.candidates.map((c) => (
-          <li key={c.candidateRowId} className="rounded-lg bg-ui-background/80 px-3 py-2">
+          <li key={c.candidateRowId} className="paper-flat rounded-xl px-3 py-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-medium text-ui-ink">{c.displayLabel}</span>
               <span className="text-xs text-ui-muted">{c.isStrong ? "strong match" : "possible match"}</span>

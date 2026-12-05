@@ -9,6 +9,7 @@ import type { Actor, Candidate } from "@/shared/contracts";
 import { createAuthContext } from "@/server/auth/context";
 import { createTestDb, type TestDb } from "@/server/auth/pg-test-db";
 import { createDeliveryContext } from "./context";
+import { isUnsavedCandidatesError } from "./errors";
 import { PgDeliveryStore } from "./pg-store";
 import { InMemoryDeliveryStore, type DeliveryRecord, type DeliveryStore, type ForwardRequestRecord, type ShareLinkRecord } from "./store";
 
@@ -159,6 +160,45 @@ describe.each(impls)("DeliveryStore contract (%s)", (_name, make) => {
     await s.closeConversation(conv.id, w.target);
     await s.closeConversation(conv.id, w.sender);
     expect(await s.closedBy(conv.id)).toBe(w.target);
+  });
+});
+
+describe("unsaved discovery candidates on Postgres", () => {
+  it("missingCandidateRows reports unsaved and non-UUID ids, in order", async () => {
+    const store = new PgDeliveryStore(pg.rpc);
+    const w = await world();
+    const ghost = id();
+    expect(await store.missingCandidateRows([w.c1, ghost, "cand_fixture", w.c2])).toEqual([ghost, "cand_fixture"]);
+    expect(await store.missingCandidateRows([])).toEqual([]);
+  });
+
+  it("createDeliveries refuses before writing anything", async () => {
+    const auth = createAuthContext({ rpc: pg.rpc, devVerifier: true });
+    const ctx = createDeliveryContext(auth, { appUrl: () => "https://goose.test" });
+    const w = await world();
+    const base = {
+      explanation: "x", evidence: [{ sourceType: "fixture" as const, sourceRef: "t", excerptOrSummary: "e", observedAt: at(0) }],
+      relevance: 0.9, routeStrength: 0.9, confidence: 0.9, isStrong: true, missingSignals: [], deliveryChannel: "forwarded" as const, displayLabel: "Someone",
+      paths: [{ intermediary: { kind: "profile" as const, profileId: w.via }, edgeKind: "friendship" as const, verified: true }],
+    };
+    const cands: Candidate[] = [
+      { ...base, candidateRowId: w.c1, ref: { kind: "external", platform: "instagram", externalId: "a" } },
+      { ...base, candidateRowId: id(), ref: { kind: "external", platform: "instagram", externalId: "b" } },
+    ];
+    const err = await ctx.delivery.createDeliveries(w.bottleId, cands).catch((e) => e);
+    expect(isUnsavedCandidatesError(err)).toBe(true);
+    expect(await ctx.store.listDeliveries({ bottleId: w.bottleId })).toEqual([]);
+    expect(await ctx.store.listForwardRequests({ bottleId: w.bottleId })).toEqual([]);
+  });
+
+  it("the insert backstop maps the foreign-key violation to the same error", async () => {
+    const store = new PgDeliveryStore(pg.rpc);
+    const w = await world();
+    const err = await store.insertDelivery({
+      id: id(), bottleId: w.bottleId, channel: "in_app", recipientProfileId: w.target, recipientGuestId: null, intermediaryProfileId: w.via,
+      forwardRequestId: null, candidateRowId: id(), status: "sent", createdAt: at(0), repliedAt: null, recipientLabel: null,
+    }).catch((e) => e);
+    expect(isUnsavedCandidatesError(err)).toBe(true);
   });
 });
 

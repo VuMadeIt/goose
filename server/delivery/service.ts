@@ -16,6 +16,7 @@ import type {
   Actor, Bottle, Candidate, DeliveryService, ForwardRequest, ForwardRequestView, InviteView, IssuedInvite,
 } from "@/shared/contracts";
 import { fail } from "@/server/auth/errors";
+import { failUnsavedCandidates } from "./errors";
 import type { Publish } from "@/server/auth/event-bus";
 import type { GuestSessionRepo } from "@/server/auth/guest";
 import { hashToken, newToken } from "@/server/auth/tokens";
@@ -114,6 +115,10 @@ export class RealDeliveryService implements DeliveryService {
   async createDeliveries(bottleId: string, candidates: Candidate[]): Promise<DeliveryRecord[]> {
     const b = await this.liveBottle(bottleId);
     const existing = await this.deps.store.listDeliveries({ bottleId });
+    // Every delivery points at a saved discovery candidate. Check before writing anything, so an
+    // unsaved result never leaves a half-made release (e.g. a forward request with nothing to send).
+    const fresh = [...new Set(candidates.map((c) => c.candidateRowId))].filter((id) => !existing.some((d) => d.candidateRowId === id));
+    if (fresh.length && (await this.deps.store.missingCandidateRows(fresh)).length) failUnsavedCandidates();
     const created: DeliveryRecord[] = [];
     const groups = new Map<string, { profileId: string | null; externalId: string | null; items: Array<{ c: Candidate; label: string }> }>();
     const base = { bottleId, recipientGuestId: null, createdAt: this.now().toISOString(), repliedAt: null, recipientLabel: null };

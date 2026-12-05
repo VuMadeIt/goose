@@ -3,14 +3,16 @@ import type { Actor, Bottle, Candidate } from "@/shared/contracts";
 import { FIXTURE_ACTORS, FIXTURE_BLOCKS, FIXTURE_FRIENDSHIPS, FIXTURE_PROFILES, SCENARIOS, FakeDiscoveryService, InMemoryEventBus } from "@/shared/fixtures";
 import { createAuthContext } from "@/server/auth/context";
 import { createDeliveryContext } from "./context";
+import { InMemoryDeliveryStore } from "./store";
 
 export const T0 = new Date("2026-12-05T12:00:00Z");
 export const as = (profileId: string): Actor => ({ kind: "profile", profileId });
 
-export function harness() {
+/** `savedCandidateRows`: simulate discovery having saved only these candidate rows (default: all). */
+export function harness(opts: { savedCandidateRows?: Set<string> } = {}) {
   const clock = { now: new Date(T0) };
   const auth = createAuthContext({ now: () => clock.now, devVerifier: true, seed: { profiles: FIXTURE_PROFILES, friendships: FIXTURE_FRIENDSHIPS, blocks: FIXTURE_BLOCKS } });
-  const ctx = createDeliveryContext(auth, { appUrl: () => "https://goose.test" });
+  const ctx = createDeliveryContext(auth, { appUrl: () => "https://goose.test", store: new InMemoryDeliveryStore(opts.savedCandidateRows ?? null) });
   const advance = (ms: number) => (clock.now = new Date(clock.now.getTime() + ms));
 
   function putBottle(over: Partial<Bottle> = {}): Bottle {

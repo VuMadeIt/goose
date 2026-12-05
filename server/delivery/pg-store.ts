@@ -7,7 +7,8 @@
  */
 import type { Conversation, Message, Participant } from "@/shared/contracts";
 import { fail } from "@/server/auth/errors";
-import { first, iso, isoReq, patchOf, rows, scalar, type Rpc } from "@/server/auth/pg";
+import { first, iso, isoReq, isUuid, patchOf, rows, scalar, type Rpc, type RpcError } from "@/server/auth/pg";
+import { failUnsavedCandidates } from "./errors";
 import type { ClaimResult, DeliveryRecord, DeliveryStore, ForwardRequestRecord, Redeemer, ShareLinkRecord, Suggestion } from "./store";
 
 type DeliveryRow = {
@@ -70,6 +71,11 @@ const toMessage = (r: MessageRow): Message => ({
 });
 const ofKind = (p: Participant, kind: Participant["kind"]) => (p.kind === kind ? p.id : null);
 
+/** Backstop for the up-front check: the candidate row vanished or was never saved. */
+const candidateFk = (e: RpcError) => {
+  if (e.code === "23503" && /candidate_row_id/.test(e.message)) failUnsavedCandidates();
+};
+
 export class PgDeliveryStore implements DeliveryStore {
   constructor(private rpc: Rpc) {}
 
@@ -81,8 +87,17 @@ export class PgDeliveryStore implements DeliveryStore {
         intermediary_profile_id: d.intermediaryProfileId, forward_request_id: d.forwardRequestId, candidate_row_id: d.candidateRowId,
         status: d.status, created_at: d.createdAt, replied_at: d.repliedAt, recipient_label: d.recipientLabel,
       },
-    });
+    }, candidateFk);
     return toDelivery(r!);
+  }
+  async missingCandidateRows(ids: string[]) {
+    // A non-UUID id (e.g. a fixture or provisional discovery id) can't be a saved row.
+    const valid = ids.filter(isUuid);
+    const missing = new Set(ids.filter((id) => !isUuid(id)));
+    if (valid.length) {
+      for (const r of await rows<{ candidate_row_id: string }>(this.rpc, "goose_candidate_rows_missing", { p_ids: valid })) missing.add(r.candidate_row_id);
+    }
+    return ids.filter((id) => missing.has(id));
   }
   async getDelivery(id: string) {
     const r = await first<DeliveryRow>(this.rpc, "goose_delivery_get", { p_id: id });

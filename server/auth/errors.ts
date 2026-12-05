@@ -19,6 +19,8 @@ export class ServiceError extends Error {
   constructor(
     public readonly code: ErrorCode,
     message: string,
+    /** Optional machine-readable detail callers can branch on, e.g. "candidates_not_saved". */
+    public readonly reason?: string,
   ) {
     super(message);
     this.name = "ServiceError";
@@ -32,11 +34,12 @@ export class ServiceError extends Error {
 export function asServiceError(e: unknown): ServiceError | null {
   if (e instanceof ServiceError) return e;
   if (e && typeof e === "object" && "code" in e && typeof (e as { code: unknown }).code === "string" && (e as { code: string }).code in STATUS) {
-    return new ServiceError((e as { code: ErrorCode }).code, (e as unknown as Error).message ?? "error");
+    const reason = (e as { reason?: unknown }).reason;
+    return new ServiceError((e as { code: ErrorCode }).code, (e as unknown as Error).message ?? "error", typeof reason === "string" ? reason : undefined);
   }
   return null;
 }
 
-export const fail = (code: ErrorCode, message: string): never => {
-  throw new ServiceError(code, message);
+export const fail = (code: ErrorCode, message: string, reason?: string): never => {
+  throw new ServiceError(code, message, reason);
 };

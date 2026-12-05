@@ -6,6 +6,7 @@
  */
 import { animate } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
 import { clipMs, isStanding, restingSpot, SPOTS, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
@@ -15,6 +16,8 @@ type Props = {
   reduced: boolean;
   onEnvelope: () => void;
   onRippleDone: (bottleId: string) => void;
+  /** Playful taps on the scene (decoration only; never changes app state). */
+  onPoke?: (what: "goose" | "water" | "flock" | "cloud") => void;
 };
 
 const ISLAND_SPOTS = [
@@ -77,7 +80,10 @@ function useViewBox(ref: React.RefObject<SVGSVGElement | null>) {
   return viewBox;
 }
 
-export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
+/** Honks the goose may say when tapped. */
+const HONKS = ["Honk!", "Honk honk!", "Hm?", "Honk."];
+
+export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const viewBox = useViewBox(svgRef);
   const gooseRef = useRef<SVGGElement>(null);
@@ -87,6 +93,28 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
   const [moving, setMoving] = useState(false);
   const [hidden, setHidden] = useState(false);
   const { mode, instant } = scene;
+  const [taps, setTaps] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const [honk, setHonk] = useState<{ id: number; text: string } | null>(null);
+  const tapId = useRef(0);
+
+  function tapWater(e: React.MouseEvent<SVGElement>) {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    const id = ++tapId.current;
+    setTaps((t) => [...t.slice(-5), { id, x: p.x, y: p.y }]);
+    setTimeout(() => setTaps((t) => t.filter((r) => r.id !== id)), 1900);
+    onPoke?.("water");
+  }
+
+  function tapGoose() {
+    if (mode === "delivering") return onEnvelope();
+    const id = ++tapId.current;
+    setHonk({ id, text: HONKS[id % HONKS.length] });
+    setTimeout(() => setHonk((h) => (h?.id === id ? null : h)), 1300);
+    onPoke?.("goose");
+  }
 
   // Move the goose. Transforms are written straight to the DOM: no re-render per frame.
   useEffect(() => {
@@ -187,7 +215,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
           <stop offset="1" stopColor="var(--moss-accent)" />
         </linearGradient>
       </defs>
-      <style>{SCENE_CSS}</style>
+      <style>{SCENE_CSS + AMBIENCE_CSS}</style>
 
       <g aria-hidden="true">
         {/* sky, sun, clouds */}
@@ -196,9 +224,15 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
         <circle cx="1080" cy="452" r="54" fill="#fff4e4" opacity="0.92" />
         <g className="lk-drift" opacity="0.55">
           <ellipse cx="380" cy="190" rx="170" ry="22" fill="#f3d9d6" />
-          <ellipse cx="470" cy="172" rx="90" ry="18" fill="#f6e2dc" />
           <ellipse cx="1320" cy="250" rx="140" ry="16" fill="#f3d4cc" />
         </g>
+      </g>
+      {/* drifting clouds and the occasional flock: tappable, decorative */}
+      <g aria-hidden="true">
+        <Clouds onPoke={() => onPoke?.("cloud")} />
+        <Flock onPoke={() => onPoke?.("flock")} />
+      </g>
+      <g aria-hidden="true">
 
         {/* far haze islands */}
         <path d="M 0 480 Q 120 452 260 474 Q 330 462 420 480 Z" fill="#b9a9c3" opacity="0.55" />
@@ -210,17 +244,26 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
         ))}
 
         {/* water */}
-        <rect y="480" width="1600" height="420" fill="url(#lk-water)" />
+        <rect y="480" width="1600" height="420" fill="url(#lk-water)" onClick={tapWater} className="cursor-pointer" />
         <rect y="478" width="1600" height="4" fill="#fff1e2" opacity="0.55" />
-        <rect y="440" width="1600" height="60" fill="url(#lk-haze)" />
+        <rect y="440" width="1600" height="60" fill="url(#lk-haze)" pointerEvents="none" />
         {/* reflection strip under the sun */}
-        <g className="lk-shimmer">
+        <g className="lk-shimmer" pointerEvents="none">
           {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <rect key={i} x={1080 - (70 - i * 5) + ((i * 37) % 23) - 11} y={492 + i * 22} width={(140 - i * 10) * (0.7 + ((i * 13) % 5) / 10)} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.05} />
           ))}
         </g>
         {/* gentle ripples */}
-        <g fill="none" stroke="#e9f0ee" strokeWidth="2">
+        {/* ripples where the water was tapped */}
+        <g fill="none" stroke="#f4f7f5" strokeWidth="2.5" pointerEvents="none">
+          {taps.map((t) => (
+            <g key={t.id}>
+              <ellipse className="lk-tap" cx={t.x} cy={t.y} rx="26" ry="5" />
+              <ellipse className="lk-tap" style={{ animationDelay: ".25s", opacity: 0 }} cx={t.x} cy={t.y} rx="18" ry="3.5" />
+            </g>
+          ))}
+        </g>
+        <g fill="none" stroke="#e9f0ee" strokeWidth="2" pointerEvents="none">
           <ellipse className="lk-ripple" cx="860" cy="700" rx="40" ry="6" />
           <ellipse className="lk-ripple lk-d2" cx="1240" cy="790" rx="50" ry="7" />
           <ellipse className="lk-ripple lk-d3" cx="560" cy="840" rx="46" ry="6" />
@@ -270,7 +313,9 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
           {delivering && (
             <circle className={reduced ? "" : "lk-pulse"} cx="100" cy={swimming ? -127 : -149} r="48" fill="url(#lk-glow)" aria-hidden="true" />
           )}
-          <Goose mode={mode} standing={standing} carrying={carrying} moving={moving} reduced={reduced} />
+          <g key={honk?.id ?? 0} className={honk && !reduced ? "lk-hop" : ""} onClick={tapGoose} style={{ cursor: "pointer" }}>
+            <Goose mode={mode} standing={standing} carrying={carrying} moving={moving} reduced={reduced} />
+          </g>
           {delivering && (
             // Pointer target only: the HTML "Open it" button is the accessible, keyboard equivalent.
             <g onClick={onEnvelope} aria-hidden="true" className="cursor-pointer">
@@ -278,6 +323,14 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone }: Props) {
             </g>
           )}
         </g>
+        {honk && (
+          <g key={honk.id} className={reduced ? "" : "lk-bubble"} aria-hidden="true" pointerEvents="none">
+            <rect x={facing === 1 ? 70 : -150} y={swimming ? -210 : -235} width="96" height="34" rx="17" fill="#fffaf2" opacity="0.95" />
+            <text x={facing === 1 ? 118 : -102} y={swimming ? -188 : -213} textAnchor="middle" fontSize="17" fontWeight="600" fill="var(--ui-ink)">
+              {honk.text}
+            </text>
+          </g>
+        )}
       </g>
 
       {/* quiet expiry ripples at the horizon */}

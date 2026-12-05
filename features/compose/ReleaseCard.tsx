@@ -64,8 +64,15 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
 
       {empty ? (
         <div className="mt-3 rounded-xl bg-ui-background px-3 py-2 text-sm">
-          <p>No one in reach matches this yet. Goose won&apos;t pretend otherwise.</p>
-          <p className="mt-1 text-ui-muted">Try different words, or ask a friend to pass it on to someone they know.</p>
+          <p className="font-medium">Goose couldn&apos;t find anyone for this yet, so there&apos;s no one to carry it to.</p>
+          <p className="mt-1 text-ui-muted">
+            Goose only flies to friends of your friends who share this interest. Try broader words, or add friends in Network so Goose has more ponds to visit.
+          </p>
+          {isFixture && (
+            <p className="mt-1 text-xs text-ui-muted">
+              Dev: only fixture people exist right now, into indie games, game design, software projects and building weird things. Real search arrives with discovery (L1/L2).
+            </p>
+          )}
         </div>
       ) : (
         <fieldset className="mt-3">
@@ -98,7 +105,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
         </fieldset>
       )}
 
-      {result.limitations.filter((l) => !/fixture/i.test(l)).length > 0 && (
+      {!empty && result.limitations.filter((l) => !/fixture/i.test(l)).length > 0 && (
         <ul className="mt-2 space-y-0.5 text-xs text-ui-muted">
           {result.limitations.filter((l) => !/fixture/i.test(l)).map((l) => (
             <li key={l}>{l}</li>
@@ -112,9 +119,11 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
           <ExpiryPicker value={state.expiry} onChange={(expiry) => dispatch({ type: "set_expiry", expiry })} />
         </div>
         <div className="flex items-center gap-2">
+          {blocker && !releasing && !empty && <span className="text-xs text-ui-muted">{blocker}</span>}
           <button type="button" onClick={() => dispatch({ type: "back_to_chat" })} disabled={releasing} className="rounded-full px-3 py-1.5 text-sm text-ui-muted hover:text-ui-ink">
-            {empty ? "Rephrase" : "Back"}
+            {empty ? "Try other words" : "Back"}
           </button>
+          {!empty && (
           <button
             type="button"
             onClick={onRelease}
@@ -124,6 +133,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
           >
             {releasing ? "Releasing…" : "Release"}
           </button>
+          )}
         </div>
       </div>
       {state.error && (

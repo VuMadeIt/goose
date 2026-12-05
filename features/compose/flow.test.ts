@@ -3,7 +3,8 @@ import { createFixtureWorld, FIXTURE_ACTORS } from "@/shared/fixtures";
 import { createFixtureComposeAdapter } from "./dev/fixtureAdapter";
 import { composeReducer, initialComposeState, releaseBlocker, type ComposeState } from "./flow";
 
-const GOAL = "Everyone around me is chasing internships. I want to meet someone who just enjoys building weird things.";
+/** Interest is clear but the intent isn't, so Goose asks its one question. */
+const GOAL = "Everyone around me is chasing internships. Anyone else into building weird things?";
 
 /** Runs the same sequence useComposeFlow runs, without React. */
 async function runFlow() {
@@ -30,7 +31,7 @@ describe("compose flow on fixtures", () => {
     await f.say("Someone who understands");
     const s = f.get();
     expect(s.phase).toBe("review");
-    expect(s.body).toBe(GOAL);
+    expect(s.body).toContain("building weird things");
     expect(s.selected.length).toBeGreaterThan(0);
     expect(releaseBlocker(s)).toBeNull();
 
@@ -81,7 +82,7 @@ describe("composeReducer", () => {
     await f.say(GOAL);
     expect(f.get().phase).toBe("clarifying");
     await f.say("Someone to build with");
-    expect(f.get().body).toBe(GOAL);
+    expect(f.get().body).toContain("building weird things");
     expect(f.get().goal?.audience.intent).toBe("build_with");
   });
 

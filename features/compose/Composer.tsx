@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChatLine } from "@/server/goose-chat/schema";
 import type { ComposePhase } from "./flow";
+import { useSpeechInput } from "./useSpeechInput";
 
 type Props = {
   phase: ComposePhase;
@@ -14,7 +15,7 @@ type Props = {
 };
 
 const PLACEHOLDER: Partial<Record<ComposePhase, string>> = {
-  idle: "Tell Goose what you're looking for…",
+  idle: "Who would you like to meet? e.g. friends who love bowling",
   clarifying: "Or answer in your own words…",
   thinking: "Goose is thinking…",
   searching: "Goose is looking around the lake…",
@@ -24,6 +25,7 @@ const PLACEHOLDER: Partial<Record<ComposePhase, string>> = {
 export function Composer({ phase, transcript, options, error, onSay, onListening }: Props) {
   const [text, setText] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
+  const voice = useSpeechInput(setText);
   const busy = phase === "thinking" || phase === "searching" || phase === "releasing";
   const hidden = phase === "review" || phase === "releasing" || phase === "released";
 
@@ -33,6 +35,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
 
   function submit(value: string) {
     if (!value.trim() || busy) return;
+    if (voice.listening) voice.stop();
     onSay(value);
     setText("");
   }
@@ -72,6 +75,12 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
         </div>
       )}
 
+      {voice.error && !hidden && (
+        <p role="status" className="text-center text-xs text-ui-muted">
+          {voice.error}
+        </p>
+      )}
+
       {error && !hidden && (
         <p role="alert" className="text-center text-sm text-ui-ink">
           {error}
@@ -101,6 +110,30 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
             placeholder={PLACEHOLDER[phase] ?? PLACEHOLDER.idle}
             className="min-w-0 flex-1 bg-transparent text-[15px] text-ui-ink placeholder:text-ui-muted focus:outline-none disabled:opacity-70"
           />
+          {voice.supported && (
+            <button
+              type="button"
+              onClick={() => {
+                if (voice.listening) voice.stop();
+                else {
+                  onListening?.(true);
+                  voice.start(text);
+                }
+              }}
+              disabled={busy}
+              aria-pressed={voice.listening}
+              aria-label={voice.listening ? "Stop listening" : "Speak to Goose"}
+              title={voice.listening ? "Stop listening" : "Speak to Goose"}
+              className={`grid size-8 shrink-0 place-items-center rounded-full transition disabled:opacity-40 ${
+                voice.listening ? "animate-pulse bg-sunset-apricot text-ui-ink" : "text-ui-muted hover:bg-ui-background hover:text-ui-ink"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </button>
+          )}
           <button
             type="submit"
             disabled={busy || !text.trim()}

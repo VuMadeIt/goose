@@ -49,10 +49,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const [selected, setSelected] = useState<string | null>(null);
   const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
   const [hidden, setHidden] = useState(false);
-  const drag = useRef<{ px: number; py: number; cx: number; cy: number; moved: boolean } | null>(null);
-  /** True right after a drag, so the click that ends it doesn't select an island. */
-  const justDragged = useRef(false);
-  const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -137,11 +133,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const researching = (s: IslandSpot) => active.some((r) => r.status === "lit" && anchorKey(r) === s.key);
   const anyResearch = research.some((r) => r.status === "lit");
 
-  const toScene = (clientX: number, clientY: number) => {
-    const ctm = svgRef.current?.getScreenCTM();
-    return ctm ? new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse()) : { x: clientX, y: clientY };
-  };
-
   const zoomBy = (k: number) =>
     setCam((c) => {
       const z = Math.max(0.45, Math.min(1.6, c.z * k));
@@ -158,35 +149,9 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         ref={svgRef}
         viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
         preserveAspectRatio="xMidYMid slice"
-        className={`absolute inset-0 size-full touch-none select-none ${dragging ? "cursor-grabbing" : "cursor-grab"} ${hidden || reduced ? "is-paused lk-paused" : ""}`}
+        className={`absolute inset-0 size-full select-none ${hidden || reduced ? "is-paused lk-paused" : ""}`}
         role="img"
         aria-label={`Your islands: you${data ? ` and ${data.friends.length} ${data.friends.length === 1 ? "friend" : "friends"}` : ""}${found.length ? `, plus ${found.length} ${found.length === 1 ? "person" : "people"} Goose found` : ""}.`}
-        onPointerDown={(e) => {
-          const p = toScene(e.clientX, e.clientY);
-          drag.current = { px: p.x, py: p.y, cx: cam.x, cy: cam.y, moved: false };
-          justDragged.current = false;
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          const p = toScene(e.clientX, e.clientY);
-          if (!d.moved && Math.hypot(p.x - d.px, p.y - d.py) > 4) {
-            d.moved = true;
-            setDragging(true);
-            // Capture only once it's really a drag, so taps still reach the islands.
-            (e.currentTarget as Element).setPointerCapture(e.pointerId);
-          }
-          if (d.moved) setCam((c) => ({ ...c, x: d.cx + (p.x - d.px), y: d.cy + (p.y - d.py) }));
-        }}
-        onPointerLeave={() => {
-          if (drag.current && !drag.current.moved) drag.current = null;
-        }}
-        onPointerUp={() => {
-          justDragged.current = !!drag.current?.moved;
-          drag.current = null;
-          setDragging(false);
-        }}
-        onWheel={(e) => zoomBy(e.deltaY > 0 ? 0.92 : 1.08)}
       >
         <IslandDefs />
         <NatureDefs />
@@ -223,7 +188,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
               className="cursor-pointer"
               onClick={() => {
-                if (justDragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));
               }}
               aria-hidden="true"

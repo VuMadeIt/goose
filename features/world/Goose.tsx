@@ -13,7 +13,6 @@ const CREAM = "var(--goose-cream)";
 const SHADE = "#e4dae0";
 const BILL = "var(--goose-bill)";
 const INK = "var(--ui-ink)";
-const RIM = "var(--sunset-apricot)";
 const SHADOW = "var(--lavender-haze)";
 
 export function Goose({ mode, standing, carrying, moving, reduced, glow = false }: Props) {
@@ -69,8 +68,6 @@ export function Goose({ mode, standing, carrying, moving, reduced, glow = false 
           />
           {/* lavender shadow underside */}
           <path d="M -58 -30 Q -40 -8 10 -8 Q 50 -10 60 -34 Q 40 -20 0 -20 Q -36 -20 -58 -30 Z" fill={SHADOW} opacity="0.4" />
-          {/* peach rim light from the low sun (right) */}
-          <path d="M 34 -78 Q 64 -70 62 -42" stroke={RIM} strokeWidth="3.5" fill="none" strokeLinecap="round" opacity="0.85" />
           {/* wing */}
           <motion.path
             d="M -46 -58 Q -10 -76 30 -60 Q 18 -36 -22 -34 Q -46 -36 -56 -48 Z"
@@ -85,9 +82,7 @@ export function Goose({ mode, standing, carrying, moving, reduced, glow = false 
         {/* neck + head */}
         <motion.g animate={head} transition={{ duration: 0.5 }} style={{ originX: "34px", originY: "-66px" }}>
           <path d="M 32 -64 C 50 -92 28 -112 50 -136" stroke={CREAM} strokeWidth="23" fill="none" strokeLinecap="round" />
-          <path d="M 44 -70 C 58 -94 38 -112 58 -134" stroke={RIM} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.7" />
           <circle cx="54" cy="-140" r="16" fill={CREAM} />
-          <path d="M 60 -154 A 16 16 0 0 1 70 -140" stroke={RIM} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.8" />
           <circle cx="60" cy="-144" r="2.8" fill={INK} />
           <circle cx="60.8" cy="-145" r="0.9" fill="#fff" />
           <path d="M 66 -143 Q 82 -142 92 -136 Q 80 -131 66 -131 Z" fill={BILL} />

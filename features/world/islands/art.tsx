@@ -6,7 +6,20 @@
  */
 import { Tree as NatureTree } from "../art/nature";
 import type { ReactNode } from "react";
-import { SQUASH, type IslandSpot, type PropKind } from "./layout";
+import type { StaticImageData } from "next/image";
+import { SQUASH, propFor, type IslandSpot, type PropKind } from "./layout";
+import propCode from "@/assets/world/islands/props/code.webp";
+import propArt from "@/assets/world/islands/props/art.webp";
+import propMusic from "@/assets/world/islands/props/music.webp";
+import propBooks from "@/assets/world/islands/props/books.webp";
+import propSport from "@/assets/world/islands/props/sport.webp";
+import propFilm from "@/assets/world/islands/props/film.webp";
+import propGarden from "@/assets/world/islands/props/garden.webp";
+import propCooking from "@/assets/world/islands/props/cooking.webp";
+import propGames from "@/assets/world/islands/props/games.webp";
+import propPitch from "@/assets/world/islands/props/pitch.webp";
+import propRunning from "@/assets/world/islands/props/running.webp";
+import propBanner from "@/assets/world/islands/props/banner.webp";
 import spriteMe from "@/assets/world/islands/me.webp";
 import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
@@ -51,12 +64,11 @@ type IslandProps = {
 
 /** Painted island art; anchor (cx, cy) is the centre of the grass top, half its half-width (px). */
 const SPRITES = {
-  me: { img: spriteMe, cx: 380, cy: 377, half: 353, bottom: 704, smoke: { x: 469, y: 106 } },
-  "friend-a": { img: spriteFriendA, cx: 279.7, cy: 215, half: 260, bottom: 456, smoke: { x: 323, y: 26 } },
-  "friend-b": { img: spriteFriendB, cx: 279.7, cy: 275, half: 260, bottom: 515, smoke: { x: 345, y: 70 } },
-  found: { img: spriteFound, cx: 260, cy: 230, half: 241, bottom: 453, smoke: null },
+  me: { img: spriteMe, cx: 279, cy: 317, half: 276, bottom: 521, smoke: { x: 348, y: 85 } },
+  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 228, half: 236.5, bottom: 412, smoke: { x: 308, y: 37 } },
+  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 263, half: 236.5, bottom: 451, smoke: { x: 257, y: 58 } },
+  found: { img: spriteFound, cx: 239.5, cy: 217, half: 236.5, bottom: 402, smoke: null },
 } as const;
-const LANTERN = { x: 299, y: 128 };
 
 function spriteFor(spot: IslandSpot) {
   if (spot.kind === "me") return SPRITES.me;
@@ -77,11 +89,13 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const ry = r * SQUASH * 1.1;
   const depth = base - ry;
   const chimney = art.smoke && at(art.smoke);
-  const lantern = found ? at(LANTERN) : null;
   // Interests with a drawn prop show as objects; the rest share one signpost with stacked planks,
   // so labels never overlap each other or the neighbouring props.
   // Every interest is a one-word carved plank on one signpost (max two), so labels never overlap.
   const signs = [...new Set(spot.interests.map(signWord).filter((w): w is string => !!w))].slice(0, 2);
+  const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
+    .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
+    .slice(0, 2);
 
   return (
     <g opacity={faint ? 0.72 : 1}>
@@ -106,12 +120,14 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
         {chimney && <Smoke x={chimney.x} y={chimney.y} reduced={reduced} delay={seed * 4} />}
-        {lantern && (
-          <circle cx={lantern.x} cy={lantern.y} r={r * 0.09} fill="#ffd98a" opacity={spot.strong ? 0.75 : 0.35} className={reduced ? "" : "is-pulse"} style={{ filter: "blur(3px)" }} />
-        )}
         {!found && Array.from({ length: kind === "me" ? 2 : seed > 0.45 ? 1 : 0 }, (_, i) => (
           <Butterfly key={i} x={(i ? -1 : 1) * r * (0.3 + seed * 0.2)} y={-r * SQUASH * (0.1 + i * 0.25)} color={["#f6c6cf", "#fff1c9", "#d9c2ec"][(i + Math.floor(seed * 3)) % 3]} delay={seed * 9 + i * 3} reduced={reduced} />
         ))}
+
+        {props.map((p, i) => {
+          const [px, py] = (kind === "me" ? PROP_SPOTS_ME : PROP_SPOTS)[i]!;
+          return <Prop key={p.kind} kind={p.kind} label={p.label} x={px * r} y={py * r * SQUASH} size={r * 0.58} />;
+        })}
 
         {signs.length > 0 && <Signpost x={kind === "me" ? -r * 0.42 : r * 0.22} y={r * SQUASH * 0.42} labels={signs} />}
 
@@ -131,9 +147,8 @@ const SIGN_WORDS: Array<[RegExp, string]> = [
   [/hackathon/, "hackathons"],
   [/pitch/, "pitching"],
   [/content|youtube|tiktok|vlog/, "content"],
-  [/board ?game/, "board games"],
-  [/indie game|video game/, "games"],
-  [/game design/, "game design"],
+  [/game design/, "design"],
+  [/game/, "games"],
   [/build|tinker|maker/, "building"],
   [/startup|founder/, "startups"],
   [/run/, "running"],
@@ -287,126 +302,28 @@ function Butterfly({ x, y, color, delay, reduced }: { x: number; y: number; colo
   );
 }
 
-/** One small prop per interest. `label` becomes the tooltip. */
-export function Prop({ kind, x, y, label }: { kind: PropKind; x: number; y: number; label?: string }) {
+/** Interest props sit on the open front grass, clear of the signpost (and the goose on your island). */
+const PROP_SPOTS: Array<[number, number]> = [[-0.46, 0.34], [-0.12, 0.72]];
+const PROP_SPOTS_ME: Array<[number, number]> = [[0.02, 0.66], [-0.72, 0.02]];
+
+const PROP_IMG: Record<PropKind, StaticImageData> = {
+  code: propCode, art: propArt, music: propMusic, books: propBooks, sport: propSport, film: propFilm,
+  garden: propGarden, cooking: propCooking, games: propGames, pitch: propPitch, running: propRunning, banner: propBanner,
+};
+
+/** One painted prop per interest, anchored at its base. `label` becomes the tooltip. */
+export function Prop({ kind, x, y, size, label }: { kind: PropKind; x: number; y: number; size: number; label?: string }) {
+  const img = PROP_IMG[kind];
+  const k = size / Math.max(img.width, img.height);
+  const w = img.width * k, h = img.height * k;
   return (
     <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
       {label && <title>{label}</title>}
-      <ellipse cx="2" cy="1" rx="15" ry="4.5" fill="#4f7d5a" opacity="0.25" />
-      {PROPS[kind](label ?? "")}
+      <ellipse cx="0" cy="-1" rx={w * 0.42} ry={w * 0.1} fill="#4f6b45" opacity="0.28" style={{ filter: "blur(2px)" }} />
+      <image href={img.src} x={-w / 2} y={-h} width={w} height={h} />
     </g>
   );
 }
-
-const PROPS: Record<PropKind, (label: string) => ReactNode> = {
-  bowling: () => (
-    <>
-      {[-9, 0, 9].map((px, i) => (
-        <g key={i} transform={`translate(${px} ${i === 1 ? -3 : 0})`}>
-          <path d="M 0 -22 C 4 -22 4 -16 2.5 -13 C 6 -9 5 -2 3.5 0 H -3.5 C -5 -2 -6 -9 -2.5 -13 C -4 -16 -4 -22 0 -22 Z" fill="#fffaf2" stroke="#d6c8bc" strokeWidth="1" />
-          <rect x="-3" y="-15.5" width="6" height="2" fill="#e7a3a6" />
-        </g>
-      ))}
-      <circle cx="15" cy="-6" r="7" fill="#7f8fc0" />
-      <circle cx="13" cy="-8" r="1.2" fill="#3f4a6e" />
-      <circle cx="16" cy="-9" r="1.2" fill="#3f4a6e" />
-    </>
-  ),
-  games: () => (
-    <>
-      <path d="M -11 0 V -30 Q -11 -34 -7 -34 H 7 Q 11 -34 11 -30 V 0 Z" fill="#c7a3c9" />
-      <path d="M 11 -30 L 16 -32 V -3 L 11 0 Z" fill="#a988ad" />
-      <rect x="-8" y="-29" width="16" height="12" rx="2" fill="#a9e0d6" />
-      <path d="M -4 -24 h 3 M 2 -21 h 3" stroke="#5f8f88" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="-4" cy="-11" r="2" fill="#e7a3a6" />
-      <circle cx="3" cy="-11" r="2" fill="#f7d77e" />
-    </>
-  ),
-  music: () => (
-    <>
-      <ellipse cx="-2" cy="-9" rx="10" ry="9" fill="#d9a27c" />
-      <circle cx="-2" cy="-9" r="3" fill="#8f6a52" />
-      <rect x="-2.5" y="-36" width="4" height="22" rx="2" fill="#b07e66" transform="rotate(12 -2 -14)" />
-      <path d="M 12 -30 v -10 l 7 -2 v 10" stroke="var(--ui-ink)" strokeWidth="1.6" fill="none" />
-      <circle cx="11" cy="-30" r="2.4" fill="var(--ui-ink)" />
-      <circle cx="18" cy="-32" r="2.4" fill="var(--ui-ink)" />
-    </>
-  ),
-  art: () => (
-    <>
-      <path d="M -10 0 L -3 -32 M 10 0 L 3 -32 M 0 -32 V 2" stroke="#8f6a52" strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="-12" y="-34" width="24" height="18" rx="2" fill="#fffaf2" stroke="#d6c8bc" />
-      <path d="M -8 -22 Q -3 -30 2 -24 T 9 -28" stroke="#e7a3a6" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <circle cx="5" cy="-30" r="2.5" fill="#f7d77e" />
-    </>
-  ),
-  books: () => (
-    <>
-      <rect x="-13" y="-7" width="26" height="7" rx="1.5" fill="#a9c1d9" />
-      <rect x="-11" y="-14" width="22" height="7" rx="1.5" fill="#e7a3a6" />
-      <rect x="-12" y="-21" width="23" height="7" rx="1.5" fill="#9fbf9a" />
-      <path d="M -9 -19 h 16 M -8 -12 h 15 M -10 -5 h 19" stroke="#ffffff88" strokeWidth="1" />
-      <path d="M 6 -21 l 3 -9 l 3 9" fill="#f7d77e" />
-    </>
-  ),
-  garden: () => (
-    <>
-      <rect x="-15" y="-6" width="30" height="7" rx="3" fill="#b07e66" />
-      {[-10, -3, 4, 11].map((px, i) => (
-        <g key={i}>
-          <path d={`M ${px} -6 V -18`} stroke="#6f9a73" strokeWidth="2" />
-          <path d={`M ${px - 3.5} -18 Q ${px} -27 ${px + 3.5} -18 Q ${px} -15 ${px - 3.5} -18 Z`} fill={["#e7a3a6", "#f7d77e", "#c7a3c9", "#f2b99a"][i]} />
-        </g>
-      ))}
-    </>
-  ),
-  cooking: () => (
-    <>
-      {[-12, -4, 4, 12].map((px) => <ellipse key={px} cx={px} cy="-2" rx="5" ry="3.5" fill="#bdb2a8" />)}
-      <path d="M -6 -4 Q 0 -16 6 -4 Z" fill="#f2b99a" />
-      <path d="M -11 -10 H 11 V -20 Q 11 -24 7 -24 H -7 Q -11 -24 -11 -20 Z" fill="#7f8fc0" />
-      <path d="M -3 -27 q 3 -5 0 -9 M 3 -27 q 3 -5 0 -9" stroke="#ffffffaa" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    </>
-  ),
-  code: () => (
-    <>
-      <path d="M -16 0 H 16 L 14 -10 H -14 Z" fill="#b07e66" />
-      <path d="M -12 -10 L -9 -28 H 9 L 12 -10 Z" fill="#5e5a74" />
-      <path d="M -9 -13 L -7 -25 H 7 L 9 -13 Z" fill="#a9e0d6" />
-      <path d="M -3 -22 l -3 3 l 3 3 M 3 -22 l 3 3 l -3 3" stroke="#3f6f68" strokeWidth="1.4" fill="none" />
-      <rect x="10" y="-16" width="5" height="6" rx="1.5" fill="#fffaf2" />
-    </>
-  ),
-  climbing: () => (
-    <>
-      <path d="M -16 0 Q -18 -22 -4 -30 Q 12 -34 16 -14 Q 18 -2 12 0 Z" fill="#b9b0bf" />
-      <path d="M -10 -18 Q 0 -26 10 -20" stroke="#ffffff55" strokeWidth="3" fill="none" />
-      {[[-8, -10, "#e7a3a6"], [2, -20, "#f7d77e"], [8, -9, "#9fbf9a"], [-2, -14, "#a9c1d9"]].map(([cx, cy, c], i) => (
-        <circle key={i} cx={cx as number} cy={cy as number} r="2.6" fill={c as string} />
-      ))}
-    </>
-  ),
-  running: () => (
-    <>
-      <path d="M -14 -2 Q -14 -12 -6 -12 L 0 -18 Q 6 -14 6 -9 Q 14 -8 15 -2 Z" fill="#e7a3a6" />
-      <path d="M -15 -1 H 16" stroke="#fffaf2" strokeWidth="3" strokeLinecap="round" />
-      <path d="M -4 -12 l 4 3 M -1 -15 l 4 3" stroke="#fffaf2" strokeWidth="1.4" />
-    </>
-  ),
-  banner: (label) => {
-    const word = (label.split(/\s+/)[0] ?? "").slice(0, 9);
-    const w = Math.max(30, word.length * 6 + 12);
-    return (
-      <>
-        <rect x="-2" y="-34" width="3" height="34" fill="#8f6a52" />
-        <path d={`M 1 -33 H ${w} L ${w - 5} -26 L ${w} -19 H 1 Z`} fill="#f2b99a" />
-        <text x={w / 2 + 0.5} y="-22.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--ui-ink)">
-          {word}
-        </text>
-      </>
-    );
-  },
-};
 
 /**
  * A wooden plank bridge (built friendship), a narrow footbridge (someone you know elsewhere, e.g. an

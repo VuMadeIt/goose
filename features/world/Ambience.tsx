@@ -8,11 +8,11 @@ import { Cloud } from "./art/nature";
 
 /** x, y, size, seconds per crossing, start offset (0..1 of the crossing). */
 const CLOUDS: Array<[number, number, number, number, number]> = [
-  [0, 150, 1.25, 150, 0.1],
-  [0, 220, 0.85, 115, 0.55],
-  [0, 110, 0.7, 180, 0.8],
-  [0, 300, 1.0, 135, 0.3],
-  [0, 260, 0.55, 95, 0.7],
+  [0, 110, 1.25, 150, 0.1],
+  [0, 175, 0.85, 115, 0.55],
+  [0, 70, 0.7, 180, 0.8],
+  [0, 215, 1.0, 135, 0.3],
+  [0, 140, 0.55, 95, 0.7],
 ];
 
 /** Soft, bleeding edges + paper grain so the drifting clouds sit in the watercolor sky plate. */
@@ -90,9 +90,7 @@ export const AMBIENCE_CSS = `
 .lk-cloud { animation-name: lk-cloud; animation-timing-function: linear; animation-iteration-count: infinite; }
 .lk-flock { animation: lk-flock 42s linear infinite; animation-delay: -30s; }
 .lk-flap { animation: lk-flap .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-.lk-poke { cursor: pointer; }
 .lk-puff { transition: transform .5s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
-.lk-poke:hover .lk-puff { transform: scale(1.06); }
 .lk-tap { animation: lk-tap 1.8s ease-out 1 forwards; transform-box: fill-box; transform-origin: center; }
 .lk-hop { animation: lk-hop .55s cubic-bezier(.3,.7,.4,1) 1; }
 .lk-bubble { animation: lk-bubble 1.3s ease-out 1 forwards; }

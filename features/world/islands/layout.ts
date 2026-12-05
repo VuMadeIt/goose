@@ -164,19 +164,20 @@ export function bounds(islands: IslandSpot[]) {
 }
 
 /** A prop drawn on an island for an interest. Unknown interests get a little banner. */
-export type PropKind = "games" | "music" | "art" | "books" | "garden" | "bowling" | "cooking" | "code" | "climbing" | "running" | "banner";
+export type PropKind = "code" | "art" | "music" | "books" | "sport" | "film" | "garden" | "cooking" | "games" | "pitch" | "running" | "banner";
 
 const PROP_RULES: Array<[RegExp, PropKind]> = [
-  [/bowl/, "bowling"],
-  [/game/, "games"],
+  [/film|photo|video|youtube|tiktok|vlog|content/, "film"],
+  [/game|arcade/, "games"],
+  [/basket|ball|soccer|tennis|bowl|sport|volley|hockey/, "sport"],
   [/music|band|song|guitar|jazz|piano|sing/, "music"],
-  [/art|draw|paint|illustrat|photo|film/, "art"],
+  [/art|draw|paint|illustrat|design/, "art"],
   [/book|read|poe|writ/, "books"],
   [/garden|plant|flower/, "garden"],
   [/cook|bak|food|coffee/, "cooking"],
-  [/software|code|coding|program|build|weird things|tinker|project/, "code"],
-  [/climb|boulder|hik/, "climbing"],
-  [/run|marathon|jog/, "running"],
+  [/pitch|startup|founder|entrepreneur|business/, "pitch"],
+  [/software|code|coding|program|hackathon|build|weird things|tinker|project/, "code"],
+  [/run|marathon|jog|climb|boulder|hik/, "running"],
 ];
 
 export function propFor(interest: string): PropKind {

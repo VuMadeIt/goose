@@ -11,6 +11,7 @@ import { SoundToggle, useAudio } from "@/lib/audio/react";
 import { MODE_TEXT } from "./choreography";
 import { IslandsScene } from "./islands/IslandsScene";
 import { LakeScene } from "./LakeScene";
+import { ReplyReveal, type RevealData } from "./ReplyReveal";
 import { useSceneController } from "./useSceneController";
 
 type Props = {
@@ -27,14 +28,34 @@ type Props = {
   onOpenFriends?: () => void;
   /** Where the scene remembers replies already played/opened (default: per actor). */
   storageKey?: string;
+  /** Loads the reveal after the envelope opens (reply, who, route). Without it the chat opens directly. */
+  loadReveal?: (conversationId: string) => Promise<RevealData>;
+  /** Offer "Research this match" on the release card (real discovery API only). */
+  research?: boolean;
 };
 
 export type WorldView = "lake" | "islands";
 
-export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends, storageKey }: Props) {
+export function GooseWorld({ stream, actor, adapter, onOpenConversation, onReleased, readConversationIds, corner, onOpenFriends, storageKey, loadReveal, research = false }: Props) {
   const reduced = !!useReducedMotion();
   const audio = useAudio();
-  const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, storageKey, onOpenConversation });
+  // The envelope opens into the reveal (when the host can load it), then the chat.
+  const [reveal, setReveal] = useState<{ conversationId: string; data: RevealData | null } | null>(null);
+  const onEnvelopeOpened = useCallback(
+    (conversationId: string) => {
+      if (!loadReveal) return onOpenConversation?.(conversationId);
+      setReveal({ conversationId, data: null });
+      loadReveal(conversationId)
+        .then((data) => setReveal((r) => (r?.conversationId === conversationId ? { conversationId, data } : r)))
+        .catch(() => {
+          // Couldn't load the details: go straight to the chat rather than show a broken card.
+          setReveal(null);
+          onOpenConversation?.(conversationId);
+        });
+    },
+    [loadReveal, onOpenConversation],
+  );
+  const { scene, dispatch, openEnvelope, markRead } = useSceneController({ stream, actor, audio, reduced, storageKey, onOpenConversation: onEnvelopeOpened });
   useEffect(() => {
     for (const id of readConversationIds ?? []) markRead(id);
   }, [readConversationIds, markRead]);
@@ -167,11 +188,26 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
         )}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {reveal && (
+          <ReplyReveal
+            key="reveal"
+            data={reveal.data}
+            onOpenChat={() => {
+              const id = reveal.conversationId;
+              setReveal(null);
+              onOpenConversation?.(id);
+            }}
+            onClose={() => setReveal(null)}
+          />
+        )}
+      </AnimatePresence>
+
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-5 md:pb-8">
         {(phase === "review" || phase === "releasing") && (
           // Sits to the right on wide screens so it never covers the goose on the dock (spec §3).
           <div className="w-full md:ml-auto md:mr-[3%] md:w-[min(30rem,52%)]">
-            <ReleaseCard state={compose.state} dispatch={compose.dispatch} onRelease={onRelease} blocker={compose.blocker} />
+            <ReleaseCard state={compose.state} dispatch={compose.dispatch} onRelease={onRelease} blocker={compose.blocker} research={research} />
           </div>
         )}
         {phase === "searching" && (

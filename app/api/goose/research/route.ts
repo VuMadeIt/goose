@@ -1,48 +1,97 @@
 import { z } from "zod";
 import { discoveryActor } from "@/server/discovery/local/actor";
 import { runtimeForRun } from "@/server/discovery/local/runtime";
-import { researchMatch, ResearchNotFound } from "@/server/goose-chat/match-research";
+import { researchMatch, ResearchNotFound, type MatchResearchResult, type ResearchStep } from "@/server/goose-chat/match-research";
 
 const Body = z.object({ runId: z.string().min(1), candidateRowId: z.string().min(1), goal: z.string().max(2000).optional() });
 
 /** A few deep looks per sender per hour: it's for people you're about to message, not browsing. */
 const WINDOW_MS = 60 * 60 * 1000;
 const PER_WINDOW = 15;
-const g = globalThis as typeof globalThis & { __gooseResearch?: Map<string, number[]> };
+/**
+ * A finished look is kept in memory for this sender only, so opening the same person again is
+ * instant (and costs no provider or model calls). Only the summary is kept, never raw posts.
+ */
+const CACHE_MS = 30 * 60 * 1000;
+const g = globalThis as typeof globalThis & { __gooseResearch?: Map<string, number[]>; __gooseResearchCache?: Map<string, { at: number; result: MatchResearchResult }> };
 
 /**
  * POST /api/goose/research → a deeper look at one person on the sender's own shortlist:
  * summary, common ground and an opener, plus which kinds of sources were read (never raw posts).
+ * With `Accept: application/x-ndjson` the response streams each real step as it runs
+ * (`{"type":"step",...}`), then `{"type":"result",...}` or `{"type":"error",...}`.
  */
 export async function POST(req: Request) {
   const actor = await discoveryActor(req);
   if (!actor || actor.kind !== "profile") return Response.json({ error: "unauthorized", message: "sign in to continue" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid", message: "runId and candidateRowId are required" }, { status: 400 });
+  const stream = (req.headers.get("accept") ?? "").includes("application/x-ndjson");
+
+  const rt = await runtimeForRun(actor, parsed.data.runId);
+  if (!rt) return Response.json({ error: "not_found", message: "That search isn't yours or has expired." }, { status: 404 });
+
+  g.__gooseResearchCache ??= new Map();
+  const key = `${actor.profileId}:${parsed.data.runId}:${parsed.data.candidateRowId}`;
+  const now = Date.now();
+  for (const [k, v] of g.__gooseResearchCache) if (now - v.at > CACHE_MS) g.__gooseResearchCache.delete(k);
+  const hit = g.__gooseResearchCache.get(key);
+  if (hit) {
+    const result = { ...hit.result, cached: true };
+    return stream ? ndjson(async (send) => send({ type: "result", result })) : Response.json(result);
+  }
 
   g.__gooseResearch ??= new Map();
-  const now = Date.now();
   const recent = (g.__gooseResearch.get(actor.profileId) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= PER_WINDOW) return Response.json({ error: "busy", message: "That's a lot of research for one hour. Try again a bit later." }, { status: 429 });
   g.__gooseResearch.set(actor.profileId, [...recent, now]);
 
-  const rt = await runtimeForRun(actor, parsed.data.runId);
-  if (!rt) return Response.json({ error: "not_found", message: "That search isn't yours or has expired." }, { status: 404 });
-  try {
+  const run = async (onStep?: (s: ResearchStep) => void) => {
+    const { getAuthContext } = await import("@/server/auth/context");
+    const repos = (await getAuthContext()).repos;
     const result = await researchMatch(actor, parsed.data, {
       findCandidate: async (a, runId, id) => (await rt.service.find(a, runId))?.result.candidates.find((c) => c.candidateRowId === id) ?? null,
       provider: rt.provider,
       fetchLink: rt.fetchLink,
       gooseProfile: async (profileId) => {
-        const { getAuthContext } = await import("@/server/auth/context");
-        const p = await (await getAuthContext()).repos.profiles.get(profileId);
+        const p = await repos.profiles.get(profileId);
         return p ? { bio: p.bio, interests: p.interests } : null;
       },
+      nameOf: async (profileId) => (await repos.profiles.get(profileId))?.displayName.split(/\s+/)[0] ?? null,
+      onStep,
     });
-    return Response.json(result);
+    g.__gooseResearchCache!.set(key, { at: Date.now(), result });
+    return result;
+  };
+
+  if (stream) {
+    return ndjson(async (send) => {
+      try {
+        send({ type: "result", result: await run((step) => send({ type: "step", step })) });
+      } catch (e) {
+        if (!(e instanceof ResearchNotFound)) console.warn("[goose-research] failed");
+        send({ type: "error", message: e instanceof ResearchNotFound ? e.message : "Research didn't work this time." });
+      }
+    });
+  }
+  try {
+    return Response.json(await run());
   } catch (e) {
     if (e instanceof ResearchNotFound) return Response.json({ error: "not_found", message: e.message }, { status: 404 });
     console.warn("[goose-research] failed");
     return Response.json({ error: "failed", message: "Research didn't work this time." }, { status: 500 });
   }
+}
+
+function ndjson(body: (send: (line: unknown) => void) => Promise<void>) {
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream({
+      async start(controller) {
+        await body((line) => controller.enqueue(enc.encode(JSON.stringify(line) + "\n")));
+        controller.close();
+      },
+    }),
+    { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } },
+  );
 }

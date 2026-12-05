@@ -5,6 +5,7 @@ import type { ExpiryChoice } from "@/server/bottles/expiry";
 import { summarizeReach } from "@/server/bottles/preview";
 import { ExpiryPicker } from "./ExpiryPicker";
 import { MAX_RECIPIENTS, type ComposeAction, type ComposeState } from "./flow";
+import { MatchResearchPanel } from "@/features/world/islands/MatchResearchPanel";
 import { routeLine, whyBullets } from "./matchCopy";
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   dispatch: (a: ComposeAction) => void;
   onRelease: () => void;
   blocker: string | null;
+  /** Offer "Research this match" under each person's "Why?" (needs the real discovery API). */
+  research?: boolean;
 };
 
 function expiryText(e: ExpiryChoice) {
@@ -23,7 +26,7 @@ function expiryText(e: ExpiryChoice) {
  * "Your message is ready" (spec §2 step 4): the exact message, who it reaches, when it expires,
  * one button. The sender approves all four before anything leaves.
  */
-export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
+export function ReleaseCard({ state, dispatch, onRelease, blocker, research = false }: Props) {
   const [editExpiry, setEditExpiry] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const { result } = state;
@@ -77,6 +80,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
                     open={open === c.candidateRowId}
                     onOpen={() => setOpen((o) => (o === c.candidateRowId ? null : c.candidateRowId))}
                     onToggle={() => dispatch({ type: "toggle_candidate", id: c.candidateRowId })}
+                    research={research && result.runId ? { runId: result.runId, goal: state.goal?.goal ?? null } : null}
                   />
                 ))}
               </ul>
@@ -130,7 +134,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker }: Props) {
 }
 
 /** One person Goose found: name, how they connect, and (tap) why Goose kept them. No scores. */
-function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void }) {
+function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void; research: { runId: string; goal: string | null } | null }) {
   const noEvidence = c.evidence.length === 0;
   return (
     <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-[#f0c9a4] bg-white/90 shadow-sm" : "border-transparent bg-white/50"} ${full || noEvidence ? "opacity-55" : ""}`}>
@@ -167,6 +171,7 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle }: { c: C
               </li>
             ))}
           </ul>
+          {research && <MatchResearchPanel runId={research.runId} candidateRowId={c.candidateRowId} goal={research.goal} />}
         </div>
       )}
     </li>

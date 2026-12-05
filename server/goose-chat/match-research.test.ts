@@ -45,6 +45,16 @@ describe("research this match", () => {
     expect(JSON.stringify(r)).not.toMatch(/secret_handle|Secret Name/);
   });
 
+  it("reports each real step as it runs, plus why they matched and how the friend helps", async () => {
+    const seen: string[] = [];
+    const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ onStep: (s: { id: string; status: string }) => seen.push(`${s.id}:${s.status}`), nameOf: async () => "Jamie" }));
+    expect(seen).toEqual(["evidence:done", "public_bio:started", "public_bio:done", "recent_posts:started", "recent_posts:done"]);
+    expect(r.steps.map((s) => s.status)).toEqual(["done", "done", "done"]);
+    expect(r.steps[1].label).toContain("demo data");
+    expect(r).toMatchObject({ provider: "fixture", route: { via: "Jamie", channel: "forwarded", edgeKind: "friendship" } });
+    expect(r.why.evidence[0]).toEqual({ sourceType: "bio", excerpt: "Shared interest: bowling" });
+  });
+
   it("respects private accounts", async () => {
     const p = provider({ getProfile: vi.fn(async () => ({ platform: "instagram" as const, externalId: "ext1", username: "x", fullName: null, bio: "hidden", externalUrl: null, isPrivate: true })) });
     const r = await researchMatch(sender, { runId: "r", candidateRowId: "c1" }, deps({ provider: p }));

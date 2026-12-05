@@ -26,11 +26,23 @@ export type MatchResearch = z.infer<typeof MatchResearch>;
 
 export type ResearchSource = { kind: "shortlist_evidence" | "goose_profile" | "public_bio" | "recent_posts" | "linked_page"; count: number };
 
+/** One real step of the research, reported as it happens (never simulated). */
+export type ResearchStep = { id: string; label: string; status: "started" | "done" | "skipped" };
+
 export type MatchResearchResult = MatchResearch & {
   label: string;
   sources: ResearchSource[];
   limitations: string[];
   source: "claude" | "fallback";
+  /** Where the public data came from: live HikerAPI, the labeled demo network, or none. */
+  provider: "hikerapi" | "fixture" | "export" | null;
+  /** Why Goose put them on the shortlist (the match explanation and its evidence excerpts). */
+  why: { explanation: string; evidence: Array<{ sourceType: string; excerpt: string }> };
+  /** How the friend on this route helps reach them. */
+  route: { via: string | null; channel: Candidate["deliveryChannel"]; edgeKind: "friendship" | "observed_mutual" | null; verified: boolean };
+  /** Every step that actually ran, in order. */
+  steps: ResearchStep[];
+  cached?: boolean;
 };
 
 export type MatchResearchDeps = {
@@ -42,6 +54,10 @@ export type MatchResearchDeps = {
   gooseProfile: (profileId: string) => Promise<{ bio: string; interests: string[] } | null>;
   client?: Anthropic | null;
   model?: string;
+  /** First name of a Goose profile (the route's friend). */
+  nameOf?: (profileId: string) => Promise<string | null>;
+  /** Called as each real step starts and finishes, for live progress. */
+  onStep?: (step: ResearchStep) => void;
 };
 
 export class ResearchNotFound extends Error {}
@@ -67,48 +83,83 @@ export async function researchMatch(
   const c = await deps.findCandidate(actor, input.runId, input.candidateRowId);
   if (!c) throw new ResearchNotFound("That person isn't on your shortlist.");
 
+  const steps: ResearchStep[] = [];
+  const step = (id: string, label: string, status: ResearchStep["status"]) => {
+    const st = { id, label, status };
+    const i = steps.findIndex((x) => x.id === id);
+    if (i >= 0) steps[i] = st;
+    else steps.push(st);
+    deps.onStep?.(st);
+  };
   const material: string[] = [`What the sender is looking for: ${clip(input.goal, 400) || "(not given)"}`, `Why Goose matched them: ${whyOnly(c.explanation)}`];
   const sources: ResearchSource[] = [];
   const limitations: string[] = [];
   if (c.evidence.length) {
     material.push(...c.evidence.map((e) => `Evidence (${e.sourceType}): ${scrub(e.excerptOrSummary, 300)}`));
     sources.push({ kind: "shortlist_evidence", count: c.evidence.length });
+    step("evidence", `Went over why they matched (${c.evidence.length} piece${c.evidence.length === 1 ? "" : "s"} of evidence)`, "done");
   }
 
+  const providerName = c.ref.kind === "external" ? (deps.provider?.name ?? null) : null;
+  const demo = deps.provider?.isFixture ? " (demo data)" : "";
   if (c.ref.kind === "profile") {
+    step("goose_profile", "Reading their Goose profile", "started");
     const p = await deps.gooseProfile(c.ref.profileId).catch(() => null);
     if (p) {
       material.push(`Goose profile bio: ${clip(p.bio, 400)}`, `Interests they shared: ${p.interests.join(", ")}`);
       sources.push({ kind: "goose_profile", count: 1 });
-    }
+      step("goose_profile", "Read their Goose profile: bio and shared interests", "done");
+    } else step("goose_profile", "Their Goose profile wasn't available", "skipped");
   } else if (deps.provider) {
     const id = c.ref.externalId;
+    step("public_bio", `Reading their public Instagram bio${demo}`, "started");
     const profile = await deps.provider.getProfile(id).catch(() => null);
-    if (profile?.isPrivate) limitations.push("Their account is private, so Goose only used what it already had.");
-    else if (profile) {
+    if (profile?.isPrivate) {
+      limitations.push("Their account is private, so Goose only used what it already had.");
+      step("public_bio", "Their account is private: used only what Goose already had", "skipped");
+    } else if (profile) {
       if (profile.bio) {
         material.push(`Public bio: ${scrub(profile.bio, 400)}`);
         sources.push({ kind: "public_bio", count: 1 });
-      }
+        step("public_bio", `Read their public Instagram bio${demo}`, "done");
+      } else step("public_bio", "Their public bio is empty", "skipped");
+      step("recent_posts", `Reading up to 12 recent public posts${demo}`, "started");
       const posts = await deps.provider.getRecentPostsPage(id, null).catch(() => null);
       const captions = (posts?.items ?? []).map((p) => scrub(p.caption, 280)).filter(Boolean).slice(0, 12);
       if (captions.length) {
         material.push(...captions.map((t, i) => `Recent post ${i + 1}: ${t}`));
         sources.push({ kind: "recent_posts", count: captions.length });
-      }
+        step("recent_posts", `Read ${captions.length} recent public post${captions.length === 1 ? "" : "s"}${demo}`, "done");
+      } else step("recent_posts", "No recent public posts to read", "skipped");
       if (profile.externalUrl && deps.fetchLink) {
+        step("linked_page", "Reading the page their bio links to", "started");
         const page = await deps.fetchLink(profile.externalUrl).catch(() => null);
         if (page) {
           material.push(`Their linked page${page.title ? ` "${clip(page.title, 80)}"` : ""}: ${scrub(page.text, 1500)}`);
           sources.push({ kind: "linked_page", count: 1 });
-        }
+          step("linked_page", "Read the page their bio links to", "done");
+        } else step("linked_page", "Couldn't read the page their bio links to", "skipped");
       }
-    } else limitations.push("Couldn't reach their public profile right now.");
+    } else {
+      limitations.push("Couldn't reach their public profile right now.");
+      step("public_bio", "Couldn't reach their public profile right now", "skipped");
+    }
   } else limitations.push("Live research is off (no data provider configured), so this uses the shortlist evidence only.");
 
-  const base = { label: c.displayLabel, sources, limitations };
+  const path = c.paths[0] ?? null;
+  const viaId = path?.intermediary.kind === "profile" ? path.intermediary.profileId : null;
+  const base = {
+    label: c.displayLabel,
+    sources,
+    limitations,
+    provider: providerName,
+    why: { explanation: c.explanation, evidence: c.evidence.map((e) => ({ sourceType: e.sourceType, excerpt: clip(e.excerptOrSummary, 200) })) },
+    route: { via: viaId ? ((await deps.nameOf?.(viaId).catch(() => null)) ?? null) : null, channel: c.deliveryChannel, edgeKind: path?.edgeKind ?? null, verified: !!path?.verified },
+    steps,
+  };
   const client = deps.client === undefined ? claudeClientFromEnv({ timeout: 30_000 }) : deps.client;
   if (client) {
+    step("model", "Asking Claude for common ground and an opener", "started");
     try {
       const res = await client.beta.messages.parse({
         model: deps.model ?? process.env.GOOSE_WORKER_MODEL ?? process.env.GOOSE_ORCHESTRATOR_MODEL ?? DEFAULT_GOOSE_MODEL,
@@ -119,6 +170,7 @@ export async function researchMatch(
       });
       const out = res.parsed_output;
       if (out && res.stop_reason !== "refusal") {
+        step("model", "Claude found the common ground", "done");
         return {
           ...base,
           summary: clip(out.summary, 400),
@@ -130,6 +182,7 @@ export async function researchMatch(
     } catch {
       limitations.push("The research model didn't answer, so this is a simpler summary.");
     }
+    step("model", "Claude didn't answer: wrote a simpler summary from the evidence", "skipped");
   }
   return { ...base, ...fallbackResearch(c, input.goal), source: "fallback" };
 }

@@ -14,8 +14,8 @@ import { InMemoryBottleReader, InMemoryDeliveryStore, type BottleReader, type De
 
 export const appUrl = () => process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-export function createDeliveryContext(auth: AuthContext, opts: { appUrl?: () => string; bottles?: BottleReader } = {}) {
-  const store: DeliveryStore = auth.rpc ? new PgDeliveryStore(auth.rpc) : new InMemoryDeliveryStore();
+export function createDeliveryContext(auth: AuthContext, opts: { appUrl?: () => string; bottles?: BottleReader; store?: DeliveryStore } = {}) {
+  const store: DeliveryStore = opts.store ?? (auth.rpc ? new PgDeliveryStore(auth.rpc) : new InMemoryDeliveryStore());
   /** Dev/test bottle source that the fixture release writes to. Null on Postgres. */
   const devBottles = auth.rpc ? null : new InMemoryBottleReader();
   // W2's PgBottleRepo satisfies BottleReader (`get(id)` returns a Bottle record).

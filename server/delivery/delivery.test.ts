@@ -1,9 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_ACTORS } from "@/shared/fixtures";
+import { errorResponse } from "@/server/auth/http";
+import { CANDIDATES_NOT_SAVED, isUnsavedCandidatesError } from "./errors";
 import { as, harness } from "./test-helpers";
 
 const friendB = as("demo_friend_b");
 const confirmAll = (s: Array<{ candidateRowId: string; label: string }>) => s.map((x) => ({ candidateRowId: x.candidateRowId, confirmedKnown: true as const, label: x.label }));
+
+describe("createDeliveries with candidates discovery never saved", () => {
+  it("refuses with a recognisable error and writes nothing", async () => {
+    const probe = harness();
+    const cands = await probe.candidates("partial");
+    const h = harness({ savedCandidateRows: new Set(cands.slice(1).map((c) => c.candidateRowId)) });
+    const b = h.putBottle();
+    const err = await h.ctx.delivery.createDeliveries(b.id, cands).catch((e) => e);
+    expect(isUnsavedCandidatesError(err)).toBe(true);
+    expect(err).toMatchObject({ code: "conflict", reason: CANDIDATES_NOT_SAVED, message: expect.stringMatching(/Search again/) });
+    expect(await h.ctx.store.listDeliveries({ bottleId: b.id })).toEqual([]);
+    expect(await h.ctx.store.listForwardRequests({ bottleId: b.id })).toEqual([]);
+    expect(h.auth.bus.all()).toEqual([]);
+  });
+
+  it("only checks candidates that don't have a delivery yet, so a finished release stays idempotent", async () => {
+    const probe = harness();
+    const cands = await probe.candidates("partial");
+    const h = harness({ savedCandidateRows: new Set(cands.map((c) => c.candidateRowId)) });
+    const b = h.putBottle();
+    expect((await h.ctx.delivery.createDeliveries(b.id, cands)).length).toBeGreaterThan(0);
+    expect(await h.ctx.delivery.createDeliveries(b.id, cands)).toEqual([]);
+  });
+
+  it("route handlers expose the reason to clients", async () => {
+    const h = harness({ savedCandidateRows: new Set() });
+    const res = errorResponse(await h.ctx.delivery.createDeliveries(h.putBottle().id, await h.candidates()).catch((e) => e));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: { code: "conflict", reason: CANDIDATES_NOT_SAVED, message: expect.any(String) } });
+  });
+});
 
 describe("createDeliveries", () => {
   it("delivers in-app to opted-in profiles and creates one forward request per intermediary for external candidates", async () => {

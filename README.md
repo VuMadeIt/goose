@@ -45,6 +45,8 @@ pnpm db:seed:fixtures
 
 Off unless `GOOSE_QUICK_LOGIN_KEY` (32+ random characters) is set. Then `/api/auth/quick-login?key=<key>&name=<name>` signs the browser in as a real profile with that display name (created on first use, the same one on every visit) and opens the app. A wrong key returns 404. The cookie is signed with the key, so **deleting or changing the variable signs everyone out at once**. Remove it before real users arrive: it bypasses email sign-in for anyone who has the link.
 
+**Demo auto-login:** also set `GOOSE_DEMO_AUTO_LOGIN=<name>` and anyone who opens the site without a session is signed in as that shared profile (the same account as `quick-login?name=<name>`). A quick-login cookie for another name, a real sign-in or a guest session still takes priority, so a second browser can be someone else. Everyone with the URL shares the account. Delete the variable to switch it off.
+
 ## Delivery, forwarding and messaging (J2)
 
 - `DeliveryService` (`server/delivery/service.ts`) implements the shared contract. Release calls `createDeliveries`: in-app delivery for opted-in profiles, otherwise one forward request per intermediary.

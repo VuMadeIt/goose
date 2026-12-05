@@ -71,6 +71,20 @@ describe("compose flow on fixtures", () => {
 });
 
 describe("composeReducer", () => {
+  it("rephrasing starts a fresh conversation and discovery sees only the draft", async () => {
+    const f = await runFlow();
+    await f.say("Talk to someone into poetry");
+    await f.say("Someone who understands");
+    expect(f.get().goal?.goal).toBe(f.get().body);
+    f.set(composeReducer(f.get(), { type: "back_to_chat" }));
+    expect(f.get().transcript).toEqual([]);
+    await f.say(GOAL);
+    expect(f.get().phase).toBe("clarifying");
+    await f.say("Someone to build with");
+    expect(f.get().body).toBe(GOAL);
+    expect(f.get().goal?.audience.intent).toBe("build_with");
+  });
+
   it("caps the selection at five and ignores unknown ids", () => {
     const ids = ["a", "b", "c", "d", "e", "f"];
     let s: ComposeState = {

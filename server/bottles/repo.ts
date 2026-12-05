@@ -23,6 +23,9 @@ export interface BottleRepo {
    * Conditional update: applies `patch` only if the row's status is still `fromStatus`.
    * Returns the updated row, or null if another writer got there first. This is what
    * keeps `bottle.expired` / `bottle.withdrawn` from being emitted twice.
+   * A Postgres repo must implement active→expired / active→withdrawn with `expire_due_bottles`
+   * / `withdraw_bottle` (migration 20261205010000) so open forward requests and links are revoked
+   * in the same transaction.
    */
   transition(id: string, fromStatus: Bottle["status"], patch: Partial<BottleRecord>): Promise<BottleRecord | null>;
   update(id: string, patch: Partial<BottleRecord>): Promise<BottleRecord>;

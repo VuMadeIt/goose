@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CLARIFYING_QUESTION, extractTags, fallbackTurn, inferIntent } from "./fallback";
 import { GooseChatTurn, type GooseChatModelOutput } from "./schema";
-import { gooseChat, normalizeTurn } from "./service";
+import { gooseChat, normalizeTurn, toMessages } from "./service";
 
 const GOAL = "Everyone around me is chasing internships. I want to meet someone who just enjoys building weird things.";
 
@@ -42,6 +42,13 @@ describe("fallback goose chat", () => {
     const t = fallbackTurn([{ role: "user", text: GOAL }, { role: "user", text: "also games" }], true);
     expect(t.clarifyingQuestion).toBeNull();
     expect(t.draftMessage).toBeTruthy();
+  });
+
+  it("never drafts from a crisis message, even after the sender keeps talking", () => {
+    const t = fallbackTurn([{ role: "user", text: "I want to hurt myself" }, { role: "goose", text: "..." }, { role: "user", text: "I just want someone who plays indie games" }], false);
+    expect(t.sensitiveContentFlag).toBe(false);
+    expect(t.draftMessage).toBeNull(); // first line of a fresh segment: asks its question first
+    expect(t.clarifyingQuestion).toBeTruthy();
   });
 
   it("flags crisis language and does not draft a message", () => {
@@ -89,14 +96,21 @@ describe("gooseChat", () => {
 });
 
 describe("normalizeTurn", () => {
-  const lines = [{ role: "user" as const, text: GOAL }];
-  it("drops a second clarifying question", () => {
-    const t = normalizeTurn(modelOut({ clarifyingQuestion: "Again?", clarifyingOptions: ["a"], draftMessage: null }), true, lines)!;
-    expect(t.clarifyingQuestion).toBeNull();
-    expect(t.draftMessage).toBe(GOAL);
+  it("drops a second clarifying question and hands an empty turn to the fallback", () => {
+    expect(normalizeTurn(modelOut({ clarifyingQuestion: "Again?", clarifyingOptions: ["a"], draftMessage: null }), true)).toBeNull();
+    const kept = normalizeTurn(modelOut({ clarifyingQuestion: "Again?" }), true)!;
+    expect(kept.clarifyingQuestion).toBeNull();
+    expect(kept.draftMessage).toBeTruthy();
   });
   it("clears the draft when asking or when content is sensitive", () => {
-    expect(normalizeTurn(modelOut({ clarifyingQuestion: "Build or understand?" }), false, lines)!.draftMessage).toBeNull();
-    expect(normalizeTurn(modelOut({ sensitiveContentFlag: true }), false, lines)!.draftMessage).toBeNull();
+    expect(normalizeTurn(modelOut({ clarifyingQuestion: "Build or understand?" }), false)!.draftMessage).toBeNull();
+    expect(normalizeTurn(modelOut({ sensitiveContentFlag: true }), false)!.draftMessage).toBeNull();
+  });
+});
+
+describe("toMessages", () => {
+  it("always starts with a sender turn and maps goose lines to assistant", () => {
+    const m = toMessages([{ role: "goose", text: "hi" }, { role: "user", text: "a" }, { role: "goose", text: "b" }, { role: "user", text: "c" }]);
+    expect(m.map((x) => x.role)).toEqual(["user", "assistant", "user"]);
   });
 });

@@ -27,10 +27,9 @@ export function useComposeFlow(adapter: ComposeAdapter, opts: { onReleased?: (bo
         dispatch({ type: "goose_replied", turn });
         if (!turn.clarifyingQuestion && turn.draftMessage) {
           idemKey.current = newKey();
-          const goalText = messages.find((m) => m.role === "user")!.text;
           try {
             const result = await adapter.discover({
-              goal: goalText,
+              goal: turn.draftMessage,
               audience: { description: turn.audienceDescription, tags: turn.audienceTags, intent: turn.intent, directFriendsOnly: false },
             });
             dispatch({ type: "discovered", result });

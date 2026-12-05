@@ -32,23 +32,25 @@ function defaultClient(): Anthropic | null {
   return process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 20_000, maxRetries: 1 }) : null;
 }
 
-const toMessages = (lines: ChatLine[], clarificationAsked: boolean): Anthropic.Beta.BetaMessageParam[] => [
-  ...lines.map((l): Anthropic.Beta.BetaMessageParam => ({ role: l.role === "user" ? "user" : "assistant", content: l.text })),
-  { role: "user", content: `(app note, not from the sender) clarificationAsked=${clarificationAsked}` },
-];
+/** Goose lines become assistant turns; the API needs the conversation to start with the sender. */
+export function toMessages(lines: ChatLine[]): Anthropic.Beta.BetaMessageParam[] {
+  const start = lines.findIndex((l) => l.role === "user");
+  return lines.slice(start).map((l): Anthropic.Beta.BetaMessageParam => ({ role: l.role === "user" ? "user" : "assistant", content: l.text }));
+}
+
+const systemFor = (clarificationAsked: boolean) =>
+  `${SYSTEM}\n\nState: ${clarificationAsked ? "you have already asked your one clarifying question, so produce the draft now." : "you have not asked a clarifying question yet."}`;
 
 /** Normalizes and enforces the rules the model may have bent. */
-export function normalizeTurn(out: GooseChatModelOutput, clarificationAsked: boolean, lines: ChatLine[]): GooseChatTurn | null {
+export function normalizeTurn(out: GooseChatModelOutput, clarificationAsked: boolean): GooseChatTurn | null {
   const tags = [...new Set(out.audienceTags.map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 6);
   let question = out.clarifyingQuestion?.trim() || null;
   let draft = out.draftMessage?.trim().slice(0, 2000) || null;
   if (out.sensitiveContentFlag) draft = null;
   if (clarificationAsked) question = null;
   if (question) draft = null;
-  if (!question && !draft && !out.sensitiveContentFlag) {
-    // The model neither asked nor drafted. Use the sender's own words rather than fail.
-    draft = lines.find((l) => l.role === "user")?.text.slice(0, 2000) ?? null;
-  }
+  // Neither asked nor drafted: let the caller use the deterministic fallback.
+  if (!question && !draft && !out.sensitiveContentFlag) return null;
   const turn = {
     gooseReply: out.gooseReply.trim().slice(0, 400) || "Honk.",
     clarifyingQuestion: question,
@@ -74,13 +76,13 @@ export async function gooseChat(raw: unknown, deps: GooseChatDeps = {}): Promise
     const response = await client.beta.messages.parse({
       model,
       max_tokens: 4000,
-      system: SYSTEM,
-      messages: toMessages(req.messages, req.clarificationAsked),
+      system: systemFor(req.clarificationAsked),
+      messages: toMessages(req.messages),
       output_config: { effort: "low", format: betaZodOutputFormat(GooseChatModelOutput) },
       ...(FALLBACK_CAPABLE.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     });
     if (response.stop_reason === "refusal" || !response.parsed_output) return fallbackTurn(req.messages, req.clarificationAsked);
-    return normalizeTurn(response.parsed_output, req.clarificationAsked, req.messages) ?? fallbackTurn(req.messages, req.clarificationAsked);
+    return normalizeTurn(response.parsed_output, req.clarificationAsked) ?? fallbackTurn(req.messages, req.clarificationAsked);
   } catch (error) {
     if (error instanceof Anthropic.APIError) console.warn(`[goose-chat] model error ${error.status}; using fallback`);
     else console.warn("[goose-chat] model call failed; using fallback");

@@ -64,9 +64,9 @@ export function composeReducer(s: ComposeState, a: ComposeAction): ComposeState 
       const transcript = [...s.transcript, ...lines];
       if (t.clarifyingQuestion) return { ...s, phase: "clarifying", transcript, turn: t, clarificationAsked: true };
       if (!t.draftMessage) return { ...s, phase: "idle", transcript, turn: t };
-      const goalText = s.transcript.find((l) => l.role === "user")?.text ?? t.draftMessage;
+      // Discovery sees the draft the sender will approve, never the private chat (AGENTS.md).
       const goal: DiscoveryGoal = {
-        goal: goalText,
+        goal: t.draftMessage,
         audience: { description: t.audienceDescription, tags: t.audienceTags, intent: t.intent, directFriendsOnly: false },
       };
       return { ...s, phase: "searching", transcript, turn: t, goal, body: t.draftMessage, audienceDescription: t.audienceDescription, result: null, selected: [] };
@@ -92,7 +92,8 @@ export function composeReducer(s: ComposeState, a: ComposeAction): ComposeState 
     case "failed":
       return { ...s, phase: a.backTo, error: a.message };
     case "back_to_chat":
-      return { ...s, phase: "idle", result: null, goal: null, turn: null, clarificationAsked: false };
+      // A rephrase is a fresh conversation: old lines must not leak into the next draft.
+      return { ...initialComposeState, expiry: s.expiry };
     case "reset":
       return initialComposeState;
   }

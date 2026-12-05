@@ -39,6 +39,12 @@ async function discovered(s: ReturnType<typeof setup>, scenario: keyof typeof SC
   return { runId, result: await s.discovery.getResults(FIXTURE_ACTORS.sender, runId) };
 }
 
+/** A valid release with one real candidate from a fresh discovery run. */
+async function withOne(s: ReturnType<typeof setup>, over: Partial<ReleaseInput> = {}) {
+  const { runId, result } = await discovered(s);
+  return releaseInput(runId, [result.candidates[0].candidateRowId], over);
+}
+
 const releaseInput = (runId: string | null, ids: string[], over: Partial<ReleaseInput> = {}): ReleaseInput => ({
   draft: { body: "Anyone just enjoy building weird things?", audienceDescription: "people who build odd things", discoveryRunId: runId },
   selectedCandidateRowIds: ids,
@@ -106,18 +112,19 @@ describe("RealBottleService.release", () => {
     expect(s.bus.all().some((e) => e.type === "bottle.released")).toBe(false);
   });
 
-  it("allows a bottle with no recipients (friend-forward fallback) and reports zero deliveries", async () => {
+  it("refuses a bottle with no recipients, so the goose never departs on nothing", async () => {
     const s = setup();
-    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, []));
-    expect(s.calls[0]).toMatchObject({ bottleId, candidates: [] });
-    expect(s.bus.all().find((e) => e.type === "bottle.released")).toMatchObject({ payload: { deliveryCount: 0 } });
+    const { runId } = await discovered(s);
+    await expect(s.service.release(FIXTURE_ACTORS.sender, releaseInput(runId, []))).rejects.toMatchObject({ code: "invalid" });
+    await expect(s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, []))).rejects.toMatchObject({ code: "invalid" });
+    expect(s.bus.all().some((e) => e.type === "bottle.released")).toBe(false);
   });
 });
 
 describe("expiry and withdrawal", () => {
   it("expires on server time exactly once, lazily or by sweep", async () => {
     const s = setup();
-    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, [], { expiresAt: inHours(1) }));
+    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { expiresAt: inHours(1) }));
     expect(await s.service.checkLive(bottleId)).toMatchObject({ live: true });
     s.advance(3600_000); // exactly at expiry: blocked
     expect(await s.service.checkLive(bottleId)).toEqual({ live: false, reason: "expired" });
@@ -128,8 +135,8 @@ describe("expiry and withdrawal", () => {
 
   it("sweep emits bottle.expired for due bottles", async () => {
     const s = setup();
-    await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, [], { expiresAt: inHours(1), idempotencyKey: "key-aaaaaaa1" }));
-    await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, [], { expiresAt: inHours(6), idempotencyKey: "key-aaaaaaa2" }));
+    await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { expiresAt: inHours(1), idempotencyKey: "key-aaaaaaa1" }));
+    await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { expiresAt: inHours(6), idempotencyKey: "key-aaaaaaa2" }));
     s.advance(2 * 3600_000);
     expect(await s.service.expireDue()).toBe(1);
     expect(await s.service.expireDue()).toBe(0);
@@ -137,7 +144,7 @@ describe("expiry and withdrawal", () => {
 
   it("only the sender can withdraw; withdraw is idempotent and blocks liveness", async () => {
     const s = setup();
-    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, []));
+    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, await withOne(s));
     await expect(s.service.withdraw(FIXTURE_ACTORS.friendA, bottleId)).rejects.toMatchObject({ code: "not_found" });
     await expect(s.service.get(FIXTURE_ACTORS.friendA, bottleId)).rejects.toMatchObject({ code: "not_found" });
     await s.service.withdraw(FIXTURE_ACTORS.sender, bottleId);
@@ -151,7 +158,7 @@ describe("expiry and withdrawal", () => {
 
   it("withdrawing an already-expired bottle is a no-op", async () => {
     const s = setup();
-    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, releaseInput(null, [], { expiresAt: inHours(1) }));
+    const { bottleId } = await s.service.release(FIXTURE_ACTORS.sender, await withOne(s, { expiresAt: inHours(1) }));
     s.advance(2 * 3600_000);
     await s.service.withdraw(FIXTURE_ACTORS.sender, bottleId);
     expect((await s.service.get(FIXTURE_ACTORS.sender, bottleId)).status).toBe("expired");

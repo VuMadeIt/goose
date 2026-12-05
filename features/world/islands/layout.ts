@@ -48,7 +48,10 @@ export function seedOf(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
-const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * SQUASH });
+// Islands sit on a taller ellipse than the island tops are squashed, so back-row islands clear the
+// tall painted cliffs of the ones in front.
+const RING_SQUASH = 0.72;
+const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * RING_SQUASH });
 
 /** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
 export function foundInterests(c: Candidate): string[] {
@@ -60,11 +63,11 @@ export function foundInterests(c: Candidate): string[] {
 }
 
 export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 150, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
+  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 190, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
   const bridges: Bridge[] = [];
 
   const n = friends.length;
-  const R1 = Math.max(500, 100 * n);
+  const R1 = Math.max(520, 100 * n);
   // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
   // more than that and they ring you all the way round.
   const angleOf = new Map<string, number>();
@@ -73,7 +76,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
     angleOf.set(f.id, a);
     const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 92 : 110, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 100 : 124, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
@@ -111,7 +114,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
  * friend islands never move when a search starts.
  */
 export function mutualSpots(meKey: string, mutuals: { slot: number; label: string }[], friendCount: number): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const R1 = Math.max(500, 100 * friendCount);
+  const R1 = Math.max(520, 100 * friendCount);
   const SIDES = [12, 168, 40].map((d) => (d * Math.PI) / 180);
   const islands: IslandSpot[] = [];
   const bridges: Bridge[] = [];

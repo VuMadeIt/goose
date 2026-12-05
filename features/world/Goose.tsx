@@ -7,7 +7,7 @@
 import { motion } from "motion/react";
 import type { GooseMode } from "./sceneMachine";
 
-type Props = { mode: GooseMode; standing: boolean; carrying: boolean; moving: boolean; reduced: boolean };
+type Props = { mode: GooseMode; standing: boolean; carrying: boolean; moving: boolean; reduced: boolean; glow?: boolean };
 
 const CREAM = "var(--goose-cream)";
 const SHADE = "#e4dae0";
@@ -16,7 +16,7 @@ const INK = "var(--ui-ink)";
 const RIM = "var(--sunset-apricot)";
 const SHADOW = "var(--lavender-haze)";
 
-export function Goose({ mode, standing, carrying, moving, reduced }: Props) {
+export function Goose({ mode, standing, carrying, moving, reduced, glow = false }: Props) {
   const loop = (duration: number) => (reduced ? { duration: 0 } : { duration, repeat: Infinity, ease: "easeInOut" as const });
 
   // Head: idle glances, listening tilt, delivering looks down at the letter.
@@ -97,6 +97,8 @@ export function Goose({ mode, standing, carrying, moving, reduced }: Props) {
           {carrying && (
             <motion.g initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: reduced ? 0 : 0.4 }} style={{ originX: "92px", originY: "-134px" }}>
               <g transform="translate(84 -134) rotate(14)">
+                {/* the glow lives with the letter so it stays centred as the head moves */}
+                {glow && <circle className={reduced ? "" : "lk-pulse"} cx="15" cy="1" r="46" fill="url(#lk-glow)" aria-hidden="true" />}
                 <rect x="0" y="-9" width="30" height="20" rx="2.5" fill="#fffaf0" stroke="#d9c7b5" strokeWidth="1.2" />
                 <path d="M 1 -8 L 15 3 L 29 -8" stroke="var(--dusty-rose)" strokeWidth="1.6" fill="none" />
               </g>

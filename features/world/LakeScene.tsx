@@ -289,11 +289,8 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       {/* the goose */}
       <g ref={gooseRef} transform={`translate(${SPOTS.dock.x} ${SPOTS.dock.y})`}>
         <g transform={`scale(${facing} 1)`}>
-          {delivering && (
-            <circle className={reduced ? "" : "lk-pulse"} cx="100" cy={swimming ? -127 : -149} r="48" fill="url(#lk-glow)" aria-hidden="true" />
-          )}
           <g key={honk?.id ?? 0} className={honk && !reduced ? "lk-hop" : ""} onClick={tapGoose} style={{ cursor: "pointer" }}>
-            <Goose mode={mode} standing={standing} carrying={carrying} moving={moving} reduced={reduced} />
+            <Goose mode={mode} standing={standing} carrying={carrying} moving={moving} reduced={reduced} glow={delivering} />
           </g>
           {delivering && (
             // Pointer target only: the HTML "Open it" button is the accessible, keyboard equivalent.

@@ -14,7 +14,8 @@ export const SPOTS = {
   dockEdge: { x: 540, y: 706, scale: 1 },
   nearWater: { x: 660, y: 778, scale: 0.96 },
   midLake: { x: 920, y: 640, scale: 0.55 },
-  horizon: { x: 1188, y: 494, scale: 0.2 },
+  /** At the foot of the plate's left far island: the goose swims out to an island, not open water. */
+  horizon: { x: 770, y: 484, scale: 0.2 },
 } satisfies Record<string, Spot>;
 
 /** Duration of each timed clip in ms (full motion). */

@@ -4,10 +4,6 @@
  * hazy research islands, teal water with a reflection strip, a grassy shore, dock and reeds.
  * Decoration is aria-hidden; state is announced through an HTML live region by the caller.
  */
-import far1 from "@/assets/world/islands/far-4.webp";
-import far2 from "@/assets/world/islands/far-1.webp";
-
-const FAR_ISLANDS = [far1, far2];
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
@@ -27,34 +23,13 @@ type Props = {
   onPoke?: (what: "goose" | "water" | "flock" | "cloud") => void;
 };
 
+/** The plate's three hazy far islands: the friends' networks Goose explores and swims out to. */
 const ISLAND_SPOTS = [
-  { x: 560, y: 476, w: 120 },
-  { x: 830, y: 472, w: 150 },
+  { x: 770, y: 476, w: 120 },
+  { x: 1010, y: 472, w: 150 },
   { x: 1340, y: 478, w: 130 },
 ];
 
-/** The far islands, painted like the islands view and softened by distance (also used by the invite lake). */
-export function FarIslands() {
-  return (
-    <>
-      {/* the third far island stays the plate's hazy one: a sprite there would sit on top of the nearer trees */}
-      {ISLAND_SPOTS.slice(0, 2).map((spot, i) => {
-        const img = FAR_ISLANDS[i % FAR_ISLANDS.length]!;
-        const w = spot.w * 1.25;
-        const h = w * (img.height / img.width);
-        const y = spot.y + 8 - h * 0.97;
-        return (
-          <g key={i} style={{ filter: "saturate(.55) brightness(1.05) contrast(.8) hue-rotate(-8deg)" }}>
-            {/* a soft reflection, then the island, then a line of foam where it meets the water */}
-            <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.28" transform={`translate(0 ${2 * (spot.y + 8)}) scale(1 -1)`} style={{ filter: "blur(1.5px)" }} />
-            <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.9" />
-            <ellipse cx={spot.x} cy={spot.y + 8} rx={w * 0.47} ry="2.2" fill="#f6efe6" opacity="0.5" />
-          </g>
-        );
-      })}
-    </>
-  );
-}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const bez = (a: number, c: number, b: number, t: number) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
@@ -299,8 +274,6 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         <Flock onPoke={() => onPoke?.("flock")} />
       </g>
       <g aria-hidden="true">
-        {/* the far islands, painted like the islands view and softened by distance */}
-        <FarIslands />
         <rect x="0" y="440" width="1600" height="60" fill="url(#lk-far-haze)" pointerEvents="none" />
         {scene.islands.map((island) => (
           <ResearchIsland key={island.slot} island={island} {...ISLAND_SPOTS[island.slot]} reduced={reduced} />

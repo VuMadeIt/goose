@@ -7,7 +7,7 @@
  * Data: /api/goose/islands (you + accepted friends, shared interests only) and the sender's own
  * DiscoveryResult. Research glow follows real `discovery.*` events via the scene state.
  */
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import { AMBIENCE_CSS, Clouds, Flock } from "../Ambience";
 import { NATURE_CSS, NatureDefs } from "../art/nature";
@@ -16,7 +16,7 @@ import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
-import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
+import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
 import { bounds, CENTER, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
@@ -220,16 +220,9 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* the archipelago (pans and zooms) */}
         <g transform={`translate(${cam.x.toFixed(1)} ${cam.y.toFixed(1)}) scale(${cam.z.toFixed(3)})`}>
-          <g aria-hidden="true">
-            {bridges.map((b) => {
-              const A = byKey.get(b.from), B = byKey.get(b.to);
-              if (!A || !B) return null;
-              return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} width={Math.min(A.r, B.r) * (b.kind === "mutual" ? 0.42 : 0.5)} reduced={reduced} active={selected === b.to || selected === b.from} />;
-            })}
-          </g>
           {ordered.map((s) => (
+            <Fragment key={s.key}>
             <g
-              key={s.key}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
               className="cursor-pointer"
               onClick={() => {
@@ -246,7 +239,23 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
                 )}
               </Island>
             </g>
+            {/* bridges run grass to grass: drawn over the farther island's cliff, under the nearer island */}
+            <g aria-hidden="true">
+              {bridges.map((b) => {
+                const A = byKey.get(b.from), B = byKey.get(b.to);
+                if (!A || !B || (A.y <= B.y ? A : B) !== s) return null;
+                return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} width={Math.min(A.r, B.r) * (b.kind === "mutual" ? 0.42 : 0.5)} reduced={reduced} active={selected === b.to || selected === b.from} />;
+              })}
+            </g>
+            </Fragment>
           ))}
+          <g aria-hidden="true" className="pointer-events-none">
+            {ordered.map((s) => (
+              <g key={s.key} transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}>
+                <IslandPlate spot={s} />
+              </g>
+            ))}
+          </g>
           <SwarmLayer anchors={anchors} reduced={reduced} />
         </g>
       </svg>
@@ -298,8 +307,8 @@ function edge(A: IslandSpot, B: IslandSpot) {
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const rx = A.r * 0.9, ry = A.r * SQUASH * 1.0;
-  const t = 1 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
-  return { x: A.x + ux * t, y: A.y + uy * t - 2 };
+  const t = 0.86 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
+  return { x: A.x + ux * t, y: A.y + uy * t };
 }
 
 function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {

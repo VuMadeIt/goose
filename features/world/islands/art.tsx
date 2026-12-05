@@ -68,10 +68,10 @@ type IslandProps = {
 
 /** Painted island art; anchor (cx, cy) is the centre of the grass top, half its half-width (px). */
 const SPRITES = {
-  me: { img: spriteMe, cx: 279, cy: 317, half: 276, bottom: 521, smoke: { x: 348, y: 85 } },
-  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 228, half: 236.5, bottom: 412, smoke: { x: 308, y: 37 } },
-  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 263, half: 236.5, bottom: 451, smoke: { x: 257, y: 58 } },
-  found: { img: spriteFound, cx: 239.5, cy: 217, half: 236.5, bottom: 402, smoke: null },
+  me: { img: spriteMe, cx: 279, cy: 332, half: 276, bottom: 527, smoke: { x: 348, y: 88 } },
+  "friend-a": { img: spriteFriendA, cx: 239.5, cy: 225, half: 236.5, bottom: 409, smoke: { x: 308, y: 34 } },
+  "friend-b": { img: spriteFriendB, cx: 239.5, cy: 257, half: 236.5, bottom: 451, smoke: { x: 257, y: 57 } },
+  found: { img: spriteFound, cx: 239.5, cy: 218, half: 236.5, bottom: 402, smoke: null },
 } as const;
 
 function spriteFor(spot: IslandSpot) {
@@ -80,7 +80,21 @@ function spriteFor(spot: IslandSpot) {
   return spot.seed < 0.5 ? SPRITES["friend-a"] : SPRITES["friend-b"];
 }
 
-/** One island, drawn around its own origin: painted island, interest props, name plate. */
+/** One island, drawn around its own origin: painted island and interest props. */
+/** Where an island's name plate sits, below its grass top (island-local px). */
+function plateY(spot: IslandSpot) {
+  const art = spriteFor(spot);
+  const k = spot.r / art.half;
+  const ry = spot.r * SQUASH * 1.1;
+  const depth = (art.bottom - art.cy) * k - ry;
+  return ry + depth * (spot.kind === "me" ? 0.22 : 0.45);
+}
+
+/** The island's name plate, drawn in its own layer so bridges never cover it. */
+export function IslandPlate({ spot }: { spot: IslandSpot }) {
+  return <NamePlate y={plateY(spot)} label={spot.label} kind={spot.kind} />;
+}
+
 export function Island({ spot, selected, researching, reduced, children }: IslandProps) {
   const { r, seed, kind } = spot;
   const found = kind === "found";
@@ -132,7 +146,6 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
         {children}
       </g>
       <Surf r={r} base={base} seed={seed} reduced={reduced} />
-      <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
     </g>
   );
 }

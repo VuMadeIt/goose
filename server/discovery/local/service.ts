@@ -24,6 +24,7 @@ export interface FallbackOutput {
   workers: number;
   /** A worker failed, a budget ran out or the deadline hit. */
   partial: boolean;
+  routeLabels?: Record<string, string>;
 }
 
 /** The research swarm (L2) plugs in here. L1 never calls a provider itself. */
@@ -43,6 +44,7 @@ interface Run {
   controller: AbortController;
   cancelledByUser: boolean;
   done: Promise<void>;
+  routeLabels: Record<string, string>;
 }
 
 const actorId = (a: Actor) => (a.kind === "profile" ? a.profileId : a.guestId);
@@ -59,7 +61,7 @@ export class GooseDiscoveryService implements DiscoveryService {
     const senderId = actorId(actor);
     const controller = new AbortController();
     const result: DiscoveryResult = { runId, status: "running", source: "local", candidates: [], strongMatchCount: 0, fallbackUsed: false, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } };
-    const run: Run = { senderId, result, controller, cancelledByUser: false, done: Promise.resolve() };
+    const run: Run = { senderId, result, controller, cancelledByUser: false, done: Promise.resolve(), routeLabels: {} };
     this.runs.set(runId, run);
     this.emit(runId, senderId, { type: "discovery.started", payload: { goal: input.goal } });
     run.done = this.execute(run, input).catch(() => {
@@ -86,6 +88,12 @@ export class GooseDiscoveryService implements DiscoveryService {
     return r.result;
   }
 
+  /** Labels for each candidate path's intermediary, keyed by refKey. Sender only. */
+  routeLabels(actor: Actor, runId: Id): Record<string, string> {
+    const r = this.runs.get(runId);
+    return r && r.senderId === actorId(actor) ? r.routeLabels : {};
+  }
+
   async cancel(actor: Actor, runId: Id): Promise<void> {
     const r = this.runs.get(runId);
     if (!r || r.senderId !== actorId(actor) || r.result.status !== "running") return;
@@ -104,6 +112,7 @@ export class GooseDiscoveryService implements DiscoveryService {
     const local = await searchLocal({ senderId, audience: input.audience }, this.deps.graph, { now: this.deps.now?.() });
     this.emit(runId, senderId, { type: "discovery.local.completed", payload: { strongMatchCount: local.strongMatchCount, candidateCount: local.candidates.length } });
     const limitations: string[] = this.deps.graph.isFixture ? ["Fixture data: not real people."] : [];
+    run.routeLabels = { ...local.routeLabels };
     let candidates = local.candidates;
     let fallbackUsed = false;
     let partial = false;
@@ -122,6 +131,7 @@ export class GooseDiscoveryService implements DiscoveryService {
           const out = await this.deps.fallback({ runId, senderId, audience: input.audience, local, shortfall, signal: run.controller.signal, deadlineAt: started + deadlineMs, emit: (e) => this.deps.events.publish(e) });
           candidates = mergeCandidates(local.candidates, out.candidates, DEFAULT_LOCAL_CONFIG.maxResults);
           limitations.push(...out.limitations);
+          Object.assign(run.routeLabels, out.routeLabels);
           Object.assign(usage, { providerRequests: out.providerRequests, modelCalls: out.modelCalls, workers: out.workers });
           partial = out.partial;
         } finally {

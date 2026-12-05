@@ -10,7 +10,7 @@ import type { SocialProvider } from "@/server/providers/types";
 import { createSwarmFallback } from "@/server/discovery/swarm/fallback";
 import { fetchLinkedPage } from "@/server/discovery/swarm/link";
 import { modelConfigFromEnv } from "@/server/discovery/swarm/model";
-import { MemoryEventLog } from "./events";
+import { MemoryEventLog, type NewDiscoveryEvent } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
 import { j1DiscoveryGraph } from "./j1-graph";
 import type { DiscoveryGraph } from "./graph";
@@ -71,6 +71,21 @@ function build(world: DiscoveryWorld): Backing {
 }
 
 /**
+ * The run log, plus a copy of each event on J1's scoped bus so the world scene (and other
+ * instances, via J1's Realtime relay) see real research progress. The copy gets its own id/seq.
+ */
+class SharedBusEventLog extends MemoryEventLog {
+  override publish(event: NewDiscoveryEvent) {
+    const full = super.publish(event);
+    void import("@/server/auth/context")
+      .then(({ getAuthContext }) => getAuthContext())
+      .then((ctx) => ctx.bus.publish(event))
+      .catch(() => {});
+    return full;
+  }
+}
+
+/**
  * Process-wide discovery runtime per world. "shared" runs on the labeled fixture graph with
  * in-memory runs, or on the Goose tables when the Supabase backing is configured.
  */
@@ -78,7 +93,7 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   g.__gooseDiscovery ??= new Map();
   const hit = g.__gooseDiscovery.get(world);
   if (hit) return hit;
-  const events = new MemoryEventLog();
+  const events = world === "shared" ? new SharedBusEventLog() : new MemoryEventLog();
   const { graph, provider, store, cacheStore } = build(world);
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;

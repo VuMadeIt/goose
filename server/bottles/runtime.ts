@@ -5,7 +5,8 @@
  *   - actor resolution: J1 publishes the session helper in server/auth/
  *   - discovery:        L1/L2 real DiscoveryService
  *   - delivery:         J2 real DeliveryService
- *   - persistence:      a Postgres BottleRepo over migrations 20261205000000 + 20261205010000
+ *   - persistence:      ready: createSupabaseBottleRepo() (server/bottles/supabase.ts), PgBottleRepo over
+ *                       migration 20261205020000. Needs NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
  * Until then the routes answer 503 instead of faking anything. Dev routes run the same
  * service in the browser against fixtures.
  */

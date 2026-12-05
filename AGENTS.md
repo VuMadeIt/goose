@@ -6,33 +6,61 @@ Goose (HackAI Toronto): a person tells an animated 2D goose what they're looking
 
 **North star:** A real message travels through a real trusted relationship, returns as a real conversation, and makes the user feel that the world is a little smaller.
 
+## Starting work ("I'm Lucas, do my parts")
+
+When a human tells you who they are, look up their two packages in the mapping table below and work on them in order. Ask which one if they say only one.
+
+| Human | Do first | Then | First milestone |
+|---|---|---|---|
+| Wajeeh | W2 (bottle lifecycle, goose chat, migrations) | W1 (lake scene, goose, audio) | `/dev/world`: composer → release → goose departs and returns on `reply.received`, all on fixtures |
+| Lucas | L1 (local discovery, sufficiency gate, providers) | L2 (swarm, events, graph UI) | Real `DiscoveryService` passes `shared/fixtures/fixtures.test.ts` discovery cases; `/dev/discovery` shows it |
+| James | J1 (auth, guest sessions, profiles, friendships, RLS drafts) | J2 (delivery, forwarding, invite page, inbox, chat) | Publish the auth/session helper in `server/auth/`; `/dev/messaging` runs the forward → invite → reply flow with real UI |
+
+Before you write code, check out your package's branch (`lane/<id>-…`, listed below) in its own worktree. For example: `git worktree add ../goose-l1 lane/l1-local-discovery`. Then run `pnpm install && pnpm check`.
+
 ## How to work
 
 1. Read this file, then the spec sections for your work package (table below). Inspect existing code before writing new code. Follow the repo's conventions.
 2. Edit only your package's allowed paths. Anything in `shared/` or another lane needs a short explicit agreement from the owning human first.
-3. Build against fixtures behind the shared interfaces. Never wait for another lane's code.
+3. Build against fixtures behind the shared interfaces (`shared/contracts/services.ts`). Start from the fakes in `shared/fixtures/` (`createFixtureWorld()`), then swap in your real adapter behind the same interface. Never wait for another lane's code.
 4. Keep it simple: no broad rewrites, speculative integrations or heavyweight agent frameworks.
 5. When unsure, make the smallest reversible decision, write it down and keep going. Ask a human before changing the palette, layout or character design.
 6. Never claim tests pass unless you ran them. Finish every task with a report: files changed, tests run (with results), assumptions, remaining risks.
 7. Never commit secrets, apply migrations, deploy, or run destructive database commands.
+8. Don't add dependencies without asking your human first; the shared lockfile conflicts easily. Everything the plan needs is already installed.
+
+## Repo layout
+
+```text
+app/                 Next.js routes (app router). app/dev/* = fixture-only dev routes, 404 in production
+shared/contracts/    Zod types, canonical events, service interfaces   ← frozen; changes need agreement
+shared/fixtures/     Synthetic graph, scenarios, fake services, event bus, fixture actors (dev/tests only)
+supabase/migrations/ SQL migrations (Wajeeh only)
+scripts/             seed-fixtures.ts (local Supabase only)
+tests/               migration tests (PGlite); tests/integration/ needs local Supabase
+docs/SPEC.md         full product spec
+```
+
+Lane code goes in `features/<area>/` (UI), `server/<area>/` (server logic) and `app/api/<area>/` (route handlers), as listed per package below.
 
 ## Commands
 
-The repo is not scaffolded yet. Update these once it is, and keep them true.
-
 ```bash
 pnpm install
-pnpm dev                 # app; dev routes: /dev/world, /dev/discovery, /dev/messaging
+pnpm dev                 # http://localhost:3000; dev routes: /dev/world, /dev/discovery, /dev/messaging
 pnpm lint
-pnpm typecheck
-pnpm test                # unit + contract tests (fixtures, no network)
-pnpm test:integration    # needs local Supabase
-pnpm db:seed:fixtures    # fixture data only; never touches real participant rows
+pnpm typecheck           # runs next typegen first
+pnpm test                # unit, contract and migration tests: fixtures + in-process Postgres, no network
+pnpm check               # lint + typecheck + test; run before every commit
+pnpm build
+pnpm db:start            # local Supabase (needs Docker running)
+pnpm db:seed:fixtures    # fixture rows only, local only; never touches real participant rows
+pnpm test:integration    # needs pnpm db:start
 ```
 
-Env (server-only, never in the browser): `ANTHROPIC_API_KEY`, `GOOSE_ORCHESTRATOR_MODEL`, `GOOSE_WORKER_MODEL`, `HIKERAPI_ACCESS_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+Copy `.env.example` to `.env.local`. Server-only: `ANTHROPIC_API_KEY`, `GOOSE_ORCHESTRATOR_MODEL`, `GOOSE_WORKER_MODEL`, `HIKERAPI_ACCESS_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Everything works on fixtures with no env vars set.
 
-Stack: Next.js + TypeScript, Supabase (Auth/Postgres/Realtime/RLS), Anthropic TypeScript SDK, Zod, SVG/CSS + Motion, React Flow, Tailwind. 2D only: no Three.js/WebGL for the MVP.
+Stack: Next.js 16 (read `node_modules/next/dist/docs/` before using an API you are unsure about), React 19, TypeScript, Tailwind 4, Zod 4, Supabase, Anthropic TypeScript SDK, Motion, React Flow (`@xyflow/react`), Vitest. 2D only: no Three.js/WebGL for the MVP. Design tokens (palette from spec §4) are in `app/globals.css` as Tailwind colors, e.g. `bg-water-teal`, `text-ui-ink`.
 
 ## Non-negotiable product rules
 
@@ -59,7 +87,7 @@ The **route's intermediary** forwards it. Never the sender, never Goose. Full fl
 
 ## Lanes and coding-agent mapping
 
-One worktree and branch per work package: `lane/<id>-<slug>`. Commit small changes. A human reviews before merge. Wajeeh coordinates merges.
+One worktree and branch per work package. Branches: `lane/w1-world`, `lane/w2-bottles`, `lane/l1-local-discovery`, `lane/l2-swarm`, `lane/j1-auth`, `lane/j2-delivery`. Open a PR into `main` per milestone. Commit small changes. A human reviews before merge. Wajeeh coordinates merges.
 
 | ID | Human | Work package | Allowed paths | Produces | Consumes (use the fixture first) | Spec |
 |---|---|---|---|---|---|---|
@@ -111,3 +139,21 @@ Cut in this order: Stan/LinkedIn → extra ambience, music and 3D → optional r
 - Works standalone on its `/dev/*` route with fixtures, and against the shared contract tests.
 - Matches the relevant acceptance tests in spec §10.
 - No production auth bypass or dev routes in production. README updated for setup, env vars, seeds, demo accounts and known limits.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

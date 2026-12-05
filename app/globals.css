@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Goose design tokens (spec §4). Shared: change only with team agreement.
+ * Pastels are scene accents; body text uses --ui-ink / --ui-muted for contrast.
+ */
+:root {
+  --goose-cream: #f6f0e3;
+  --sunset-apricot: #f2b99a;
+  --dusty-rose: #dda7a9;
+  --lavender-haze: #b6aecf;
+  --water-teal: #78a9ad;
+  --deep-water: #527c8d;
+  --sage-grass: #a3b99a;
+  --moss-accent: #718b70;
+  --goose-bill: #e5a05e;
+  --ui-background: #f7f4ec;
+  --ui-ink: #34464a;
+  --ui-muted: #637471;
+
+  --activity-rail-width: 56px;
+  --workspace-panel-width: 340px;
+}
+
+@theme inline {
+  --color-goose-cream: var(--goose-cream);
+  --color-sunset-apricot: var(--sunset-apricot);
+  --color-dusty-rose: var(--dusty-rose);
+  --color-lavender-haze: var(--lavender-haze);
+  --color-water-teal: var(--water-teal);
+  --color-deep-water: var(--deep-water);
+  --color-sage-grass: var(--sage-grass);
+  --color-moss-accent: var(--moss-accent);
+  --color-goose-bill: var(--goose-bill);
+  --color-ui-background: var(--ui-background);
+  --color-ui-ink: var(--ui-ink);
+  --color-ui-muted: var(--ui-muted);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--ui-background);
+  color: var(--ui-ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -8,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   const { service } = getDiscoveryRuntime();
-  if (!service.isAuthorized(actor, id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!(await service.find(actor, id))) return NextResponse.json({ error: "not_found" }, { status: 404 });
   await service.cancel(actor, id);
   return NextResponse.json({ ok: true });
 }

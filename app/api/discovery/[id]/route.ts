@@ -8,6 +8,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
   const { service } = getDiscoveryRuntime();
-  if (!service.isAuthorized(actor, id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  return NextResponse.json({ ...(await service.getResults(actor, id)), routeLabels: service.routeLabels(actor, id) });
+  const found = await service.find(actor, id);
+  if (!found) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  return NextResponse.json({ ...found.result, routeLabels: found.routeLabels });
 }

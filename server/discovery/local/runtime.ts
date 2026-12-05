@@ -1,6 +1,9 @@
 import type { Actor } from "@/shared/contracts";
+import { createClient } from "@supabase/supabase-js";
 import { MemoryEventLog } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
+import { SupabaseRunStore } from "./run-store";
+import { supabaseDiscoveryGraph } from "./supabase-graph";
 import { GooseDiscoveryService, type DiscoveryFallback } from "./service";
 
 export interface DiscoveryRuntime {
@@ -16,13 +19,26 @@ function createFallback(): DiscoveryFallback | null {
 }
 
 /**
- * Process-wide discovery runtime. Until J1's profile/friendship repos and W2's tables land it
- * runs on the labeled shared fixture graph; swap the graph here at integration.
+ * Server-side Supabase backing, opt-in with `GOOSE_DISCOVERY_BACKEND=supabase` plus the service
+ * role env. Outside production it also reads `is_fixture` rows so `pnpm db:seed:fixtures` works.
+ */
+function supabaseBacking() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (process.env.GOOSE_DISCOVERY_BACKEND !== "supabase" || !url || !key) return null;
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  return { graph: supabaseDiscoveryGraph(db, { includeFixtures: process.env.NODE_ENV !== "production" }), store: new SupabaseRunStore(db) };
+}
+
+/**
+ * Process-wide discovery runtime: the labeled shared fixture graph with in-memory runs by default,
+ * or the Goose tables when the Supabase backing is configured.
  */
 export function getDiscoveryRuntime(): DiscoveryRuntime {
   if (g.__gooseDiscovery) return g.__gooseDiscovery;
   const events = new MemoryEventLog();
-  const service = new GooseDiscoveryService({ graph: fixtureDiscoveryGraph(), events, fallback: createFallback() });
+  const backing = supabaseBacking();
+  const service = new GooseDiscoveryService({ graph: backing?.graph ?? fixtureDiscoveryGraph(), store: backing?.store ?? null, events, fallback: createFallback() });
   return (g.__gooseDiscovery = { service, events });
 }
 

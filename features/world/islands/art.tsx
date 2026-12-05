@@ -120,7 +120,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const foamH = foamW * 0.33;
   const foamY = base - r * 0.02 - foamH * 0.74;
   const chimney = art.smoke && at(art.smoke);
-  const flush = useLab("surf") === "v1";
+  const surfLook = useLab("surf");
+  const flush = surfLook === "v1";
+  const tight = surfLook === "v2";
   // Up to three painted props, one per distinct interest kind.
   const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
     .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
@@ -144,6 +146,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
         {flush && <FlushSurf art={art} k={k} seed={seed} reduced={reduced} />}
+        {tight && <Surf r={r} base={base} seed={seed} reduced={reduced} tight />}
         {chimney && <Smoke x={chimney.x} y={chimney.y} reduced={reduced} delay={seed * 4} />}
         {!found && Array.from({ length: kind === "me" ? 2 : seed > 0.45 ? 1 : 0 }, (_, i) => (
           <Butterfly key={i} x={(i ? -1 : 1) * r * (0.3 + seed * 0.2)} y={-r * SQUASH * (0.1 + i * 0.25)} color={["#f6c6cf", "#fff1c9", "#d9c2ec"][(i + Math.floor(seed * 3)) % 3]} delay={seed * 9 + i * 3} reduced={reduced} />
@@ -156,7 +159,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
         {children}
       </g>
-      {!flush && <Surf r={r} base={base} seed={seed} reduced={reduced} />}
+      {!flush && !tight && <Surf r={r} base={base} seed={seed} reduced={reduced} />}
     </g>
   );
 }
@@ -167,11 +170,13 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
  */
 // collar.webp is 1000px wide; its arc has rx 490px and the arc top sits 105px from the image top.
 const COLLAR = { w: 1000, rx: 490, top: 105 };
-function Surf({ r, base, seed, reduced }: { r: number; base: number; seed: number; reduced: boolean }) {
-  const rx = r * 0.99, ry = r * 0.47;
+// Lab "surf" v2 (`tight`): the same collar, pulled in to the cliff foot and riding with the island.
+const TIGHT = { rx: 0.96, lift: 0.03 };
+function Surf({ r, base, seed, reduced, tight }: { r: number; base: number; seed: number; reduced: boolean; tight?: boolean }) {
+  const rx = r * (tight ? TIGHT.rx : 0.99), ry = r * 0.47;
   const k = rx / COLLAR.rx;
   const w = COLLAR.w * k, h = surfCollarImg.height * k;
-  const x = -w / 2, y = base - ry - COLLAR.top * k;
+  const x = -w / 2, y = base - ry - COLLAR.top * k - (tight ? r * TIGHT.lift : 0);
   const d = seed * 3;
   return (
     <g aria-hidden="true">

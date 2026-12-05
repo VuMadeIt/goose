@@ -2,7 +2,7 @@
 /**
  * Original goose rig (W1). Separate body, wing, neck, head, bill, feet and envelope layers
  * so simple transforms give it personality. Local origin = waterline under the body; faces right,
- * lit by a low sun from the right (peach rim light, lavender shadow).
+ * lit by a low sun from the right (lavender shadow).
  */
 import { motion } from "motion/react";
 import type { GooseMode } from "./sceneMachine";
@@ -25,14 +25,13 @@ type Look = {
   outline?: string;
   feathers?: string;
   hatch?: boolean;
-  rim?: boolean;
 };
 const LOOKS: Record<string, Look> = {
   v0: { filter: "goose-watercolor", body: CREAM, wing: SHADE },
-  v2: { filter: "gz-gouache", body: "url(#gz-body)", wing: "url(#gz-wing)", feathers: "#cdbfc3", rim: true },
+  v2: { filter: "gz-gouache", body: "url(#gz-body)", wing: "url(#gz-wing)", feathers: "#cdbfc3" },
   v3: { filter: "gz-wash", body: CREAM, wing: SHADE, feathers: "#d6c9cc" },
   v4: { filter: "gz-ink", body: CREAM, wing: SHADE, outline: "#7a5236", feathers: "#9a7458", hatch: true },
-  v5: { filter: "gz-riso", body: CREAM, wing: "#e9d7d2", hatch: true, rim: true },
+  v5: { filter: "gz-riso", body: CREAM, wing: "#e9d7d2", hatch: true },
   v6: { filter: "gz-paper", body: "url(#gz-body)", wing: "#ece2df", feathers: "#d2c4c6" },
 };
 
@@ -101,7 +100,6 @@ function GooseVector({ mode, standing, carrying, moving, reduced, glow = false, 
           {/* lavender shadow underside */}
           <path d={BELLY_D} fill={SHADOW} opacity="0.4" />
           {look.hatch && <path d={BELLY_D} fill="url(#gz-hatch)" opacity="0.7" />}
-          {look.rim && <path d="M 4 -83 Q 46 -80 61 -50" stroke="#f4c7a4" strokeWidth="3.2" fill="none" strokeLinecap="round" opacity="0.85" />}
           {/* wing */}
           <motion.path
             d={WING_D}
@@ -125,7 +123,6 @@ function GooseVector({ mode, standing, carrying, moving, reduced, glow = false, 
           )}
           <path d={NECK_D} stroke={look.body === CREAM ? CREAM : "url(#gz-neck)"} strokeWidth="23" fill="none" strokeLinecap="round" />
           <circle cx="54" cy="-140" r="16" fill={look.body === CREAM ? CREAM : "url(#gz-head)"} />
-          {look.rim && <path d="M 47 -96 C 56 -108 48 -120 60 -128 M 62 -153 Q 69 -149 70 -141" stroke="#f4c7a4" strokeWidth="2.6" fill="none" strokeLinecap="round" opacity="0.8" />}
           <circle cx="60" cy="-144" r="2.8" fill={INK} />
           <circle cx="60.8" cy="-145" r="0.9" fill="#fff" />
           <path d="M 66 -143 Q 82 -142 92 -136 Q 80 -131 66 -131 Z" fill={BILL} {...(look.outline ? { stroke: "#a0582c", strokeWidth: 1.4, strokeLinejoin: "round" as const } : {})} />

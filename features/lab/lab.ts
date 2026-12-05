@@ -39,7 +39,7 @@ export const EXPERIMENTS: Experiment[] = [
     versions: [
       { id: "v0", label: "Current: vector goose" },
       { id: "v1", label: "Painted goose (long neck, tuft, brown outline)" },
-      { id: "v2", label: "Vector: gouache (soft shading, feather rows, sun rim)" },
+      { id: "v2", label: "Vector: gouache (soft shading, feather rows)" },
       { id: "v3", label: "Vector: watercolor wash (bleed, blooms, pooled edge)" },
       { id: "v4", label: "Vector: ink outline + wash (brown line, hatched belly)" },
       { id: "v5", label: "Vector: risograph (peach offset, grain speckle)" },
@@ -131,6 +131,7 @@ export const EXPERIMENTS: Experiment[] = [
     versions: [
       { id: "v0", label: "Current: foam collar below the cliff" },
       { id: "v1", label: "Flush: surf hugs and splashes the rock" },
+      { id: "v2", label: "Current foam, moved in so it hits the rock" },
     ],
   },
   {

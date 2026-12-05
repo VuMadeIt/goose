@@ -137,6 +137,7 @@ function Workspace({ session }: { session: SessionInfo }) {
           setPanel("inbox");
         }}
         corner={devSwitcher}
+        onOpenFriends={() => setPanel("network")}
       />
     </WorkspaceShell>
   );

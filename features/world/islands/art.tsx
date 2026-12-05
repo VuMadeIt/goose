@@ -25,6 +25,7 @@ import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
 import spriteFound from "@/assets/world/islands/found.webp";
 import bridgeImg from "@/assets/world/islands/bridge.webp";
+import foamImg from "@/assets/world/islands/foam.webp";
 
 /** Deterministic pseudo-random sequence from a seed in [0,1). */
 export function rng(seed: number) {
@@ -86,10 +87,11 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
   const base = (art.bottom - art.cy) * k;
   const ry = r * SQUASH * 1.1;
   const depth = base - ry;
+  const foamW = r * 2.5;
+  const foamH = foamW * (foamImg.height / foamImg.width);
+  const foamClip = `foam-${spot.key.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const chimney = art.smoke && at(art.smoke);
-  // Interests with a drawn prop show as objects; the rest share one signpost with stacked planks,
-  // so labels never overlap each other or the neighbouring props.
-  // Every interest is a one-word carved plank on one signpost (max two), so labels never overlap.
+  // Up to three painted props, one per distinct interest kind.
   const props = [...new Map(spot.interests.map((label) => [propFor(label), { kind: propFor(label), label }])).values()]
     .filter((p, _, all) => p.kind !== "banner" || all.length === 1)
     .slice(0, 3);
@@ -111,9 +113,8 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
-      <g transform={`translate(0 ${depth - 2})`}><path d={blob(r * 1.02, seed + 0.07)} fill="none" stroke="#f7fbf8" strokeWidth="2.6" strokeOpacity="0.85" className={reduced ? "" : "is-ripple"} /></g>
-      <g transform={`translate(0 ${depth + 3})`}><path d={blob(r * 1.1, seed + 0.19)} fill="none" stroke="#f7fbf8" strokeWidth="1.8" strokeOpacity="0.6" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-1.3s" }} /></g>
-      <g transform={`translate(0 ${depth + 8})`}><path d={blob(r * 1.19, seed + 0.31)} fill="none" stroke="#f7fbf8" strokeWidth="1.3" strokeOpacity="0.4" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-2.6s" }} /></g>
+      <image href={foamImg.src} x={-foamW / 2} y={base - foamH * 0.84} width={foamW} height={foamH} className={reduced ? "" : "is-ripple"} />
+      <g transform={`translate(0 ${depth + 10})`}><path d={blob(r * 1.32, seed + 0.31)} fill="none" stroke="#f7fbf8" strokeWidth="1.4" strokeOpacity="0.45" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-2s" }} /></g>
 
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
@@ -129,6 +130,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
         {children}
       </g>
+      {/* the front of the foam laps over the foot of the cliff */}
+      <clipPath id={foamClip}><rect x={-foamW} y={base - r * 0.07} width={foamW * 2} height={foamH} /></clipPath>
+      <image href={foamImg.src} x={-foamW / 2} y={base - foamH * 0.84} width={foamW} height={foamH} clipPath={`url(#${foamClip})`} opacity="0.9" className={reduced ? "" : "is-ripple"} />
       <NamePlate y={ry + depth * (kind === "me" ? 0.22 : 0.45)} label={spot.label} kind={kind} />
     </g>
   );
@@ -221,19 +225,11 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
   const len = Math.hypot(dx, dy) || 1;
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
   const h = kind === "mutual" ? 34 : 46;
-  const tile = h * (bridgeImg.width / bridgeImg.height);
-  const n = Math.ceil(len / tile);
-  const id = `br-${Math.round(a.x)}-${Math.round(a.y)}-${Math.round(b.x)}-${Math.round(b.y)}`;
   return (
     <g transform={`translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${deg.toFixed(2)})`} className={reduced ? "" : "is-reveal"}>
-      <clipPath id={id}><rect x="0" y={-h} width={len} height={h * 2} /></clipPath>
       <rect x="4" y={h * 0.2} width={len - 8} height={h * 0.5} rx={h * 0.25} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
       {active && <rect x="0" y={-h * 0.6} width={len} height={h * 1.2} rx={h * 0.5} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
-      <g clipPath={`url(#${id})`} opacity={kind === "mutual" ? 0.85 : 1}>
-        {Array.from({ length: n }, (_, i) => (
-          <image key={i} href={bridgeImg.src} x={i * tile - 0.5} y={-h / 2} width={tile + 1} height={h} preserveAspectRatio="none" />
-        ))}
-      </g>
+      <image href={bridgeImg.src} x="0" y={-h / 2} width={len} height={h} preserveAspectRatio="none" opacity={kind === "mutual" ? 0.85 : 1} />
     </g>
   );
 }

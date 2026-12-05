@@ -1,0 +1,89 @@
+/**
+ * Goose chat and intent extraction (owner: Wajeeh, W2). Server-only: holds the model key.
+ *
+ * Only the sender's own chat lines reach the model. The result is a suggestion the
+ * sender edits and approves on the release card; nothing here sends anything.
+ * Import only from route handlers (app/api/goose); never from client components.
+ */
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { fallbackTurn } from "./fallback";
+import { GooseChatModelOutput, GooseChatRequest, GooseChatTurn, type ChatLine } from "./schema";
+
+export const DEFAULT_GOOSE_MODEL = "claude-opus-5-5";
+/** Models that accept server-side refusal fallbacks (`fallbacks: "default"`). */
+const FALLBACK_CAPABLE = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"]);
+
+const SYSTEM = `You are Goose, a calm, slightly mischievous goose in a cozy lake app. A person tells you who they would like to reach. You help them write one short message that the goose will carry to relevant people at most one friend away.
+
+Rules:
+- Ask at most one clarifying question in the whole conversation, and only if it changes who should receive the message. If clarificationAsked is true, never ask again: produce the draft.
+- When you ask, give two or three short tappable options and leave draftMessage null.
+- draftMessage is written in the sender's own first-person voice, under 280 characters, warm and specific. Use only what the sender clearly meant to share with strangers. Never add names, contact details, locations or private context they told only you.
+- audienceTags come from interests the sender stated. Never infer sensitive traits (health, religion, sexuality, ethnicity, politics) or psychological states.
+- This is about human connection, not networking, sales, dating or cold outreach. If asked for those, steer gently.
+- sensitiveContentFlag is true only when the sender's own words mention self-harm, crisis or danger. Then gooseReply gently suggests reaching out to someone they trust or a local crisis line, and draftMessage is null.
+- gooseReply is one or two short sentences. A single "honk" is allowed occasionally.`;
+
+export type GooseChatDeps = { client?: Anthropic | null; model?: string };
+
+function defaultClient(): Anthropic | null {
+  // Fixtures-first: without an explicit key the app uses the deterministic fallback.
+  return process.env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 20_000, maxRetries: 1 }) : null;
+}
+
+const toMessages = (lines: ChatLine[], clarificationAsked: boolean): Anthropic.Beta.BetaMessageParam[] => [
+  ...lines.map((l): Anthropic.Beta.BetaMessageParam => ({ role: l.role === "user" ? "user" : "assistant", content: l.text })),
+  { role: "user", content: `(app note, not from the sender) clarificationAsked=${clarificationAsked}` },
+];
+
+/** Normalizes and enforces the rules the model may have bent. */
+export function normalizeTurn(out: GooseChatModelOutput, clarificationAsked: boolean, lines: ChatLine[]): GooseChatTurn | null {
+  const tags = [...new Set(out.audienceTags.map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 6);
+  let question = out.clarifyingQuestion?.trim() || null;
+  let draft = out.draftMessage?.trim().slice(0, 2000) || null;
+  if (out.sensitiveContentFlag) draft = null;
+  if (clarificationAsked) question = null;
+  if (question) draft = null;
+  if (!question && !draft && !out.sensitiveContentFlag) {
+    // The model neither asked nor drafted. Use the sender's own words rather than fail.
+    draft = lines.find((l) => l.role === "user")?.text.slice(0, 2000) ?? null;
+  }
+  const turn = {
+    gooseReply: out.gooseReply.trim().slice(0, 400) || "Honk.",
+    clarifyingQuestion: question,
+    clarifyingOptions: question ? out.clarifyingOptions.map((o) => o.trim().slice(0, 60)).filter(Boolean).slice(0, 3) : [],
+    draftMessage: draft,
+    audienceDescription: out.audienceDescription.trim().slice(0, 200) || "people in your extended circle",
+    audienceTags: tags.map((t) => t.slice(0, 40)),
+    intent: out.intent,
+    sensitiveContentFlag: out.sensitiveContentFlag,
+    source: "claude" as const,
+  };
+  const parsed = GooseChatTurn.safeParse(turn);
+  return parsed.success ? parsed.data : null;
+}
+
+export async function gooseChat(raw: unknown, deps: GooseChatDeps = {}): Promise<GooseChatTurn> {
+  const req = GooseChatRequest.parse(raw);
+  const client = deps.client === undefined ? defaultClient() : deps.client;
+  if (!client) return fallbackTurn(req.messages, req.clarificationAsked);
+
+  const model = deps.model ?? process.env.GOOSE_ORCHESTRATOR_MODEL ?? DEFAULT_GOOSE_MODEL;
+  try {
+    const response = await client.beta.messages.parse({
+      model,
+      max_tokens: 4000,
+      system: SYSTEM,
+      messages: toMessages(req.messages, req.clarificationAsked),
+      output_config: { effort: "low", format: betaZodOutputFormat(GooseChatModelOutput) },
+      ...(FALLBACK_CAPABLE.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+    });
+    if (response.stop_reason === "refusal" || !response.parsed_output) return fallbackTurn(req.messages, req.clarificationAsked);
+    return normalizeTurn(response.parsed_output, req.clarificationAsked, req.messages) ?? fallbackTurn(req.messages, req.clarificationAsked);
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) console.warn(`[goose-chat] model error ${error.status}; using fallback`);
+    else console.warn("[goose-chat] model call failed; using fallback");
+    return fallbackTurn(req.messages, req.clarificationAsked);
+  }
+}

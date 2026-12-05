@@ -4,16 +4,18 @@
  *
  * Resolution order:
  *   1. Dev fixture actor cookie (`goose_dev_actor`), honored ONLY when NODE_ENV !== "production".
+ *   1b. Quick-login cookie (`goose_quick`), honored only while GOOSE_QUICK_LOGIN_KEY is set (temporary demo access).
  *   2. Supabase Auth session -> the profile linked to that auth user.
  *   3. Signed guest cookie (`goose_guest`) -> a verified guest session.
  * No cookie, a bad signature or an unknown id resolves to `actor: null`.
  */
 import type { Actor } from "@/shared/contracts";
 import type { GuestSessionRepo } from "./guest";
+import { quickLoginKey, verifyQuickCookie } from "./quick-login";
 import { hmac, safeEqual } from "./tokens";
 import type { ProfileRepo } from "@/server/profiles/repo";
 
-export const COOKIE = { guest: "goose_guest", dev: "goose_dev_actor" } as const;
+export const COOKIE = { guest: "goose_guest", dev: "goose_dev_actor", quick: "goose_quick" } as const;
 export const GUEST_SESSION_TTL_MS = 30 * 24 * 3600_000;
 
 export type CookieReader = {
@@ -75,6 +77,9 @@ export async function resolveSession(cookies: CookieReader, deps: SessionDeps): 
     const dev = cookies.get(COOKIE.dev)?.value;
     if (dev && (await deps.profiles.get(dev))) return { actor: { kind: "profile", profileId: dev }, authUserId: null, guestId: validGuestId };
   }
+
+  const quickId = verifyQuickCookie(cookies.get(COOKIE.quick)?.value, now, quickLoginKey());
+  if (quickId && (await deps.profiles.get(quickId))) return { actor: { kind: "profile", profileId: quickId }, authUserId: null, guestId: validGuestId };
 
   const authUserId = deps.supabaseUserId ? await deps.supabaseUserId(cookies).catch(() => null) : null;
   if (authUserId) {

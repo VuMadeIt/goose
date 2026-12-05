@@ -41,6 +41,10 @@ pnpm db:seed:fixtures
 - `GOOSE_SESSION_SECRET` (32+ chars) is required in production.
 - RLS: the proposed per-table policies are in `supabase/migrations/20261205050000_rls_policies.sql` (tested in `rls-draft.test.ts`), waiting for Wajeeh to turn into a migration.
 
+### Temporary quick login (demo only)
+
+Off unless `GOOSE_QUICK_LOGIN_KEY` (32+ random characters) is set. Then `/api/auth/quick-login?key=<key>&name=<name>` signs the browser in as a real profile with that display name (created on first use, the same one on every visit) and opens the app. A wrong key returns 404. The cookie is signed with the key, so **deleting or changing the variable signs everyone out at once**. Remove it before real users arrive: it bypasses email sign-in for anyone who has the link.
+
 ## Delivery, forwarding and messaging (J2)
 
 - `DeliveryService` (`server/delivery/service.ts`) implements the shared contract. Release calls `createDeliveries`: in-app delivery for opted-in profiles, otherwise one forward request per intermediary.

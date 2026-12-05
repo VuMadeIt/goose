@@ -1,7 +1,8 @@
+import { discoveryActor } from "@/server/discovery/local/actor";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { devActor } from "@/server/discovery/local/runtime";
+
 import { HikerApiProvider } from "@/server/providers/hikerapi";
 import { IMPORT_LIMITS, importFromExport, importFromProvider, importManual, MemoryImportStore, SupabaseImportStore, type ImportStore } from "@/server/providers/import";
 import { ProviderError } from "@/server/providers/types";
@@ -26,7 +27,7 @@ function importStore(): ImportStore {
  * list, or public lists via HikerAPI). Never asks for passwords or cookies.
  */
 export async function POST(req: Request) {
-  const actor = devActor(req);
+  const actor = await discoveryActor(req);
   if (!actor || actor.kind !== "profile") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_import", issues: parsed.error.issues }, { status: 400 });

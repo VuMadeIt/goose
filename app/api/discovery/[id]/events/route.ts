@@ -1,5 +1,6 @@
+import { discoveryActor } from "@/server/discovery/local/actor";
 import type { GooseEvent } from "@/shared/contracts";
-import { devActor, runtimeForRun } from "@/server/discovery/local/runtime";
+import { runtimeForRun } from "@/server/discovery/local/runtime";
 
 
 const TERMINAL = new Set(["discovery.completed", "discovery.cancelled"]);
@@ -10,7 +11,7 @@ const TERMINAL = new Set(["discovery.completed", "discovery.cancelled"]);
  * events and never re-run provider work.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const actor = devActor(req);
+  const actor = await discoveryActor(req);
   if (!actor) return new Response("unauthorized", { status: 401 });
   const { id } = await params;
   const rt = await runtimeForRun(actor, id);

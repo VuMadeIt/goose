@@ -24,8 +24,11 @@ import spriteMe from "@/assets/world/islands/me.webp";
 import spriteFriendA from "@/assets/world/islands/friend-a.webp";
 import spriteFriendB from "@/assets/world/islands/friend-b.webp";
 import spriteFound from "@/assets/world/islands/found.webp";
-import bridgeImg from "@/assets/world/islands/bridge.webp";
-import postImg from "@/assets/world/islands/post.webp";
+import bridge0 from "@/assets/world/islands/bridge-0.webp";
+import bridge20 from "@/assets/world/islands/bridge-20.webp";
+import bridge40 from "@/assets/world/islands/bridge-40.webp";
+import bridge60 from "@/assets/world/islands/bridge-60.webp";
+import bridge90 from "@/assets/world/islands/bridge-90.webp";
 import foamImg from "@/assets/world/islands/foam.webp";
 import surfCollarImg from "@/assets/world/islands/surf-collar.webp";
 
@@ -240,38 +243,46 @@ export function Prop({ kind, x, y, size, label }: { kind: PropKind; x: number; y
  * A wooden plank bridge (built friendship), a narrow footbridge (someone you know elsewhere, e.g. an
  * Instagram mutual) or a glowing rope line (someone found, not connected).
  */
+/**
+ * Painted bridges at five angles (flat, gentle, diagonal, steep, straight back), posts and ropes
+ * painted in, so the posts always stand upright. Each one's deck runs from p0 (lower left) to p1
+ * (upper right) in image px; `thick` is its painted width across the deck.
+ */
+const BRIDGES = [
+  { img: bridge0, w: 640, p0: [20.3, 135.7], p1: [618.9, 140.4], thick: 184.8 },
+  { img: bridge20, w: 640, p0: [22.0, 343.0], p1: [620.4, 66.9], thick: 163.3 },
+  { img: bridge40, w: 640, p0: [43.0, 514.2], p1: [621.0, 80.4], thick: 219.6 },
+  { img: bridge60, w: 424, p0: [52.7, 594.0], p1: [381.2, 37.4], thick: 163.3 },
+  { img: bridge90, w: 351, p0: [174.9, 623.0], p1: [174.5, 16.6], thick: 288.0 },
+].map((v) => ({ ...v, rise: (-Math.atan2(v.p1[1] - v.p0[1], v.p1[0] - v.p0[0]) * 180) / Math.PI }));
+
+/** A painted bridge (built friendship) or a lighter one (someone you know elsewhere, e.g. an Instagram mutual). */
 export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; reduced: boolean; active: boolean }) {
   // Nobody is connected until they reply: someone Goose found has no bridge yet.
   if (kind === "possible") return null;
-  const dx = b.x - a.x, dy = b.y - a.y;
+  const [p, q] = b.x < a.x ? [b, a] : [a, b];
+  const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const rise = Math.abs(deg);
+  // Bridges that fall to the right use the mirrored painting.
+  const mirror = deg > 0.5 && rise < 89.5;
+  const v = BRIDGES.reduce((best, c) => (Math.abs(c.rise - rise) < Math.abs(best.rise - rise) ? c : best));
+  const S = mirror ? [v.w - v.p1[0], v.p1[1]] : v.p0;
+  const E = mirror ? [v.w - v.p0[0], v.p0[1]] : v.p1;
+  const vDeg = (Math.atan2(E[1] - S[1], E[0] - S[0]) * 180) / Math.PI;
   const h = kind === "mutual" ? 34 : 46;
-  // Posts at the ends and evenly between them, on both rope rails, in the bridge's own frame.
-  const postW = h * 0.26, postH = postW * 2.72;
-  const count = Math.max(2, Math.round(len / 110)) + 1;
-  const rad = (deg * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
-  const posts: Array<[number, number]> = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < count; i++) {
-      const lx = len * (0.1 + (0.8 * i) / (count - 1)), ly = side * h * 0.44;
-      // un-rotate into the frame the posts are drawn in (rotated back to upright)
-      posts.push([lx * cos - ly * sin, lx * sin + ly * cos]);
-    }
-  }
-  // far rail first, so the near rail's posts overlap it
-  posts.sort((p, q) => p[1] - q[1]);
+  const sl = len / Math.hypot(E[0] - S[0], E[1] - S[1]);
+  // keep the painted width close to the bridge's scale so the posts don't stretch
+  const sw = Math.min(sl * 1.25, Math.max(sl * 0.8, (h * 1.7) / v.thick));
+  const place = `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)}) scale(${sl.toFixed(4)} ${sw.toFixed(4)}) rotate(${(-vDeg).toFixed(2)}) translate(${-S[0]} ${-S[1]})${mirror ? ` matrix(-1 0 0 1 ${v.w} 0)` : ""}`;
   return (
-    <g transform={`translate(${a.x.toFixed(1)} ${a.y.toFixed(1)}) rotate(${deg.toFixed(2)})`} className={reduced ? "" : "is-reveal"}>
-      <rect x="4" y={h * 0.2} width={len - 8} height={h * 0.5} rx={h * 0.25} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
-      {active && <rect x="0" y={-h * 0.6} width={len} height={h * 1.2} rx={h * 0.5} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
-      <image href={bridgeImg.src} x="0" y={-h / 2} width={len} height={h} preserveAspectRatio="none" opacity={kind === "mutual" ? 0.85 : 1} />
-      {/* posts stand upright whatever the bridge's angle, so they are drawn un-rotated at each rail point */}
-      <g transform={`rotate(${(-deg).toFixed(2)})`}>
-        {posts.map(([px, py], i) => (
-          <image key={i} href={postImg.src} x={px - postW / 2} y={py - postH * 0.9} width={postW} height={postH} />
-        ))}
+    <g className={reduced ? "" : "is-reveal"}>
+      <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)})`}>
+        <rect x="4" y={h * 0.1} width={len - 8} height={h * 0.6} rx={h * 0.3} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
+        {active && <rect x="0" y={-h * 0.6} width={len} height={h * 1.2} rx={h * 0.5} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
       </g>
+      <image href={v.img.src} width={v.img.width} height={v.img.height} transform={place} opacity={kind === "mutual" ? 0.85 : 1} />
     </g>
   );
 }

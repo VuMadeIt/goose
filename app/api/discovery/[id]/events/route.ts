@@ -13,10 +13,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const actor = devActor(req);
   if (!actor) return new Response("unauthorized", { status: 401 });
   const { id } = await params;
-  const rt = runtimeForRun(actor, id);
+  const rt = await runtimeForRun(actor, id);
   if (!rt) return new Response("not found", { status: 404 });
 
   const after = Number(req.headers.get("last-event-id") ?? new URL(req.url).searchParams.get("after") ?? 0) || 0;
+  // A run this process doesn't hold (restart, another instance) is replayed from the store.
+  const stored = rt.service.isLive(id) ? null : await rt.service.storedEvents(actor, id, after);
   const encoder = new TextEncoder();
   let unsubscribe = () => {};
   let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -38,6 +40,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         controller.enqueue(encoder.encode(`id: ${e.seq}\nevent: discovery\ndata: ${JSON.stringify(e)}\n\n`));
         if (TERMINAL.has(e.type)) close();
       };
+      if (stored) {
+        stored.forEach(send);
+        close();
+        return;
+      }
       // subscribe() replays history after `after` synchronously, then follows live; seq de-dupes.
       unsubscribe = rt.events.subscribe(actor, { runId: id, afterSeq: after }, send);
       if (closed) unsubscribe();

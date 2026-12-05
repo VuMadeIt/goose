@@ -1,13 +1,20 @@
+import { createClient } from "@supabase/supabase-js";
 import type { Actor, Id } from "@/shared/contracts";
 import { FIXTURE_NOW } from "@/shared/fixtures/graph";
+import { providerFromEnv } from "@/server/providers";
+import type { CacheStore } from "@/server/providers/cache";
 import { FixtureProvider } from "@/server/providers/fixture";
 import { EXTENDED_FIXTURE_NETWORK } from "@/server/providers/fixture-network";
+import { SupabaseCacheStore } from "@/server/providers/supabase-cache";
+import type { SocialProvider } from "@/server/providers/types";
 import { createSwarmFallback } from "@/server/discovery/swarm/fallback";
 import { modelConfigFromEnv } from "@/server/discovery/swarm/model";
 import { MemoryEventLog } from "./events";
 import { fixtureDiscoveryGraph } from "./fixture-graph";
 import type { DiscoveryGraph } from "./graph";
+import { SupabaseRunStore, type DiscoveryRunStore } from "./run-store";
 import { GooseDiscoveryService } from "./service";
+import { supabaseDiscoveryGraph } from "./supabase-graph";
 
 export interface DiscoveryRuntime {
   service: GooseDiscoveryService;
@@ -20,8 +27,34 @@ export type DiscoveryWorld = (typeof DISCOVERY_WORLDS)[number];
 
 const g = globalThis as unknown as { __gooseDiscovery?: Map<DiscoveryWorld, DiscoveryRuntime> };
 
-function build(world: DiscoveryWorld): { graph: DiscoveryGraph; provider: FixtureProvider } {
-  if (world === "shared") return { graph: fixtureDiscoveryGraph(), provider: new FixtureProvider() };
+interface Backing {
+  graph: DiscoveryGraph;
+  provider: SocialProvider | null;
+  store?: DiscoveryRunStore;
+  cacheStore?: CacheStore;
+}
+
+/**
+ * Goose tables, opt-in with `GOOSE_DISCOVERY_BACKEND=supabase` plus the service-role env. Research
+ * then uses live HikerAPI when `HIKERAPI_ACCESS_KEY` is set and is otherwise reported unavailable;
+ * it never mixes the fixture network into real data. Outside production `is_fixture` rows are read
+ * too, so `pnpm db:seed:fixtures` works.
+ */
+function supabaseBacking(): Backing | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (process.env.GOOSE_DISCOVERY_BACKEND !== "supabase" || !url || !key) return null;
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  return {
+    graph: supabaseDiscoveryGraph(db, { includeFixtures: process.env.NODE_ENV !== "production" }),
+    provider: providerFromEnv(),
+    store: new SupabaseRunStore(db),
+    cacheStore: new SupabaseCacheStore(db),
+  };
+}
+
+function build(world: DiscoveryWorld): Backing {
+  if (world === "shared") return supabaseBacking() ?? { graph: fixtureDiscoveryGraph(), provider: new FixtureProvider() };
   const graph = fixtureDiscoveryGraph({
     identities: { demo_sender: "ig_sender" },
     edges: [],
@@ -31,27 +64,30 @@ function build(world: DiscoveryWorld): { graph: DiscoveryGraph; provider: Fixtur
 }
 
 /**
- * Process-wide discovery runtime. Until J1's profile/friendship repos and W2's tables land it
- * runs on the labeled shared fixture graph; swap the graph here at integration.
+ * Process-wide discovery runtime per world. "shared" runs on the labeled fixture graph with
+ * in-memory runs, or on the Goose tables when the Supabase backing is configured.
  */
 export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): DiscoveryRuntime {
   g.__gooseDiscovery ??= new Map();
   const hit = g.__gooseDiscovery.get(world);
   if (hit) return hit;
   const events = new MemoryEventLog();
-  const { graph, provider } = build(world);
-  // Fixture graphs always use the labeled fixture provider, never live HikerAPI.
-  const fallback = createSwarmFallback({ graph, provider, model: modelConfigFromEnv() });
-  const rt = { service: new GooseDiscoveryService({ graph, events, fallback }), events };
+  const { graph, provider, store, cacheStore } = build(world);
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv() });
+  const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store }), events };
   g.__gooseDiscovery.set(world, rt);
   return rt;
 }
 
 export const parseWorld = (req: Request): DiscoveryWorld => (new URL(req.url).searchParams.get("world") === "extended" ? "extended" : "shared");
 
-/** The runtime that owns this run, if the actor is its sender. */
-export function runtimeForRun(actor: Actor, runId: Id): DiscoveryRuntime | null {
-  return DISCOVERY_WORLDS.map((w) => getDiscoveryRuntime(w)).find((rt) => rt.service.isAuthorized(actor, runId)) ?? null;
+/** The runtime that owns this run, if the actor is its sender (live in this process or stored). */
+export async function runtimeForRun(actor: Actor, runId: Id): Promise<DiscoveryRuntime | null> {
+  for (const w of DISCOVERY_WORLDS) {
+    const rt = getDiscoveryRuntime(w);
+    if (await rt.service.find(actor, runId)) return rt;
+  }
+  return null;
 }
 
 /**

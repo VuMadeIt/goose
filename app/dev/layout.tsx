@@ -11,6 +11,7 @@ export default function DevLayout({ children }: LayoutProps<"/dev">) {
         <Link href="/dev/world">/dev/world (Wajeeh)</Link>
         <Link href="/dev/discovery">/dev/discovery (Lucas)</Link>
         <Link href="/dev/messaging">/dev/messaging (James)</Link>
+        <Link href="/dev/research">/dev/research (CaptAPI trial)</Link>
       </nav>
       <div className="flex-1 p-6">{children}</div>
     </div>

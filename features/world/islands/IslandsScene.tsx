@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/shared/contracts";
 import { AMBIENCE_CSS, Clouds, Flock } from "../Ambience";
 import { NATURE_CSS, NatureDefs } from "../art/nature";
+import seaAnimated from "@/assets/world/sea-anim.webp";
 import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
@@ -161,7 +162,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
-          <image href={seaStill.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
+          <image href={reduced ? seaStill.src : seaAnimated.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
           <g transform="translate(0 -70)">
             <clipPath id="is-skyclip">
               <rect width={VIEW.w} height="290" />

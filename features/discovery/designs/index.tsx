@@ -7,6 +7,7 @@ import isleMe from "@/assets/world/islands/side-me.webp";
 import isle1 from "@/assets/world/islands/friend-1.webp";
 import isle2 from "@/assets/world/islands/friend-2.webp";
 import isle3 from "@/assets/world/islands/friend-4.webp";
+import boardImg from "@/assets/world/islands/board.webp";
 
 const ISLES = [isle1, isle2, isle3];
 
@@ -44,6 +45,7 @@ export function IslandsDesign({ view }: DesignProps) {
         {slots.map((slot) => {
           const i = view.islands.find((x) => x.slot === slot);
           const p = pos[slot]!;
+          if (!i) return null;
           return <path key={slot} d={`M280,262 Q${(280 + p.x) / 2},${(262 + p.y) / 2 + 40} ${p.x},${p.y + 6}`} fill="none" stroke="#fff3dd" strokeOpacity={i ? 0.9 : 0.4} strokeDasharray="1 9" strokeLinecap="round" strokeWidth={3} />;
         })}
         <Isle img={isleMe} x={280} y={268} w={150} />
@@ -52,7 +54,8 @@ export function IslandsDesign({ view }: DesignProps) {
           const p = pos[slot]!;
           const ring = !i ? "#f7f4ec" : i.phase === "failed" ? "#c98a8c" : i.phase === "completed" ? "#718b70" : "#e5a05e";
           const progress = !i ? 0 : i.phase === "completed" || i.phase === "failed" ? 1 : Math.min(0.9, (i.candidatesFound + (i.profilesScanned ? 1 : 0)) / Math.max(4, i.profilesScanned + 1));
-          const label = i?.label ?? "…";
+          if (!i) return null;
+          const label = i.label;
           const lw = Math.max(64, label.length * 6.6 + 22);
           return (
             <g key={slot} opacity={i ? 1 : 0.45}>
@@ -61,8 +64,7 @@ export function IslandsDesign({ view }: DesignProps) {
               <circle cx={p.x + 52} cy={p.y - 58} r="11" fill="#fffaf0" stroke="#d8c09a" strokeWidth="1" />
               <circle cx={p.x + 52} cy={p.y - 58} r="7" fill="none" stroke={ring} strokeWidth={3} strokeLinecap="round" strokeDasharray={`${progress * 44} 44`} transform={`rotate(-90 ${p.x + 52} ${p.y - 58})`} />
               <g transform={`translate(${p.x} ${p.y + 20})`}>
-                <rect x={-lw / 2} y="-9" width={lw} height="20" rx="4" fill="#6e4a33" />
-                <rect x={-lw / 2} y="-11" width={lw} height="20" rx="4" fill="#d3a171" stroke="#7d5438" strokeWidth="1" />
+                <image href={boardImg.src} x={-lw / 2} y="-12" width={lw} height="23" preserveAspectRatio="none" />
                 <text y="3.5" textAnchor="middle" className="font-display text-[12px]" fill="#3f2a1c">{label}</text>
               </g>
               <text x={p.x} y={p.y + 44} textAnchor="middle" className="scene-text fill-white text-[11px] font-medium">{i ? phaseText(i) : ""}</text>

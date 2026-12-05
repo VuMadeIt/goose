@@ -4,6 +4,7 @@ import lakeAnimated from "@/assets/world/lake-anim.webp";
 import lakeStill from "@/assets/world/lake-still.webp";
 import { AMBIENCE_CSS, Clouds } from "@/features/world/Ambience";
 import { Goose } from "@/features/world/Goose";
+import { FarIslands } from "@/features/world/LakeScene";
 
 /**
  * The invite page's sunset lake (W1 art, used by J2's invite and forward pages): the same
@@ -16,6 +17,7 @@ export function LakeScene({ arrived = true, onDock = false }: { arrived?: boolea
     <svg aria-hidden="true" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
       <style>{AMBIENCE_CSS + ".lk-paused * , .lk-paused { animation-play-state: paused !important; }"}</style>
       <image href={still ? lakeStill.src : lakeAnimated.src} width="1600" height="900" preserveAspectRatio="none" />
+      <FarIslands />
       <g className={still ? "lk-paused" : ""}>
         <Clouds />
       </g>

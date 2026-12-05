@@ -34,6 +34,28 @@ const ISLAND_SPOTS = [
   { x: 1340, y: 478, w: 130 },
 ];
 
+/** The far islands, painted like the islands view and softened by distance (also used by the invite lake). */
+export function FarIslands() {
+  return (
+    <>
+      {ISLAND_SPOTS.map((spot, i) => {
+        const img = FAR_ISLANDS[i % FAR_ISLANDS.length]!;
+        const w = spot.w * 1.25;
+        const h = w * (img.height / img.width);
+        const y = spot.y + 8 - h * 0.97;
+        return (
+          <g key={i} style={{ filter: "saturate(.55) brightness(1.05) contrast(.8) hue-rotate(-8deg)" }}>
+            {/* a soft reflection, then the island, then a line of foam where it meets the water */}
+            <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.28" transform={`translate(0 ${2 * (spot.y + 8)}) scale(1 -1)`} style={{ filter: "blur(1.5px)" }} />
+            <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.9" />
+            <ellipse cx={spot.x} cy={spot.y + 8} rx={w * 0.47} ry="2.2" fill="#f6efe6" opacity="0.5" />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const bez = (a: number, c: number, b: number, t: number) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -278,20 +300,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
       </g>
       <g aria-hidden="true">
         {/* the far islands, painted like the islands view and softened by distance */}
-        {ISLAND_SPOTS.map((spot, i) => {
-          const img = FAR_ISLANDS[i % FAR_ISLANDS.length]!;
-          const w = spot.w * 1.25;
-          const h = w * (img.height / img.width);
-          const y = spot.y + 8 - h * 0.97;
-          return (
-            <g key={i} style={{ filter: "saturate(.55) brightness(1.05) contrast(.8) hue-rotate(-8deg)" }}>
-              {/* a soft reflection, then the island, then a line of foam where it meets the water */}
-              <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.28" transform={`translate(0 ${2 * (spot.y + 8)}) scale(1 -1)`} style={{ filter: "blur(1.5px)" }} />
-              <image href={img.src} x={spot.x - w / 2} y={y} width={w} height={h} opacity="0.9" />
-              <ellipse cx={spot.x} cy={spot.y + 8} rx={w * 0.47} ry="2.2" fill="#f6efe6" opacity="0.5" />
-            </g>
-          );
-        })}
+        <FarIslands />
         <rect x="0" y="440" width="1600" height="60" fill="url(#lk-far-haze)" pointerEvents="none" />
         {scene.islands.map((island) => (
           <ResearchIsland key={island.slot} island={island} {...ISLAND_SPOTS[island.slot]} reduced={reduced} />

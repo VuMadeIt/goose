@@ -50,7 +50,17 @@ export async function buildDevBottleRuntime(ctx: DeliveryContext, resolveActor: 
   const fx = await import("@/shared/fixtures");
   // Discovery events go onto the same scoped bus as everything else.
   const bus = { publish: ctx.auth.bus.publish } as unknown as InstanceType<typeof fx.InMemoryEventBus>;
-  const discovery = new fx.FakeDiscoveryService({ bus });
+  const fake = new fx.FakeDiscoveryService({ bus });
+  // Release re-validates the sender's selection against the run it came from: L1/L2's real
+  // discovery (/api/discovery) when it owns the run, else the labeled fixture stand-in.
+  const { runtimeForRun } = await import("@/server/discovery/local/runtime");
+  const discovery: DevDiscovery = {
+    search: (actor, input) => fake.search(actor, input),
+    async getResults(actor, runId) {
+      const real = await runtimeForRun(actor, runId);
+      return real ? real.service.getResults(actor, runId) : fake.getResults(actor, runId);
+    },
+  };
   const repo: BottleRepo = ctx.auth.rpc ? new PgBottleRepo(ctx.auth.rpc) : new MirroredRepo(ctx.devBottles!);
   const bottles = new RealBottleService({
     repo,

@@ -65,7 +65,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 function Workspace({ session }: { session: SessionInfo }) {
   const actor = session.actor as { kind: "profile"; profileId: string };
-  const adapter = useMemo(() => createHttpComposeAdapter({ discovery: session.devMode ? "dev" : "api" }), [session.devMode]);
+  // Real discovery (L1 local search, L2 swarm fallback) in dev and production alike.
+  const adapter = useMemo(() => createHttpComposeAdapter({ discovery: "api" }), []);
   const stream = useMemo(() => createSseEventStream(), []);
   const [panel, setPanel] = useState<PanelId>("home");
   const [sent, setSent] = useState<Bottle[]>([]);

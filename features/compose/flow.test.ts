@@ -86,11 +86,21 @@ describe("composeReducer", () => {
     expect(f.get().goal?.audience.intent).toBe("build_with");
   });
 
+  it("candidates without evidence cannot be selected (release would refuse them)", () => {
+    let s: ComposeState = {
+      ...initialComposeState,
+      phase: "review",
+      result: { runId: "r", status: "completed", source: "hybrid", candidates: [{ candidateRowId: "weak", evidence: [] }] as never, strongMatchCount: 0, fallbackUsed: true, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } },
+    };
+    s = composeReducer(s, { type: "toggle_candidate", id: "weak" });
+    expect(s.selected).toEqual([]);
+  });
+
   it("caps the selection at five and ignores unknown ids", () => {
     const ids = ["a", "b", "c", "d", "e", "f"];
     let s: ComposeState = {
       ...initialComposeState, phase: "review", selected: [],
-      result: { runId: "r", status: "completed", source: "local", candidates: ids.map((id) => ({ candidateRowId: id }) as never), strongMatchCount: 0, fallbackUsed: false, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } },
+      result: { runId: "r", status: "completed", source: "local", candidates: ids.map((id) => ({ candidateRowId: id, evidence: [{}] }) as never), strongMatchCount: 0, fallbackUsed: false, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } },
     };
     for (const id of [...ids, "zzz"]) s = composeReducer(s, { type: "toggle_candidate", id });
     expect(s.selected).toEqual(["a", "b", "c", "d", "e"]);

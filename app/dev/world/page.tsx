@@ -28,7 +28,7 @@ export default function DevWorld() {
   const [scenario, setScenario] = useState<ScenarioName>("sufficient");
   // The islands view reads your friends from the server, so sign in as the demo user first.
   const [ready, setReady] = useState(false);
-  useEffect(() => void ensureDevDemoSession().finally(() => setReady(true)), []);
+  useEffect(() => void ensureDevDemoSession({ force: true }).finally(() => setReady(true)), []);
   if (!ready) return <p className="text-sm text-ui-muted">Waking the goose…</p>;
   return (
     <AudioProvider>

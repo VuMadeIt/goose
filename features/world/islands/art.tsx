@@ -138,7 +138,7 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
 
 function NamePlate({ y, label, kind }: { y: number; label: string; kind: IslandSpot["kind"] }) {
   const short = label.length > 30 ? `${label.slice(0, 29)}…` : label;
-  const text = kind === "me" ? `${short} (you)` : short;
+  const text = kind === "me" ? "You" : short;
   const fs = kind === "me" ? 21 : kind === "found" ? 18 : 19;
   const w = Math.max(86, text.length * fs * 0.5 + 36);
   const fill = kind === "found" ? "#f4eef8" : "#fffaf0";

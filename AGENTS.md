@@ -22,11 +22,11 @@ Before you write code, check out your package's branch (`lane/<id>-…`, listed 
 
 Every first milestone above is merged. The goal now is the two-minute demo in spec §12, run end to end on `/` (not `/dev/*`) with three real sessions: sender, intermediary and recipient. Take your items in order. Start each one on a fresh branch from `main` (`lane/<id>-<topic>`), and list in the PR which items it closes. When you finish one, update this section in the same PR.
 
+**Rehearsal 2026-12-05:** the whole demo ran on `/` (dev identity switcher): release → Jay passes it on → the person he reached replies by invite link with an email code → an in-app person replies → the goose comes home → chat → Connect → accept → the new friend's island appears. #14, #21 and #23 are merged. Fixes from it touched J2 files (James, please pull): Connect hides once you're friends (`ConversationSummary.connected`), the chat shows the goose message it answers, and invite links fall back to the server's own port. J2's draft SQL is now migration `20261205060000_delivery_candidate_check.sql` (not applied).
+
 **Wajeeh (W1/W2)**
-1. Review James's open PRs: #14 (Realtime anon-key test), #21 (clear error for unsaved candidates) and #23 (release copy for that error).
-2. Rehearse the whole demo on `/` in three browsers: search → release → intermediary forwards → recipient replies → goose returns → chat → connect. File what breaks with the owning lane.
-3. Fixture discovery still labels people "Someone into …" on `/dev/world`. Use the demo names instead (`shared/fixtures/fake-discovery.ts`; shared, so Wajeeh merges).
-4. Narrow screens: the lake's sun sits off the right edge, and below 768 px the release card covers the found islands.
+1. Phones: the release card covers most of the screen, so only the tips of the islands show above it. Make the card compact below 768 px (e.g. collapse the match list to one line each).
+2. The invite page (`/invite/…`) still uses the older flat lake art. Match the main lake (clouds, sun, goose) with James.
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.
@@ -34,10 +34,9 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 3. Demo step 6 needs the journey graph (`features/network/JourneyGraph.tsx`), which only shows on `/dev/discovery`. Make it openable for a sent bottle on `/`. Wajeeh wires the panel into the shell.
 
 **James (J1/J2)**
-1. Land #14 and #21 after review.
-2. Demo steps 3–5 on `/`, checked by hand and fixed where broken. The intermediary sees "Can you pass this on?" and copies the invite. The recipient opens `/invite/…`, confirms their email with a code and replies. The sender's chat then shows the replier's name and the message the goose carried.
-3. Demo step 6: Connect in the chat → request → the other side accepts → `friendship.accepted` with its cue. Check the new friend then shows up on the sender's islands.
-4. Demo accounts for the intermediary and recipient sessions, in README "Demo accounts".
+1. A guest who replies by invite shows in the sender's inbox as "Someone your goose reached". The sender already saw their public @handle when releasing. Decide with Wajeeh whether the chat title shows it (AGENTS privacy rule: the sender sees who Goose found for them).
+2. An in-app recipient's lake gives no sign a letter arrived; only the inbox badge does. Envelope reveal (spec §6): their goose should bring it.
+3. Demo accounts for the intermediary and recipient sessions, in README "Demo accounts".
 
 ## How to work
 

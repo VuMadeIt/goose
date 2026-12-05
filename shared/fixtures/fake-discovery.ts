@@ -50,7 +50,8 @@ export class FakeDiscoveryService implements DiscoveryService {
         byId.set(target, {
           candidateRowId: `cand_${target}`,
           ref: { kind: "profile", profileId: target },
-          displayLabel: hits.length ? `Someone into ${hits[0]}` : "Someone in your extended circle",
+          // The sender sees who Goose found for them (AGENTS.md privacy rule): their Goose display name.
+          displayLabel: p.displayName,
           paths: [path],
           evidence: hits.map((h) => ({ sourceType: "profile_interests" as const, sourceRef: `profile:${target}`, excerptOrSummary: `Shared interest: ${h}`, observedAt: FIXTURE_NOW })),
           relevance,
@@ -116,7 +117,7 @@ export class FakeDiscoveryService implements DiscoveryService {
             candidates = [...candidates, {
               candidateRowId: `cand_${ext.externalId}`,
               ref: { kind: "external", platform: ext.platform, externalId: ext.externalId },
-              displayLabel: `Someone into ${hits[0]}`,
+              displayLabel: `@${ext.username}`, // not on Goose: their public handle
               paths: [{ intermediary: { kind: "profile", profileId: via }, edgeKind: "observed_mutual", verified: false }],
               evidence: [{ sourceType: "bio", sourceRef: `external:${ext.externalId}`, excerptOrSummary: `Public bio mentions ${hits[0]}`, observedAt: FIXTURE_NOW }],
               relevance,

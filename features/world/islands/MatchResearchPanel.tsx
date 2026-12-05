@@ -3,7 +3,7 @@
  * "Research this match" on a found island: a deeper look at one shortlisted person, on request.
  * Progress lines are the server's real steps as they run (streamed), never a timed animation.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Step = { id: string; label: string; status: "started" | "done" | "skipped" };
 type Result = {
@@ -44,6 +44,18 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
   const [state, setState] = useState<{ status: "idle" | "loading" | "done" | "error"; result?: Result; message?: string }>({ status: "idle" });
   const [steps, setSteps] = useState<Step[]>([]);
   const [copied, setCopied] = useState(false);
+
+  // A look already done for this person comes back by itself (no new provider or model calls).
+  useEffect(() => {
+    let live = true;
+    fetch("/api/goose/research", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ runId, candidateRowId, peek: true }) })
+      .then((res) => (res.status === 200 ? (res.json() as Promise<Result>) : null))
+      .then((result) => live && result && setState((s) => (s.status === "idle" ? { status: "done", result } : s)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [runId, candidateRowId]);
 
   async function run() {
     setState({ status: "loading" });
@@ -147,7 +159,7 @@ export function MatchResearchPanel({ runId, candidateRowId, goal }: { runId: str
         </p>
         <p className="mt-0.5 text-ui-muted">
           {r.source === "claude" ? "Summarized by Claude." : "Simple summary from the evidence (no model answer)."}
-          {r.cached ? " Saved from earlier, so this was instant." : " Nothing is stored except this summary, for 30 minutes."}
+          {r.cached ? " Saved from earlier, so this was instant." : " Only this summary is kept, for a few hours, so reopening is free."}
         </p>
         {r.steps.length > 0 && (
           <details className="mt-1">

@@ -45,6 +45,9 @@ export interface DiscoveryServiceDeps {
 /** Running searches per sender. Each can spend real provider budget, so the cap is small. */
 export const MAX_RUNNING_PER_SENDER = 2;
 
+/** Finished runs stay in memory this long; after that only the store (if any) has them. */
+export const RETAIN_FINISHED_MS = 60 * 60 * 1000;
+
 export class DiscoveryBusyError extends Error {
   constructor() {
     super("Too many searches are already running; wait for one to finish.");
@@ -63,6 +66,7 @@ interface Run {
   /** Event writes, in publish order. */
   persisted: Promise<void>;
   routeLabels: Record<string, string>;
+  finishedAt: number | null;
 }
 
 const actorId = (a: Actor) => (a.kind === "profile" ? a.profileId : a.guestId);
@@ -76,6 +80,7 @@ export class GooseDiscoveryService implements DiscoveryService {
     if (actor.kind !== "profile") throw new Error("Only signed-in profiles can search");
     const input = DiscoveryGoal.parse(raw);
     const senderId = actorId(actor);
+    this.prune();
     const key = JSON.stringify([input.goal.trim().toLowerCase(), input.audience]);
     let running = 0;
     for (const [id, r] of this.runs) {
@@ -87,7 +92,7 @@ export class GooseDiscoveryService implements DiscoveryService {
     const runId = randomUUID();
     const controller = new AbortController();
     const result: DiscoveryResult = { runId, status: "running", source: "local", candidates: [], strongMatchCount: 0, fallbackUsed: false, limitations: [], usage: { providerRequests: 0, modelCalls: 0, workers: 0, elapsedMs: 0 } };
-    const run: Run = { senderId, key, result, controller, cancelledByUser: false, done: Promise.resolve(), persisted: Promise.resolve(), routeLabels: {} };
+    const run: Run = { senderId, key, result, controller, cancelledByUser: false, done: Promise.resolve(), persisted: Promise.resolve(), routeLabels: {}, finishedAt: null };
     await this.deps.store?.create({ runId, senderId, goal: input.goal, audience: input.audience, deadlineAt: new Date(Date.now() + this.deadlineMs) });
     this.runs.set(runId, run);
     this.emit(run, { type: "discovery.started", payload: { goal: input.goal } });
@@ -95,7 +100,8 @@ export class GooseDiscoveryService implements DiscoveryService {
       .catch(() => {
         run.result = { ...run.result, status: "failed", limitations: [...run.result.limitations, "Discovery failed unexpectedly; nothing was guessed."] };
       })
-      .then(() => run.persisted);
+      .then(() => run.persisted)
+      .then(() => void (run.finishedAt = this.clock()));
     return { runId };
   }
 
@@ -146,6 +152,19 @@ export class GooseDiscoveryService implements DiscoveryService {
     if (!r || r.senderId !== actorId(actor) || r.result.status !== "running") return;
     r.cancelledByUser = true;
     r.controller.abort();
+  }
+
+  private clock() {
+    return (this.deps.now?.() ?? new Date()).getTime();
+  }
+
+  private prune() {
+    const cutoff = this.clock() - RETAIN_FINISHED_MS;
+    for (const [id, r] of this.runs) {
+      if (r.finishedAt === null || r.finishedAt > cutoff) continue;
+      this.runs.delete(id);
+      this.deps.events.forget?.(id);
+    }
   }
 
   private get deadlineMs() {

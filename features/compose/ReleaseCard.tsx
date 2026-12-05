@@ -82,6 +82,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker, research = fa
                     onOpen={() => setOpen((o) => (o === c.candidateRowId ? null : c.candidateRowId))}
                     onToggle={() => dispatch({ type: "toggle_candidate", id: c.candidateRowId })}
                     research={research && result.runId ? { runId: result.runId, goal: state.goal?.goal ?? null } : null}
+                    onUseOpener={releasing ? undefined : (body) => dispatch({ type: "edit_body", body })}
                   />
                 ))}
               </ul>
@@ -135,7 +136,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker, research = fa
 }
 
 /** One person Goose found: name, how they connect, and (tap) why Goose kept them. No scores. */
-function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void; research: { runId: string; goal: string | null } | null }) {
+function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research, onUseOpener }: { c: Candidate; checked: boolean; full: boolean; disabled: boolean; open: boolean; onOpen: () => void; onToggle: () => void; research: { runId: string; goal: string | null } | null; onUseOpener?: (body: string) => void }) {
   const noEvidence = c.evidence.length === 0;
   return (
     <li className={`rounded-2xl border px-3 py-2 transition ${checked ? "border-transparent paper-flat" : "border-[var(--paper-edge)] bg-transparent"} ${full || noEvidence ? "opacity-55" : ""}`}>
@@ -170,7 +171,7 @@ function MatchRow({ c, checked, full, disabled, open, onOpen, onToggle, research
               </li>
             ))}
           </ul>
-          {research && <MatchResearchPanel runId={research.runId} candidateRowId={c.candidateRowId} goal={research.goal} />}
+          {research && <MatchResearchPanel runId={research.runId} candidateRowId={c.candidateRowId} goal={research.goal} onUseOpener={onUseOpener} />}
         </div>
       )}
     </li>

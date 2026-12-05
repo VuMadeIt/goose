@@ -66,10 +66,11 @@ export function routeHelp(r: Result["route"], label: string, demo: boolean): str
   return `Goose asks ${via} to pass your message on. They confirm they know ${label} first.`;
 }
 
-export function MatchResearchPanel({ runId, candidateRowId, goal, reasons = [] }: { runId: string; candidateRowId: string; goal: string | null; reasons?: string[] }) {
+/** `onUseOpener` puts the opener into the draft (only while the message can still be edited); without it the opener is hidden. */
+export function MatchResearchPanel({ runId, candidateRowId, goal, reasons = [], onUseOpener }: { runId: string; candidateRowId: string; goal: string | null; reasons?: string[]; onUseOpener?: (text: string) => void }) {
   const [state, setState] = useState<{ status: "idle" | "loading" | "done" | "error"; result?: Result; message?: string }>({ status: "idle" });
   const [steps, setSteps] = useState<Step[]>([]);
-  const [copied, setCopied] = useState(false);
+  const [used, setUsed] = useState(false);
 
   // A look already done for this person comes back by itself (no new provider or model calls).
   useEffect(() => {
@@ -146,16 +147,21 @@ export function MatchResearchPanel({ runId, candidateRowId, goal, reasons = [] }
   return (
     <div className="text-xs">
       <ReasonList items={r.commonGround.length ? r.commonGround : reasons} />
-      <div className="mt-3 paper-flat rounded-xl p-2.5">
-        <p className="text-sm leading-snug">{r.opener}</p>
-        <button
-          type="button"
-          onClick={() => navigator.clipboard?.writeText(r.opener).then(() => setCopied(true), () => {})}
-          className="mt-1.5 paper-btn paper-btn-cream px-2.5 py-0.5 text-[11px]"
-        >
-          {copied ? "Copied" : "Copy opener"}
-        </button>
-      </div>
+      {onUseOpener && (
+        <div className="mt-3 paper-flat rounded-xl p-2.5">
+          <p className="text-sm leading-snug">{r.opener}</p>
+          <button
+            type="button"
+            onClick={() => {
+              onUseOpener(r.opener);
+              setUsed(true);
+            }}
+            className="mt-1.5 paper-btn paper-btn-teal px-2.5 py-0.5 text-[11px]"
+          >
+            {used ? "In your message" : "Use as my message"}
+          </button>
+        </div>
+      )}
       <details className="mt-2 text-ui-muted">
         <summary className="cursor-pointer select-none py-0.5 hover:text-ui-ink">How Goose found them</summary>
         <div className="mt-1 space-y-1.5 leading-snug">

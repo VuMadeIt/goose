@@ -36,6 +36,8 @@ type Props = {
   onOpenFriends?: () => void;
   /** A card sits on the right (wide screens): fit the islands into the space left of it. */
   rightPanel?: boolean;
+  /** While the message can still be edited: put a researched opener into it. */
+  onUseOpener?: (text: string) => void;
 };
 
 const VIEW = { w: 1600, h: 900 };
@@ -43,7 +45,7 @@ const VIEW = { w: 1600, h: 900 };
 /** How long the keep/sink animation plays after a search's results land, before the swarm clears. */
 const SWARM_LINGER_MS = 3200;
 
-export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends, rightPanel = false }: Props) {
+export function IslandsScene({ found, foundRunId = null, goal = null, research, researchRunId = null, reduced, refreshKey = 0, onOpenFriends, rightPanel = false, onUseOpener }: Props) {
   const [data, setData] = useState<IslandsData | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -212,7 +214,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </div>
 
       {/* accessible list + details for the selected island */}
-      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onClose={() => setSelected(null)} />
+      <IslandCard spot={sel} byKey={byKey} match={sel ? found.find((c) => `c:${c.candidateRowId}` === sel.key) ?? null : null} runId={foundRunId} goal={goal} onUseOpener={onUseOpener} onClose={() => setSelected(null)} />
       {data && data.friends.length === 0 && !sel && !islands.some((i) => i.kind === "mutual") && (
         <div className="pointer-events-auto absolute left-1/2 top-20 w-[min(26rem,90%)] -translate-x-1/2 paper rounded-2xl px-4 py-3 text-center text-sm text-ui-ink">
           <p className="font-display text-lg">Your island is a little lonely.</p>
@@ -264,7 +266,7 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
-function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onClose: () => void }) {
+function IslandCard({ spot, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
@@ -288,7 +290,7 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
       {found ? (
         <>
           {runId ? (
-            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} />
+            <MatchResearchPanel key={spot.key} runId={runId} candidateRowId={spot.key.replace(/^c:/, "")} goal={goal} reasons={reasons} onUseOpener={onUseOpener} />
           ) : (
             <ReasonList items={reasons} />
           )}

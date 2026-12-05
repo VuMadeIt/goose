@@ -10,6 +10,8 @@ import { Composer, ReleaseCard, useComposeFlow, type ComposeAdapter } from "@/fe
 import { SoundToggle, useAudio } from "@/lib/audio/react";
 import { MODE_TEXT } from "./choreography";
 import { IslandsScene } from "./islands/IslandsScene";
+import islandsIcon from "@/assets/world/icons/islands.webp";
+import lakeIcon from "@/assets/world/icons/lake.webp";
 import { LakeScene } from "./LakeScene";
 import { ReplyReveal, type RevealData } from "./ReplyReveal";
 import { useSceneController } from "./useSceneController";
@@ -96,6 +98,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
     return () => clearTimeout(t);
   }, [phase, composeDispatch]);
 
+  const useOpener = useCallback((body: string) => composeDispatch({ type: "edit_body", body }), [composeDispatch]);
   const onRippleDone = useCallback((bottleId: string) => dispatch({ type: "ripple.done", bottleId }), [dispatch]);
   const delivering = scene.mode === "delivering";
   // Taps are decoration: a sound if sound is on, nothing else.
@@ -116,7 +119,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
           </motion.div>
         ) : (
           <motion.div key="islands" className="absolute inset-0" {...zoom("islands", reduced)}>
-            <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} rightPanel={phase === "review" || phase === "releasing"} />
+            <IslandsScene found={found.candidates} foundRunId={found.runId} goal={found.goal} research={scene.islands} researchRunId={scene.runId} reduced={reduced} onOpenFriends={onOpenFriends} rightPanel={phase === "review" || phase === "releasing"} onUseOpener={phase === "review" ? useOpener : undefined} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -241,11 +244,11 @@ function PeekButton({ onClick, label, icon }: { onClick: () => void; label: stri
       onClick={onClick}
       className="scene-ctl pointer-events-auto px-3 font-medium transition hover:bg-[#fffaf1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-water"
     >
-      {icon === "islands" ? (
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><ellipse cx="5" cy="10" rx="4" ry="2" fill="currentColor" opacity=".8" /><ellipse cx="12" cy="7" rx="3" ry="1.6" fill="currentColor" opacity=".55" /><path d="M8.5 9.5 L 10 8" stroke="currentColor" strokeWidth="1.2" /></svg>
-      ) : (
-        <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden><path d="M1 10q2-2 4 0t4 0 4 0 2 0M1 13q2-2 4 0t4 0 4 0 2 0" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>
-      )}
+      <span
+        aria-hidden
+        className="h-6 w-7 shrink-0 bg-contain bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${(icon === "islands" ? islandsIcon : lakeIcon).src})` }}
+      />
       {label}
     </button>
   );

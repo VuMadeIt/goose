@@ -1,4 +1,4 @@
--- DRAFT for Wajeeh (J2 → migration). Not applied. Proposed name: <ts>_delivery_candidate_check.sql
+-- From server/delivery/candidate-rows.draft.sql (J2). Not applied anywhere.
 -- Lets DeliveryService.createDeliveries refuse a release whose selected candidates discovery never
 -- saved, before it writes anything (deliveries.candidate_row_id references discovery_candidates).
 -- Server-only, like the other goose_* RPCs.

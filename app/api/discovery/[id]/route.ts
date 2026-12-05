@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { devActor, getDiscoveryRuntime } from "@/server/discovery/local/runtime";
+import { devActor, runtimeForRun } from "@/server/discovery/local/runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +8,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const actor = devActor(req);
   if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
-  const { service } = getDiscoveryRuntime();
-  if (!service.isAuthorized(actor, id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const rt = runtimeForRun(actor, id);
+  if (!rt) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const { service } = rt;
   return NextResponse.json({ ...(await service.getResults(actor, id)), routeLabels: service.routeLabels(actor, id) });
 }

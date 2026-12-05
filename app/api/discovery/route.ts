@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DiscoveryGoal } from "@/shared/contracts";
-import { devActor, getDiscoveryRuntime } from "@/server/discovery/local/runtime";
+import { devActor, getDiscoveryRuntime, parseWorld } from "@/server/discovery/local/runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,6 @@ export async function POST(req: Request) {
   if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const parsed = DiscoveryGoal.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_goal", issues: parsed.error.issues }, { status: 400 });
-  const { runId } = await getDiscoveryRuntime().service.search(actor, parsed.data);
+  const { runId } = await getDiscoveryRuntime(parseWorld(req)).service.search(actor, parsed.data);
   return NextResponse.json({ runId }, { status: 202 });
 }

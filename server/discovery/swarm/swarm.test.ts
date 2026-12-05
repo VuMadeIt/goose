@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GooseEvent, type DiscoveryResult } from "@/shared/contracts";
+import { GooseEvent, type Actor, type DiscoveryGoal, type DiscoveryResult } from "@/shared/contracts";
 import { FIXTURE_ACTORS, FIXTURE_NOW, InMemoryEventBus, SCENARIOS } from "@/shared/fixtures";
 import { fixtureDiscoveryGraph } from "@/server/discovery/local/fixture-graph";
 import { GooseDiscoveryService } from "@/server/discovery/local/service";
@@ -11,9 +11,9 @@ import { createSwarmFallback } from "./fallback";
 import type { ModelClient, ModelRequest, ModelResponse } from "./model";
 
 const now = new Date(FIXTURE_NOW);
-const goal = {
+const goal: DiscoveryGoal = {
   goal: "find people who make weird games or hardware",
-  audience: { description: "someone who enjoys building weird things, games or side projects", tags: ["indie games", "game design", "weird projects"], intent: "meet" as const, directFriendsOnly: false },
+  audience: { description: "someone who enjoys building weird things, games or side projects", tags: ["indie games", "game design", "weird projects"], intent: "meet", directFriendsOnly: false },
 };
 
 interface Setup {
@@ -40,7 +40,7 @@ function setup(o: Setup = {}) {
   const model = o.model ? { client: o.model, orchestratorModel: "test-orch", workerModel: "test-worker" } : null;
   const fallback = createSwarmFallback({ graph, provider, model, limits: o.limits, cacheStore: o.store ?? new MemoryCacheStore(), now: () => now });
   const svc = new GooseDiscoveryService({ graph, events: bus, fallback, now: () => now, deadlineMs: o.limits?.deadlineMs });
-  const run = async (input = goal, actor = FIXTURE_ACTORS.sender) => {
+  const run = async (input = goal, actor: Actor = FIXTURE_ACTORS.sender) => {
     const { runId } = await svc.search(actor, input);
     const result = (await svc.wait(runId))!;
     return { runId, result, events: bus.all() };

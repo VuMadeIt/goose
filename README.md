@@ -41,3 +41,10 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 - Only fixture adapters exist so far; real services land lane by lane.
 - RLS is deny-by-default with only self-profile policies; per-table policies are pending (J1).
 - No live HikerAPI or Claude calls yet.
+
+## Discovery (Lucas: L1/L2)
+
+- `GooseDiscoveryService` (`server/discovery/local/service.ts`) implements the shared `DiscoveryService`. It searches the Goose graph first (accepted friendships plus fresh cached Instagram mutuals, at most two edges). With ≥3 strong matches it returns them with zero provider calls and zero workers; otherwise it keeps local matches and calls the research fallback for the shortfall only.
+- Providers (`server/providers/`): HikerAPI adapter (`HIKERAPI_ACCESS_KEY`), a labeled fixture provider, a 24h cache and an atomic budget ledger capped by `DISCOVERY_LIMITS`. `toContractProvider()` exposes either one as the shared `ProviderService`.
+- API: `POST /api/discovery`, `GET /api/discovery/[id]`, `POST /api/discovery/[id]/cancel`. Until J1's auth helper lands, these use a dev-only actor (`?as=` or `x-goose-dev-user`, default `demo_sender`) and return 401 in production.
+- Known limits: run state, events and the cache are in memory until W2's tables exist. The graph comes from `shared/fixtures` until J1's repos land. No live HikerAPI run has been made yet.

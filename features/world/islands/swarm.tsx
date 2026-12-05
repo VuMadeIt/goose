@@ -8,7 +8,8 @@
  * - when it finishes, islets for the people it kept glow, the rest sink. Nothing about the
  *   sunk ones is shown or kept: they're anonymous shapes standing for a real count.
  *
- * The counts tag says exactly what the worker reported ("Looked at 23 · kept 2").
+ * The tag above each friend stays human ("Exploring James H's island…", "Found 2 here"): no tool
+ * calls, profile counts or API numbers.
  */
 import { keptIndexes, scoutSpots } from "./layout";
 
@@ -18,6 +19,8 @@ export type SwarmAnchor = {
   y: number;
   r: number;
   status: "lit" | "done" | "failed";
+  /** The go-between's name, as the worker reported it. */
+  label: string;
   scanned: number;
   kept: number;
   /** Where the bridge to this go-between starts (your island's rim). */
@@ -43,14 +46,7 @@ function AnchorSwarm({ a, reduced }: { a: SwarmAnchor; reduced: boolean }) {
   const fanCenter = fan.length
     ? { x: fan.reduce((s, p) => s + p.x, 0) / fan.length, y: fan.reduce((s, p) => s + p.y, 0) / fan.length }
     : { x: a.x, y: a.y - a.r };
-  const tag =
-    a.status === "failed"
-      ? "Couldn't look here"
-      : finished
-        ? `Looked at ${a.scanned} · kept ${a.kept}`
-        : a.scanned
-          ? `Looking… ${a.scanned} so far`
-          : "Looking…";
+  const tag = swarmTag(a);
 
   return (
     <g>
@@ -83,6 +79,13 @@ function AnchorSwarm({ a, reduced }: { a: SwarmAnchor; reduced: boolean }) {
       </g>
     </g>
   );
+}
+
+/** What a goose exploring a friend's island is up to, in plain words. */
+export function swarmTag(a: Pick<SwarmAnchor, "status" | "label" | "kept">): string {
+  if (a.status === "failed") return "Couldn't get in here";
+  if (a.status === "lit") return a.label.startsWith("@") ? `Exploring ${a.label}'s friends…` : `Exploring ${a.label}'s island…`;
+  return a.kept > 0 ? `Found ${a.kept} here` : "No one here this time";
 }
 
 function ellipsePath(cx: number, cy: number, rx: number, ry: number) {

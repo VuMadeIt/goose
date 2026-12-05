@@ -15,10 +15,10 @@ type Props = {
 };
 
 const PLACEHOLDER: Partial<Record<ComposePhase, string>> = {
-  idle: "Who would you like to meet? e.g. friends who love bowling",
+  idle: "Find me a short-form content creator…",
   clarifying: "Or answer in your own words…",
   thinking: "Goose is thinking…",
-  searching: "Goose is looking around the lake…",
+  searching: "Goose is asking around your friends' islands…",
 };
 
 /** Bottom-center composer with a compact translucent transcript (spec §3). */
@@ -40,10 +40,11 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
     setText("");
   }
 
-  const recent = transcript.slice(-4);
+  // While Goose is out searching, only its latest line stays up so the islands can be seen.
+  const recent = transcript.slice(phase === "searching" ? -1 : -4);
 
   return (
-    <div className="pointer-events-auto mx-auto flex w-full max-w-xl flex-col gap-2">
+    <div className="pointer-events-auto mx-auto flex w-full max-w-2xl flex-col gap-2">
       {recent.length > 0 && !hidden && (
         <ol ref={listRef} aria-label="Conversation with Goose" aria-live="polite" className="flex max-h-48 flex-col gap-1.5 overflow-y-auto px-1">
           {recent.map((l, i) => (
@@ -93,7 +94,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
             e.preventDefault();
             submit(text);
           }}
-          className="flex items-center gap-2 rounded-full border border-white/60 bg-white/80 py-1.5 pl-4 pr-1.5 shadow-md backdrop-blur-md"
+          className="flex items-center gap-2 rounded-full border border-white/80 bg-[#fffaf2]/90 py-2 pl-6 pr-2 shadow-[0_14px_40px_-10px_rgba(60,40,70,0.45)] ring-1 ring-black/5 backdrop-blur-md"
         >
           <label htmlFor="goose-composer" className="sr-only">
             Message to Goose
@@ -108,7 +109,7 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
             maxLength={2000}
             autoComplete="off"
             placeholder={PLACEHOLDER[phase] ?? PLACEHOLDER.idle}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-ui-ink placeholder:text-ui-muted focus:outline-none disabled:opacity-70"
+            className="min-w-0 flex-1 bg-transparent py-1.5 text-[17px] text-ui-ink placeholder:text-ui-muted focus:outline-none disabled:opacity-70"
           />
           {voice.supported && (
             <button
@@ -137,9 +138,17 @@ export function Composer({ phase, transcript, options, error, onSay, onListening
           <button
             type="submit"
             disabled={busy || !text.trim()}
-            className="rounded-full bg-deep-water px-4 py-1.5 text-sm font-medium text-white transition hover:bg-deep-water/90 disabled:opacity-40"
+            aria-label={busy ? "Goose is busy" : "Tell Goose"}
+            title="Tell Goose"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#2f7f8c] to-deep-water text-white shadow-md transition hover:brightness-110 disabled:opacity-40"
           >
-            {busy ? "…" : "Tell Goose"}
+            {busy ? (
+              <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
+            ) : (
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+              </svg>
+            )}
           </button>
         </form>
       )}

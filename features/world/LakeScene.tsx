@@ -7,6 +7,7 @@
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
+import { Cloud, NATURE_CSS, NatureDefs, Sun, Tree as NatureTree } from "./art/nature";
 import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
@@ -275,16 +276,23 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
           <stop offset="1" stopColor="var(--moss-accent)" />
         </linearGradient>
       </defs>
-      <style>{SCENE_CSS + AMBIENCE_CSS}</style>
+      <NatureDefs />
+      <style>{SCENE_CSS + AMBIENCE_CSS + NATURE_CSS}</style>
 
       <g aria-hidden="true">
         {/* sky, sun, clouds */}
         <rect width="1600" height="500" fill="url(#lk-sky)" />
-        <circle cx="1080" cy="440" r="320" fill="url(#lk-bloom)" />
-        <circle cx="1080" cy="452" r="54" fill="#fff4e4" opacity="0.92" />
-        <g className="lk-drift" opacity="0.55">
-          <ellipse cx="380" cy="190" rx="170" ry="22" fill="#f3d9d6" />
-          <ellipse cx="1320" cy="250" rx="140" ry="16" fill="#f3d4cc" />
+        <g transform="translate(1080 452)">
+          <Sun r={54} reduced={reduced} />
+        </g>
+        {/* far-off clouds, faded for depth */}
+        <g className="lk-drift" opacity="0.45">
+          <g transform="translate(420 236)">
+            <Cloud w={130} seed={0.83} />
+          </g>
+          <g transform="translate(1330 300)">
+            <Cloud w={100} seed={0.41} />
+          </g>
         </g>
       </g>
       {/* drifting clouds and the occasional flock: tappable, decorative */}
@@ -420,11 +428,8 @@ function facingFor(mode: SceneState["mode"]): 1 | -1 {
 
 function Tree({ x, y, s }: { x: number; y: number; s: number }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <rect x="-4" y="-26" width="8" height="28" rx="3" fill="#8f6a52" />
-      <circle cx="0" cy="-48" r="28" fill="var(--moss-accent)" />
-      <circle cx="-10" cy="-56" r="16" fill="var(--sage-grass)" opacity="0.7" />
-      <path d="M 14 -70 A 28 28 0 0 1 26 -44" stroke="var(--sunset-apricot)" strokeWidth="3" fill="none" opacity="0.6" />
+    <g transform={`translate(${x} ${y})`}>
+      <NatureTree s={s * 0.95} seed={(x * 0.0137) % 1} fruit={x % 2 === 0} />
     </g>
   );
 }

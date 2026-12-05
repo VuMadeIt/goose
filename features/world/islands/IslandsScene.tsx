@@ -2,7 +2,7 @@
 /**
  * Friend islands (W1): you, your friends as islands joined by wooden bridges, and the people your
  * latest search found as misty islands on a rope line behind the friend they're reached through.
- * Drag to look around, scroll or pinch-zoom with the buttons, tap an island to see what they share.
+ * Zoom with the buttons, drag to look around when the islands don't all fit, tap an island to see what they share.
  *
  * Data: /api/goose/islands (you + accepted friends, shared interests only) and the sender's own
  * DiscoveryResult. Research glow follows real `discovery.*` events via the scene state.
@@ -18,7 +18,7 @@ import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
-import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
+import { bounds, CENTER, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
 type IslandsData = { me: Person; friends: Person[] };
@@ -53,6 +53,12 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
   const [cam, setCam] = useState({ x: 0, y: 0, z: 1 });
   const [hidden, setHidden] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  // What the camera may show: the islands' bounds and the strip of water they fit in. Drag-to-pan is
+  // only on when the islands don't fit, and never lifts an island above the horizon.
+  const frame = useRef<{ b: ReturnType<typeof bounds>; left: number; right: number; top: number; bottom: number } | null>(null);
+  const [pannable, setPannable] = useState(false);
+  const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const dragged = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -104,6 +110,14 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         })
       : [];
 
+  // Keeps the islands inside the water strip: centred when they fit, otherwise pannable edge to edge.
+  function clampCam(c: { x: number; y: number; z: number }) {
+    const f = frame.current;
+    if (!f) return c;
+    const axis = (pos: number, lo: number, hi: number, min: number, max: number) =>
+      (max - min) * c.z <= hi - lo ? (lo + hi) / 2 - ((min + max) / 2) * c.z : Math.min(lo - min * c.z, Math.max(hi - max * c.z, pos));
+    return { z: c.z, x: axis(c.x, f.left, f.right, f.b.minX, f.b.maxX), y: axis(c.y, f.top, f.bottom, f.b.minY, f.b.maxY) };
+  }
   // Fit the camera whenever the set of islands changes.
   // Room is kept for a full fan of scout islets around each go-between, so the camera doesn't jump as they appear.
   const anchorFit = anchors.map((a) => `${a.slot}@${Math.round(a.x)},${Math.round(a.y)}`).join("|");
@@ -125,10 +139,14 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 190;
     const room = panel ? vw * 0.5 : vw - 70;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
-    const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.45, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));
-    const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+    // Always fit the height, so no island ever sits above the horizon; too wide at a readable size pans sideways.
+    const z = Math.min(1.45, (bottom - top) / (b.maxY - b.minY + 70), Math.max(sheet ? 0.25 : 0.42, room / (b.maxX - b.minX)));
     const midY = (top + bottom) / 2;
-    const t = setTimeout(() => setCam({ x: midX - cx * z, y: midY - cy * z, z }), 0);
+    frame.current = { b, left: midX - room / 2, right: midX + room / 2, top, bottom };
+    const t = setTimeout(() => {
+      setPannable((b.maxX - b.minX) * z > room + 1 || (b.maxY - b.minY) * z > bottom - top + 1);
+      setCam(clampCam({ x: midX - CENTER.x * z, y: midY - CENTER.y * z, z }));
+    }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
@@ -140,8 +158,29 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     setCam((c) => {
       const z = Math.max(0.45, Math.min(1.6, c.z * k));
       const cx = VIEW.w / 2, cy = 525; // zoom around the middle of the view
-      return { z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z };
+      const f = frame.current;
+      if (f) setPannable((f.b.maxX - f.b.minX) * z > f.right - f.left + 1 || (f.b.maxY - f.b.minY) * z > f.bottom - f.top + 1);
+      return clampCam({ z, x: cx - ((cx - c.x) * z) / c.z, y: cy - ((cy - c.y) * z) / c.z });
     });
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    dragged.current = false;
+    if (pannable) drag.current = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
+  };
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const d = drag.current, el = svgRef.current;
+    if (!d || !el) return;
+    const mx = e.clientX - d.x, my = e.clientY - d.y;
+    if (!dragged.current && Math.hypot(mx, my) < 5) return;
+    if (!dragged.current) el.setPointerCapture(e.pointerId);
+    dragged.current = true;
+    // svg units per screen px (the scene is cropped to fill)
+    const k = 1 / Math.max(el.clientWidth / VIEW.w, el.clientHeight / VIEW.h);
+    setCam((c) => clampCam({ ...c, x: d.cx + mx * k, y: d.cy + my * k }));
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
 
   const sel = selected ? byKey.get(selected) ?? null : null;
   const ordered = [...islands].sort((a, b) => a.y - b.y);
@@ -152,7 +191,11 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         ref={svgRef}
         viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
         preserveAspectRatio="xMidYMid slice"
-        className={`absolute inset-0 size-full select-none ${hidden || reduced ? "is-paused lk-paused" : ""}`}
+        className={`absolute inset-0 size-full touch-none select-none ${pannable ? "cursor-grab active:cursor-grabbing" : ""} ${hidden || reduced ? "is-paused lk-paused" : ""}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         role="img"
         aria-label={`Your islands: you${data ? ` and ${data.friends.length} ${data.friends.length === 1 ? "friend" : "friends"}` : ""}${found.length ? `, plus ${found.length} ${found.length === 1 ? "person" : "people"} Goose found` : ""}.`}
       >
@@ -181,7 +224,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             {bridges.map((b) => {
               const A = byKey.get(b.from), B = byKey.get(b.to);
               if (!A || !B) return null;
-              return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} reduced={reduced} active={selected === b.to || selected === b.from} />;
+              return <BridgeArt key={b.key} a={edge(A, B)} b={edge(B, A)} kind={b.kind} width={Math.min(A.r, B.r) * (b.kind === "mutual" ? 0.42 : 0.5)} reduced={reduced} active={selected === b.to || selected === b.from} />;
             })}
           </g>
           {ordered.map((s) => (
@@ -190,6 +233,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
               className="cursor-pointer"
               onClick={() => {
+                if (dragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));
               }}
               aria-hidden="true"

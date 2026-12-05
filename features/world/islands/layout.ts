@@ -51,7 +51,7 @@ export function seedOf(s: string): number {
 // Islands sit on a taller ellipse than the island tops are squashed, so back-row islands clear the
 // tall painted cliffs of the ones in front.
 const RING_SQUASH = 0.72;
-const ring = (a: number, R: number) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * RING_SQUASH });
+const ring = (a: number, R: number, squash = RING_SQUASH) => ({ x: CENTER.x + Math.cos(a) * R, y: CENTER.y + Math.sin(a) * R * squash });
 
 /** Interests a found person showed evidence for: tags from "Shared interest: x" style evidence. */
 export function foundInterests(c: Candidate): string[] {
@@ -67,7 +67,10 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
   const bridges: Bridge[] = [];
 
   const n = friends.length;
-  const R1 = Math.max(540, 104 * n);
+  // A full ring (more than five friends) is flattened so it stays wide and low on the water.
+  const full = n > 5;
+  const R1 = full ? Math.max(700, 85 * n) : Math.max(540, 104 * n);
+  const squash = full ? 0.38 : RING_SQUASH;
   // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
   // more than that and they ring you all the way round.
   const angleOf = new Map<string, number>();
@@ -76,7 +79,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
     angleOf.set(f.id, a);
     const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 112 : 142, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    islands.push({ key, kind: "friend", ...ring(a, R1, squash), r: n > 6 ? 112 : 142, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
@@ -97,7 +100,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     }
     const key = `c:${c.candidateRowId}`;
     islands.push({
-      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120), r: 96, label: c.displayLabel, interests: foundInterests(c),
+      key, kind: "found", ...ring(a, viaId ? R2 : R1 + 120, squash), r: 96, label: c.displayLabel, interests: foundInterests(c),
       seed: seedOf(c.candidateRowId), strong: c.isStrong && c.evidence.length > 0, via: viaId ? `p:${viaId}` : undefined,
       explanation: c.explanation, forwarded: c.deliveryChannel === "forwarded",
     });

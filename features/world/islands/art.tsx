@@ -256,13 +256,18 @@ const BRIDGES = [
   { img: bridge90, w: 351, p0: [174.9, 623.0], p1: [174.5, 16.6], thick: 288.0 },
 ].map((v) => ({ ...v, rise: (-Math.atan2(v.p1[1] - v.p0[1], v.p1[0] - v.p0[0]) * 180) / Math.PI }));
 
-/** A painted bridge (built friendship) or a lighter one (someone you know elsewhere, e.g. an Instagram mutual). */
-export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; reduced: boolean; active: boolean }) {
+/**
+ * A painted bridge (built friendship) or a lighter one (someone you know elsewhere, e.g. an Instagram
+ * mutual). `width` is the painted width across the deck; long bridges repeat the painting end to end
+ * instead of stretching it, so the posts keep their shape.
+ */
+export function BridgeArt({ a, b, kind, width, reduced, active }: { a: { x: number; y: number }; b: { x: number; y: number }; kind: "built" | "possible" | "mutual"; width: number; reduced: boolean; active: boolean }) {
   // Nobody is connected until they reply: someone Goose found has no bridge yet.
   if (kind === "possible") return null;
   const [p, q] = b.x < a.x ? [b, a] : [a, b];
   const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
   const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
   const rise = Math.abs(deg);
   // Bridges that fall to the right use the mirrored painting.
@@ -271,18 +276,25 @@ export function BridgeArt({ a, b, kind, reduced, active }: { a: { x: number; y: 
   const S = mirror ? [v.w - v.p1[0], v.p1[1]] : v.p0;
   const E = mirror ? [v.w - v.p0[0], v.p0[1]] : v.p1;
   const vDeg = (Math.atan2(E[1] - S[1], E[0] - S[0]) * 180) / Math.PI;
-  const h = kind === "mutual" ? 34 : 46;
-  const sl = len / Math.hypot(E[0] - S[0], E[1] - S[1]);
-  // keep the painted width close to the bridge's scale so the posts don't stretch
-  const sw = Math.min(sl * 1.25, Math.max(sl * 0.8, (h * 1.7) / v.thick));
-  const place = `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)}) scale(${sl.toFixed(4)} ${sw.toFixed(4)}) rotate(${(-vDeg).toFixed(2)}) translate(${-S[0]} ${-S[1]})${mirror ? ` matrix(-1 0 0 1 ${v.w} 0)` : ""}`;
+  const s = width / v.thick;
+  const Lv = Math.hypot(E[0] - S[0], E[1] - S[1]);
+  // neighbouring copies overlap a little so their end posts meet
+  const OVER = 0.94;
+  const n = Math.max(1, Math.round(len / (Lv * s * OVER)));
+  const step = len / n;
+  const sl = step / (Lv * OVER);
+  // copies further up the screen first, so nearer ones overlap them
+  const tiles = Array.from({ length: n }, (_, i) => i).sort((i, j) => (i - j) * uy);
+  const tail = `rotate(${deg.toFixed(2)}) scale(${sl.toFixed(4)} ${s.toFixed(4)}) rotate(${(-vDeg).toFixed(2)}) translate(${-S[0]} ${-S[1]})${mirror ? ` matrix(-1 0 0 1 ${v.w} 0)` : ""}`;
   return (
-    <g className={reduced ? "" : "is-reveal"}>
+    <g className={reduced ? "" : "is-reveal"} opacity={kind === "mutual" ? 0.85 : 1}>
       <g transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(2)})`}>
-        <rect x="4" y={h * 0.1} width={len - 8} height={h * 0.6} rx={h * 0.3} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
-        {active && <rect x="0" y={-h * 0.6} width={len} height={h * 1.2} rx={h * 0.5} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
+        <rect x="4" y={width * 0.05} width={len - 8} height={width * 0.4} rx={width * 0.2} fill="#2f5f6a" opacity="0.28" style={{ filter: "blur(4px)" }} />
+        {active && <rect x="0" y={-width * 0.4} width={len} height={width * 0.8} rx={width * 0.35} fill="#ffe2b0" opacity="0.45" style={{ filter: "blur(7px)" }} />}
       </g>
-      <image href={v.img.src} width={v.img.width} height={v.img.height} transform={place} opacity={kind === "mutual" ? 0.85 : 1} />
+      {tiles.map((i) => (
+        <image key={i} href={v.img.src} width={v.img.width} height={v.img.height} transform={`translate(${(p.x + ux * i * step).toFixed(1)} ${(p.y + uy * i * step).toFixed(1)}) ${tail}`} />
+      ))}
     </g>
   );
 }

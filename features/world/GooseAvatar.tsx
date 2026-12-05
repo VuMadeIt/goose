@@ -4,9 +4,10 @@ import { useId } from "react";
  * The goose portrait standing in for a person (W1): the head, neck and shoulder of the lake goose,
  * in the same gouache shading (cream to lavender, feather row, orange bill). The goose is always the
  * same; each name gets its own stable background colour so people are easy to tell apart without initials.
+ * Light blue (#a9c1d9) is kept for Goose itself (the favicon), so no person gets it.
  * Drawn in the goose rig's own coordinates, so it stays in step with the rig.
  */
-const BACKS = ["#a9c1d9", "#f2b99a", "#dda7a9", "#b6aecf", "#78a9ad", "#a3b99a", "#e8c97e", "#e5a05e", "#527c8d", "#c98a8c"];
+const BACKS = ["#f2b99a", "#dda7a9", "#b6aecf", "#78a9ad", "#a3b99a", "#e8c97e", "#e5a05e", "#527c8d", "#c98a8c"];
 
 function hash(s: string) {
   let h = 2166136261;

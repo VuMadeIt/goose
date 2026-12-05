@@ -40,7 +40,7 @@ export function ReleaseCard({ state, dispatch, onRelease, blocker, research = fa
   return (
     <section
       aria-label="Your message is ready"
-      className="pointer-events-auto mx-auto flex max-h-[60dvh] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] md:max-h-none border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
+      className="pointer-events-auto mx-auto flex max-h-[60dvh] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem] md:max-h-[calc(100dvh-5rem)] border border-white/80 bg-gradient-to-b from-[#fffaf2]/95 to-[#fdf0e4]/95 text-ui-ink shadow-[0_18px_50px_-12px_rgba(60,40,70,0.45)] backdrop-blur-md"
     >
       {/* On phones the card is capped so the islands stay in view; the details scroll, the button doesn't. */}
       <div className="min-h-0 overflow-y-auto px-5 pt-4">

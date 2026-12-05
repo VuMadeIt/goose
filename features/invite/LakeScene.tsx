@@ -1,12 +1,15 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
+import { Cloud, NATURE_CSS, NatureDefs, Sun, Tree } from "@/features/world/art/nature";
+import { Goose } from "@/features/world/Goose";
 
 /**
- * Placeholder sunset lake for the invite page, built from the spec §4 palette.
- * Decorative only (aria-hidden). Wajeeh's shared scene and goose rig replace it.
+ * The invite page's sunset lake (W1 art, used by J2's invite and forward pages): the same clouds,
+ * sun, trees and goose as the main lake, with the goose swimming in carrying the letter.
+ * Decorative only (aria-hidden); the page works the same with motion reduced.
  */
 export function LakeScene({ arrived = true }: { arrived?: boolean }) {
-  const still = useReducedMotion();
+  const still = !!useReducedMotion();
   return (
     <svg aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
       <defs>
@@ -16,45 +19,87 @@ export function LakeScene({ arrived = true }: { arrived?: boolean }) {
           <stop offset="1" stopColor="#F2B99A" />
         </linearGradient>
         <linearGradient id="inv-water" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#78A9AD" />
+          <stop offset="0" stopColor="#8db3b3" />
+          <stop offset="0.4" stopColor="#78A9AD" />
           <stop offset="1" stopColor="#527C8D" />
         </linearGradient>
-        <radialGradient id="inv-sun" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#F6F0E3" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#F6F0E3" stopOpacity="0" />
-        </radialGradient>
+        <linearGradient id="inv-shore" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#a9c99a" />
+          <stop offset="1" stopColor="#7fa88a" />
+        </linearGradient>
       </defs>
+      <NatureDefs />
+      <style>{NATURE_CSS + INVITE_CSS}</style>
+
+      {/* sky, sun, clouds */}
       <rect width="1200" height="470" fill="url(#inv-sky)" />
-      <circle cx="820" cy="455" r="120" fill="url(#inv-sun)" />
-      <rect y="460" width="1200" height="340" fill="url(#inv-water)" />
-      <ellipse cx="220" cy="466" rx="200" ry="22" fill="#A3B99A" opacity="0.55" />
-      <ellipse cx="1040" cy="464" rx="150" ry="16" fill="#A3B99A" opacity="0.45" />
-      <ellipse cx="560" cy="468" rx="90" ry="9" fill="#B6AECF" opacity="0.6" />
-      <rect x="790" y="470" width="60" height="260" fill="#F6F0E3" opacity="0.14" />
-      {/* dock */}
-      <g fill="#8a6f5a" opacity="0.85">
-        <rect x="80" y="610" width="260" height="14" rx="3" />
-        <rect x="100" y="620" width="10" height="60" />
-        <rect x="300" y="620" width="10" height="60" />
+      <g transform="translate(820 452)">
+        <Sun r={50} reduced={still} />
       </g>
-      <g transform="translate(260 40)">
-      <motion.g
-        initial={still ? false : { x: 420, opacity: 0 }}
-        animate={arrived ? { x: 0, opacity: 1, y: still ? 0 : [0, -5, 0] } : undefined}
-        transition={still ? { duration: 0 } : { x: { duration: 3.2, ease: "easeOut" }, opacity: { duration: 1.2 }, y: { duration: 4, repeat: Infinity, ease: "easeInOut", delay: 3.2 } }}
-      >
-        <ellipse cx="560" cy="668" rx="86" ry="10" fill="#34464A" opacity="0.15" />
-        <path d="M486 645 Q486 600 556 600 Q626 600 630 643 Q594 670 520 666 Z" fill="#F6F0E3" />
-        <path d="M600 615 Q610 545 588 522 Q578 508 592 500 Q614 496 618 518 Q624 562 620 616 Z" fill="#F6F0E3" />
-        <path d="M614 508 L644 515 L614 523 Z" fill="#E5A05E" />
-        <circle cx="603" cy="510" r="3" fill="#34464A" />
-        <g transform="rotate(-10 660 538)">
-          <rect x="636" y="526" width="46" height="30" rx="3" fill="#F6F0E3" stroke="#DDA7A9" strokeWidth="2" />
-          <path d="M636 528 L659 544 L682 528" fill="none" stroke="#DDA7A9" strokeWidth="2" />
+      <g className={still ? "" : "inv-drift"}>
+        <g transform="translate(240 150) scale(0.9)">
+          <Cloud w={240} seed={0.21} />
         </g>
-        <path d="M430 660 q40 -8 80 0 M400 676 q60 -10 120 0" stroke="#F6F0E3" strokeWidth="2" fill="none" opacity="0.5" />
-      </motion.g>
+        <g transform="translate(980 110) scale(0.7)">
+          <Cloud w={220} seed={0.64} />
+        </g>
+        <g transform="translate(600 290)" opacity="0.5">
+          <Cloud w={110} seed={0.83} />
+        </g>
       </g>
+
+      {/* far haze islands */}
+      <path d="M 0 468 Q 110 440 240 462 Q 320 450 420 468 Z" fill="#b9a9c3" opacity="0.55" />
+      <path d="M 980 470 Q 1080 446 1200 458 L 1200 472 Z" fill="#b9a9c3" opacity="0.5" />
+
+      {/* water */}
+      <rect y="466" width="1200" height="334" fill="url(#inv-water)" />
+      <rect y="464" width="1200" height="4" fill="#fff1e2" opacity="0.55" />
+      <g className={still ? "" : "inv-shimmer"}>
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <rect key={i} x={820 - (64 - i * 5) + ((i * 37) % 23) - 11} y={478 + i * 22} width={(128 - i * 10) * (0.7 + ((i * 13) % 5) / 10)} height="3" rx="1.5" fill="#fff0dc" opacity={0.6 - i * 0.06} />
+        ))}
+      </g>
+
+      {/* shore with trees, left */}
+      <path d="M 0 600 Q 140 572 270 590 Q 340 600 370 626 Q 280 656 140 662 Q 60 666 0 664 Z" fill="#efe1c8" />
+      <path d="M 0 588 Q 130 556 260 574 Q 320 584 344 604 Q 250 616 130 620 Q 50 624 0 622 Z" fill="url(#inv-shore)" />
+      <g transform="translate(70 590)">
+        <Tree s={0.95} seed={0.2} fruit reduced={still} />
+      </g>
+      <g transform="translate(170 584)">
+        <Tree s={0.75} seed={0.6} kind="sage" reduced={still} delay={1} />
+      </g>
+
+      {/* dock */}
+      <g>
+        <rect x="250" y="626" width="270" height="14" rx="3" fill="#b88a68" />
+        <path d="M 250 640 L 520 640" stroke="#8a6650" strokeWidth="4" />
+        {[290, 380, 480].map((x) => (
+          <rect key={x} x={x} y="640" width="11" height="54" fill="#8a6650" />
+        ))}
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <path key={i} d={`M ${262 + i * 45} 627 L ${262 + i * 45} 639`} stroke="#9c7558" strokeWidth="1.5" />
+        ))}
+      </g>
+
+      {/* the goose swims in with the letter */}
+      <motion.g
+        initial={still ? false : { x: 1340, opacity: 0 }}
+        animate={arrived ? { x: 820, opacity: 1 } : undefined}
+        transition={still ? { duration: 0 } : { x: { duration: 3.2, ease: "easeOut" }, opacity: { duration: 1.2 } }}
+      >
+        <g transform="translate(0 690) scale(-1 1)">
+          <Goose mode="returning" standing={false} carrying moving={!still} reduced={still} />
+        </g>
+      </motion.g>
     </svg>
   );
 }
+
+const INVITE_CSS = `
+.inv-drift { animation: inv-drift 18s ease-in-out infinite alternate; }
+.inv-shimmer { animation: inv-shimmer 4s ease-in-out infinite alternate; }
+@keyframes inv-drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes inv-shimmer { from { opacity: .65; } to { opacity: 1; } }
+`;

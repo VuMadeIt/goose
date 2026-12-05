@@ -25,8 +25,8 @@ Every first milestone above is merged. The goal now is the two-minute demo in sp
 **Rehearsal 2026-12-05:** the whole demo ran on `/` (dev identity switcher): release → Jay passes it on → the person he reached replies by invite link with an email code → an in-app person replies → the goose comes home → chat → Connect → accept → the new friend's island appears. #14, #21 and #23 are merged. Fixes from it touched J2 files (James, please pull): Connect hides once you're friends (`ConversationSummary.connected`), the chat shows the goose message it answers, and invite links fall back to the server's own port. J2's draft SQL is now migration `20261205060000_delivery_candidate_check.sql` (not applied).
 
 **Wajeeh (W1/W2)**
-1. Phones: the release card covers most of the screen, so only the tips of the islands show above it. Make the card compact below 768 px (e.g. collapse the match list to one line each).
-2. The invite page (`/invite/…`) still uses the older flat lake art. Match the main lake (clouds, sun, goose) with James.
+1. Decide with James whether a guest replier's chat shows the @handle the sender already saw (James item 1).
+2. Rehearse once more with Lucas and James in three real browsers before demo day, and agree who narrates and who drives each session (spec §12).
 
 **Lucas (L1/L2)**
 1. Fix the flaky `server/discovery/swarm/swarm.test.ts` › "returns partial results at the deadline". It sometimes ends `completed` instead of `partial`.

@@ -30,7 +30,7 @@ describe("migrations", () => {
       `select tablename, rowsecurity from pg_tables where schemaname = 'public' order by tablename`,
     );
     expect(rows.map((r) => r.tablename)).toEqual([
-      "blocks", "bottles", "candidate_evidence", "candidate_paths", "connection_invites", "conversations",
+      "blocks", "bottles", "candidate_evidence", "candidate_paths", "connection_invites", "conversation_reads", "conversations",
       "deliveries", "discovery_candidates", "discovery_runs", "external_profiles", "forward_requests",
       "friendships", "goose_identities", "guest_sessions", "journey_events", "messages", "profiles",
       "provider_cache", "provider_requests", "reports", "research_events", "share_links", "social_edges",

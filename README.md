@@ -32,6 +32,38 @@ pnpm db:seed:fixtures
 | `/dev/discovery` | Lucas | Discovery scenarios: sufficient, partial, empty, provider failure |
 | `/dev/messaging` | James | Forward request → invite link → guest reply → conversation |
 
+## Auth and sessions (J1)
+
+- **Profiles** sign in with Supabase Auth; `POST /api/profiles` creates the profile for the signed-in user.
+- **Guests** (invite recipients) verify an email with a 6-digit code (`/api/auth/guest/start`, `/verify`) and get a signed httpOnly cookie. Only an HMAC of the email is stored. Without Supabase env vars the code is returned in the response (dev only).
+- **Dev identities:** in development, `POST /api/auth/dev-login {"profileId":"demo_sender"}` acts as a fixture profile. Ignored in production.
+- Route handlers use `requireActor()` / `requireProfile()` from `@/server/auth`.
+- `GOOSE_SESSION_SECRET` (32+ chars) is required in production.
+- RLS: the proposed per-table policies are in `supabase/migrations/20261205050000_rls_policies.sql` (tested in `rls-draft.test.ts`), waiting for Wajeeh to turn into a migration.
+
+## Delivery, forwarding and messaging (J2)
+
+- `DeliveryService` (`server/delivery/service.ts`) implements the shared contract. Release calls `createDeliveries`: in-app delivery for opted-in profiles, otherwise one forward request per intermediary.
+- **Forwarding:** the intermediary sees it in their inbox (or at `/forward/<token>` if they aren't on Goose yet; the sender gets that link from `POST /api/forward/link`). They confirm who they know and get one single-use link per person at `/invite/<token>`, with copyable invite text. Goose never sends anything.
+- **Invite page** `/invite/<token>`: read without an account; replying needs email verification (guest session). The reply opens a private conversation.
+- **Inbox and chat:** `/api/conversations`, `/api/deliveries`, live events over SSE at `/api/deliveries/events`, with a polling fallback.
+- W2 hooks: bottles are read through `BottleReader`, and withdraw/expiry should call `delivery.revokeForBottle(bottleId)`.
+- **Try it:** `pnpm dev`, open `/dev/messaging`, act as Sender → *Release fixture bottle* → act as Friend B → *Pass it on* → open the invite link in a private window → verify (the dev code is shown) → reply → act as Sender.
+
+## Storage: Postgres or in-memory (J1/J2)
+
+- With `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, auth, profiles, friendships, guest sessions, delivery and messaging use Postgres. Every read and write goes through server-only SQL functions (the same pattern as W2's bottle repo). Without them, dev uses in-memory storage seeded with the fixture graph. Production refuses to start without Postgres.
+- `GOOSE_STORAGE=memory` forces in-memory storage in dev (for example to use `/dev/messaging`'s fixture release while Supabase vars are set). Ignored, and refused, in production.
+- The SQL functions are **drafts pending a migration** (Wajeeh): `supabase/migrations/20261205030000_auth_profile_repo_rpc.sql` and `supabase/migrations/20261205040000_delivery_store_rpc.sql`. Until they are applied, Postgres mode fails on the first call. Tests apply them to in-process Postgres after the migrations: `pnpm test` covers both storage modes.
+
+## Live events across instances (J1/J2)
+
+- Browsers use the SSE stream at `/api/deliveries/events` (authorized by the session, filtered by scope on the server). They never connect to Realtime.
+- With Postgres storage, each server instance relays its events to the others over **Supabase Realtime Broadcast**: one REST call per event, one message per person in scope. Each instance joins the channels of the people it's currently streaming to.
+- Channels are **private**, and with no RLS policies on `realtime.messages`, only the service role can join. Topic names are an HMAC (`GOOSE_SESSION_SECRET`) of the person's id. In the Supabase dashboard, turn off Realtime's "Allow public access" so only private channels exist.
+- `GOOSE_REALTIME=off` disables the relay (single instance). Without Postgres storage the bus is process-local, as before.
+- Live check (needs a Supabase stack): `GOOSE_REALTIME_LIVE=1 pnpm vitest run server/auth/realtime.live.test.ts`.
+
 ## Demo accounts
 
 All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never contacted. See `shared/fixtures/graph.ts`.
@@ -54,7 +86,10 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 ## Known limitations
 
 - Only fixture adapters exist so far; real services land lane by lane.
-- RLS is deny-by-default with only self-profile policies; per-table policies are pending (J1).
+- RLS is deny-by-default with only self-profile policies; per-table policies are drafted in `supabase/migrations/20261205050000_rls_policies.sql` (J1), not yet a migration.
+- The Postgres repositories need the J1/J2 RPC drafts applied as a migration first (see "Storage" above).
+- Live events are relayed between instances by Supabase Realtime but aren't stored: an event published while no instance streams to that person is only picked up by the client's refetch (on reconnect and every 30 s). Durable replay would need `journey_events`.
+- Forwarded deliveries reference `discovery_candidates` rows, so discovery must persist its candidates before release.
 - No live HikerAPI or Claude calls yet.
 
 ## Discovery (Lucas: L1/L2)

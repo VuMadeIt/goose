@@ -15,12 +15,33 @@ const CLOUDS: Array<[number, number, number, number, number]> = [
   [0, 260, 0.55, 95, 0.7],
 ];
 
+/** Soft, bleeding edges + paper grain so the drifting clouds sit in the watercolor sky plate. */
+function WatercolorCloudFilter() {
+  return (
+    <defs>
+      <filter id="cloud-watercolor" x="-20%" y="-30%" width="140%" height="160%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="11" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="26" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feGaussianBlur in="wob" stdDeviation="3.2" result="soft" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.62  0 0 0 0 0.5  0 0 0 0 0.6  0 0 0 0.22 0" result="grainTint" />
+        <feComposite in="grainTint" in2="soft" operator="in" result="grainIn" />
+        <feMerge>
+          <feMergeNode in="soft" />
+          <feMergeNode in="grainIn" />
+        </feMerge>
+      </filter>
+    </defs>
+  );
+}
+
 export function Clouds({ onPoke }: { onPoke?: () => void }) {
   return (
-    <g>
+    <g filter="url(#cloud-watercolor)" opacity="0.78">
+      <WatercolorCloudFilter />
       {CLOUDS.map(([, y, s, secs, offset], i) => (
         <g key={i} className="lk-cloud" style={{ animationDuration: `${secs}s`, animationDelay: `${-secs * offset}s` }}>
-          <g transform={`translate(0 ${y}) scale(${s})`} onClick={onPoke} className="lk-poke">
+          <g transform={`translate(0 ${y}) scale(${s * 1.45} ${s * 0.72})`} onClick={onPoke} className="lk-poke">
             <g className="lk-puff">
               <Cloud w={240} seed={0.17 + i * 0.23} />
             </g>
@@ -51,12 +72,12 @@ export function Flock({ onPoke }: { onPoke?: () => void }) {
             <path
               className="lk-flap"
               style={{ animationDelay: `${-d}s` }}
-              d="M -11 0 Q -5 -6 0 0 Q 5 -6 11 0"
-              stroke="#5e5a74"
-              strokeWidth="2.4"
-              fill="none"
-              strokeLinecap="round"
-              opacity="0.75"
+              d="M -12 1 Q -7 -5 -1 0 L 0 1.5 L 1 0 Q 7 -5 12 1 Q 6 -2 0 3 Q -6 -2 -12 1 Z"
+              fill="#6f6684"
+              stroke="#6f6684"
+              strokeWidth="0.8"
+              strokeLinejoin="round"
+              opacity="0.7"
             />
           </g>
         ))}
@@ -68,7 +89,7 @@ export function Flock({ onPoke }: { onPoke?: () => void }) {
 export const AMBIENCE_CSS = `
 .lk-cloud { animation-name: lk-cloud; animation-timing-function: linear; animation-iteration-count: infinite; }
 .lk-flock { animation: lk-flock 42s linear infinite; animation-delay: -30s; }
-.lk-flap { animation: lk-flap .55s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.lk-flap { animation: lk-flap .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
 .lk-poke { cursor: pointer; }
 .lk-puff { transition: transform .5s cubic-bezier(.3,1.6,.5,1); transform-box: fill-box; transform-origin: center; }
 .lk-poke:hover .lk-puff { transform: scale(1.06); }
@@ -81,7 +102,7 @@ export const AMBIENCE_CSS = `
   40% { transform: translate(1780px, 120px) scale(.7); }
   100% { transform: translate(1780px, 120px) scale(.7); }
 }
-@keyframes lk-flap { from { transform: scaleY(1); } to { transform: scaleY(-.5); } }
+@keyframes lk-flap { from { transform: scaleY(1); } to { transform: scaleY(.35) translateY(2px); } }
 @keyframes lk-tap { 0% { transform: scale(.2); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes lk-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-22px); } 70% { transform: translateY(2px); } }
 @keyframes lk-bubble { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: translateY(0); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }

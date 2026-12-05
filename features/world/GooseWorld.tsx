@@ -109,7 +109,7 @@ export function GooseWorld({ stream, actor, adapter, onOpenConversation, onRelea
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6 }}
-            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_2px_18px_rgba(90,60,90,0.45),0_1px_2px_rgba(90,60,90,0.35)]"
+            className="pointer-events-none absolute inset-x-0 top-[13%] px-6 text-center font-display text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04] text-white [text-shadow:0_1px_2px_rgba(52,40,64,0.6),0_3px_10px_rgba(70,45,80,0.45),0_6px_32px_rgba(70,45,80,0.5)]"
           >
             Good people are closer
             <br />

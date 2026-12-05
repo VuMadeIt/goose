@@ -10,7 +10,7 @@ import type { GooseMode } from "./sceneMachine";
 type Props = { mode: GooseMode; standing: boolean; carrying: boolean; moving: boolean; reduced: boolean };
 
 const CREAM = "var(--goose-cream)";
-const SHADE = "#e6ddd5";
+const SHADE = "#e4dae0";
 const BILL = "var(--goose-bill)";
 const INK = "var(--ui-ink)";
 const RIM = "var(--sunset-apricot)";
@@ -31,9 +31,11 @@ export function Goose({ mode, standing, carrying, moving, reduced }: Props) {
 
   return (
     <motion.g
+      filter="url(#goose-watercolor)"
       animate={celebrate ? { y: [0, -18, 0, -8, 0] } : standing ? { y: 0 } : { y: reduced ? 0 : [0, -2.5, 0] }}
       transition={celebrate ? { duration: 1.1 } : standing ? { duration: 0.3 } : loop(2.6)}
     >
+      <WatercolorFilter />
       {/* contact shadow / water ring */}
       {standing ? (
         <ellipse cx="4" cy="2" rx="52" ry="8" fill={SHADOW} opacity="0.45" />
@@ -103,5 +105,28 @@ export function Goose({ mode, standing, carrying, moving, reduced }: Props) {
         </motion.g>
       </g>
     </motion.g>
+  );
+}
+
+/** Paints the vector rig like the watercolor lake: wobbly edges, paper grain, pigment pooling at the rim. */
+function WatercolorFilter() {
+  return (
+    <defs>
+      <filter id="goose-watercolor" x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="5" xChannelSelector="R" yChannelSelector="G" result="wob" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.45  0 0 0 0.32 0" result="grainTint" />
+        <feComposite in="grainTint" in2="wob" operator="in" result="grainIn" />
+        <feMorphology in="wob" operator="erode" radius="1.8" result="inner" />
+        <feComposite in="wob" in2="inner" operator="out" result="edge" />
+        <feColorMatrix in="edge" type="matrix" values="0.72 0 0 0 0  0 0.68 0 0 0  0 0 0.82 0 0  0 0 0 0.55 0" result="edgeDark" />
+        <feMerge>
+          <feMergeNode in="wob" />
+          <feMergeNode in="grainIn" />
+          <feMergeNode in="edgeDark" />
+        </feMerge>
+      </filter>
+    </defs>
   );
 }

@@ -55,7 +55,7 @@ function puffsFor(w: number, seed: number): Puff[] {
  */
 export function Cloud({ w = 260, seed = 0.3, tint = "sunset" }: { w?: number; seed?: number; tint?: "sunset" | "day" }) {
   const puffs = puffsFor(w, seed);
-  const c = tint === "sunset" ? { shade: "#e8c6d2", body: "#fbeae6", top: "#fffaf4" } : { shade: "#d5e2ee", body: "#eef4f9", top: "#ffffff" };
+  const c = tint === "sunset" ? { shade: "#dcaeb8", body: "#f9d3b8", top: "#fff0de" } : { shade: "#d5e2ee", body: "#eef4f9", top: "#ffffff" };
   const lift = w * 0.03;
   const silhouette = (dy: number, k: number) => (
     <>

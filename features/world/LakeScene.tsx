@@ -262,7 +262,7 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         <image href={reduced ? lakeStill.src : lakeAnimated.src} width="1600" height="900" preserveAspectRatio="none" />
       </g>
       {/* drifting clouds and the occasional flock: tappable, decorative */}
-      <g aria-hidden="true" opacity="0.6">
+      <g aria-hidden="true">
         <Clouds onPoke={() => onPoke?.("cloud")} />
         <Flock onPoke={() => onPoke?.("flock")} />
       </g>

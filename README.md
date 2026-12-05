@@ -50,6 +50,12 @@ pnpm db:seed:fixtures
 - W2 hooks: bottles are read through `BottleReader`, and withdraw/expiry should call `delivery.revokeForBottle(bottleId)`.
 - **Try it:** `pnpm dev`, open `/dev/messaging`, act as Sender → *Release fixture bottle* → act as Friend B → *Pass it on* → open the invite link in a private window → verify (the dev code is shown) → reply → act as Sender.
 
+## Storage: Postgres or in-memory (J1/J2)
+
+- With `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set, auth, profiles, friendships, guest sessions, delivery and messaging use Postgres. Every read and write goes through server-only SQL functions (the same pattern as W2's bottle repo). Without them, dev uses in-memory storage seeded with the fixture graph. Production refuses to start without Postgres.
+- `GOOSE_STORAGE=memory` forces in-memory storage in dev (for example to use `/dev/messaging`'s fixture release while Supabase vars are set). Ignored, and refused, in production.
+- The SQL functions are **drafts pending a migration** (Wajeeh): `server/auth/repo-rpc.draft.sql` and `server/delivery/store-rpc.draft.sql`. Until they are applied, Postgres mode fails on the first call. Tests apply them to in-process Postgres after the migrations: `pnpm test` covers both storage modes.
+
 ## Demo accounts
 
 All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never contacted. See `shared/fixtures/graph.ts`.
@@ -73,6 +79,7 @@ All fixture people are synthetic (`demo_*`, `is_fixture = true`) and are never c
 
 - Only fixture adapters exist so far; real services land lane by lane.
 - RLS is deny-by-default with only self-profile policies; per-table policies are drafted in `server/auth/rls-policies.draft.sql` (J1), not yet a migration.
-- Delivery and messaging storage is in-memory too (`InMemoryDeliveryStore`); the Supabase adapter maps onto the existing tables. Live events are process-local (one server instance).
-- Auth, profile and friendship repositories are in-memory (dev seeds the fixture graph). Supabase adapters are the next J1 milestone; production refuses to start on in-memory storage.
+- The Postgres repositories need the J1/J2 RPC drafts applied as a migration first (see "Storage" above).
+- Live events are process-local. With several server instances an open stream can miss an event; the inbox also refetches every 30 s and polls if the stream drops. A shared channel (Supabase Realtime or `journey_events`) is the follow-up.
+- Forwarded deliveries reference `discovery_candidates` rows, so discovery must persist its candidates before release.
 - No live HikerAPI or Claude calls yet.

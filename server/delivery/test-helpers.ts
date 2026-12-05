@@ -19,7 +19,7 @@ export function harness() {
       discoveryRunId: null, createdAt: clock.now.toISOString(), releasedAt: clock.now.toISOString(),
       expiresAt: new Date(clock.now.getTime() + 24 * 3600_000).toISOString(), withdrawnAt: null, status: "active", ...over,
     };
-    ctx.bottles.put(b);
+    ctx.devBottles!.put(b);
     return b;
   }
 

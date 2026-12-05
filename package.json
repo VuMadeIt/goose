@@ -15,7 +15,8 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:seed:fixtures": "tsx --env-file-if-exists=.env.local scripts/seed-fixtures.ts"
+    "db:seed:fixtures": "tsx --env-file-if-exists=.env.local scripts/seed-fixtures.ts",
+    "db:seed:hosted-demo": "tsx --env-file=.env.hosted scripts/seed-hosted-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

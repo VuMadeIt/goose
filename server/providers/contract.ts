@@ -1,9 +1,15 @@
 import type { ExternalProfile, ProviderPage, ProviderService } from "@/shared/contracts";
 import { ProviderError, type ProviderProfile, type SocialProvider } from "./types";
 
-const toExternal = (p: ProviderProfile): ExternalProfile => ({
-  id: `${p.platform}:${p.externalId}`,
-  platform: p.platform,
+const toExternal = (p: ProviderProfile): ExternalProfile => {
+  // The shared contract (frozen) only knows Instagram; other CaptAPI platforms need it widened first.
+  if (p.platform !== "instagram") throw new ProviderError("unavailable", `The shared provider contract does not cover ${p.platform} yet`);
+  return toExternalInstagram(p, p.platform);
+};
+
+const toExternalInstagram = (p: ProviderProfile, platform: "instagram"): ExternalProfile => ({
+  id: `${platform}:${p.externalId}`,
+  platform,
   externalId: p.externalId,
   username: p.username,
   publicBio: p.bio,

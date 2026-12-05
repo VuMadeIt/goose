@@ -34,8 +34,8 @@ export type MatchResearchResult = MatchResearch & {
   sources: ResearchSource[];
   limitations: string[];
   source: "claude" | "fallback";
-  /** Where the public data came from: live HikerAPI, the labeled demo network, or none. */
-  provider: "hikerapi" | "fixture" | "export" | null;
+  /** Where the public data came from: live HikerAPI or CaptAPI, the labeled demo network, or none. */
+  provider: "hikerapi" | "captapi" | "fixture" | "export" | null;
   /** Why Goose put them on the shortlist (the match explanation and its evidence excerpts). */
   why: { explanation: string; evidence: Array<{ sourceType: string; excerpt: string }> };
   /** How the friend on this route helps reach them. */

@@ -48,6 +48,7 @@ export function createSwarmFallback(deps: SwarmFallbackDeps): DiscoveryFallback 
       modelCalls: metered?.calls ?? 0,
       workers: out.workersLaunched,
       partial: out.partial,
+      routeLabels: out.routeLabels,
     };
   };
 }

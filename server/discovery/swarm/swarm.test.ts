@@ -95,6 +95,10 @@ describe("swarm on the extended demo network", () => {
     const { result } = await setup({ extended: true }).run();
     const t4 = result.candidates.find((c) => c.ref.kind === "external" && c.ref.externalId === "ig_t4")!;
     expect(t4.paths.map((p) => (p.intermediary.kind === "external" ? p.intermediary.externalId : "")).sort()).toEqual(["ig_cleo", "ig_eli"]);
+    const { svc } = setup({ extended: true });
+    const { runId } = await svc.search(FIXTURE_ACTORS.sender, goal);
+    await svc.wait(runId);
+    expect(svc.routeLabels(FIXTURE_ACTORS.sender, runId)).toMatchObject({ "x:instagram:ig_cleo": "@demo.cleo", "x:instagram:ig_eli": "@demo.eli" });
   });
 
   it("survives a provider outage without inventing anyone", async () => {

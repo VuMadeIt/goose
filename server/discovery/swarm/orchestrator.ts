@@ -33,6 +33,8 @@ export interface SwarmResult {
   limitations: Limitation[];
   workersLaunched: number;
   partial: boolean;
+  /** Candidate-path intermediary (refKey) → label the sender knows. */
+  routeLabels: Record<string, string>;
 }
 
 const LIMIT_EVENT: Record<BudgetCounter | "deadline", string | null> = {
@@ -75,12 +77,13 @@ export async function runSwarm(input: SwarmInput): Promise<SwarmResult> {
   });
   limitations.push(...selection.limitations);
   const selected = selection.selected.slice(0, 3);
+  const routeLabels = Object.fromEntries(selected.map((s) => [s.profileId ? `p:${s.profileId}` : `x:instagram:${s.externalId}`, s.label]));
   for (const s of selected) {
     await emit("discovery.intermediary.selected", { slot: s.slot, intermediaryLabel: s.label });
   }
   if (selected.length === 0 || input.signal.aborted) {
     await Promise.all(pending);
-    return { candidates: [], limitations, workersLaunched: 0, partial: limitations.some((l) => l.code === "provider_failed") };
+    return { candidates: [], limitations, workersLaunched: 0, partial: limitations.some((l) => l.code === "provider_failed"), routeLabels };
   }
 
   const registry = new CandidateRegistry(input.now);
@@ -167,7 +170,7 @@ export async function runSwarm(input: SwarmInput): Promise<SwarmResult> {
 
   const selectedById = new Map(selected.map((s) => [s.externalId, s]));
   const candidates = [...picked].flatMap((id) => buildCandidate(id, registry, selectedById, input));
-  return { candidates, limitations, workersLaunched: selected.length, partial: partial || input.signal.aborted };
+  return { candidates, limitations, workersLaunched: selected.length, partial: partial || input.signal.aborted, routeLabels };
 }
 
 async function reportWorker(emit: Emit, ctx: WorkerContext, outcome: WorkerOutcome) {

@@ -97,7 +97,9 @@ Rehearsed 2026-12-05 on `/` with three browser sessions: sender, Maya (intermedi
 4. **Recipient** opens the link on a phone, reads without an account, verifies an email code (shown on screen in dev) and replies.
 5. **Sender's screen, no refresh:** the route turns to *replied*, the goose flies home with an envelope, and tapping it shows the route (You → Maya → them) and the reply, with **Open the chat**.
 
-**Research this match** is one Claude call (`GOOSE_WORKER_MODEL`) over what Goose reads for that one person: their match evidence, their Goose profile (Goose users), or their public bio and up to 12 recent posts through the provider (the labeled demo network in dev, HikerAPI when `HIKERAPI_ACCESS_KEY` is set) and, with `GOOSE_RESEARCH_LINKS=1`, the page they link to. Each step streams to the card as it runs. Without a model it falls back to a plain summary of the evidence and says so. The result (summary only, never raw posts) is kept in server memory for 30 minutes for that sender, so reopening is instant and free; 15 fresh looks per sender per hour.
+**Research this match** is one Claude call (`GOOSE_WORKER_MODEL`) over what Goose reads for that one person: their match evidence, their Goose profile (Goose users), or their public bio and up to 12 recent posts through the provider (the labeled demo network in dev, HikerAPI when `HIKERAPI_ACCESS_KEY` is set) and, with `GOOSE_RESEARCH_LINKS=1`, the page they link to. Each step streams to the card as it runs. Without a model it falls back to a plain summary of the evidence and says so. The result (summary only, never raw posts) is kept in server memory for that sender (up to 6 hours, while the search is still around) and shows again by itself when the card is reopened, at no cost. Fresh looks are limited per sender per hour: `GOOSE_RESEARCH_PER_HOUR`, default 60.
+
+**Demo timing:** `GOOSE_DISCOVERY_DEADLINE_MS=25000` makes a search that needs the research swarm stop after 25 s and show what it verified so far. It can only lower the 60 s cap.
 
 ## Bottles and goose chat (W2)
 

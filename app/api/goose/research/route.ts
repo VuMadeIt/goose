@@ -3,16 +3,16 @@ import { discoveryActor } from "@/server/discovery/local/actor";
 import { runtimeForRun } from "@/server/discovery/local/runtime";
 import { researchMatch, ResearchNotFound, type MatchResearchResult, type ResearchStep } from "@/server/goose-chat/match-research";
 
-const Body = z.object({ runId: z.string().min(1), candidateRowId: z.string().min(1), goal: z.string().max(2000).optional() });
+const Body = z.object({ runId: z.string().min(1), candidateRowId: z.string().min(1), goal: z.string().max(2000).optional(), peek: z.boolean().optional() });
 
-/** A few deep looks per sender per hour: it's for people you're about to message, not browsing. */
+/** Fresh looks per sender per hour (saved ones don't count): for people you're about to message, not browsing. */
 const WINDOW_MS = 60 * 60 * 1000;
-const PER_WINDOW = 15;
+const PER_WINDOW = Math.max(1, Number(process.env.GOOSE_RESEARCH_PER_HOUR) || 60);
 /**
  * A finished look is kept in memory for this sender only, so opening the same person again is
  * instant (and costs no provider or model calls). Only the summary is kept, never raw posts.
  */
-const CACHE_MS = 30 * 60 * 1000;
+const CACHE_MS = 6 * 60 * 60 * 1000;
 const g = globalThis as typeof globalThis & { __gooseResearch?: Map<string, number[]>; __gooseResearchCache?: Map<string, { at: number; result: MatchResearchResult }> };
 
 /**
@@ -40,6 +40,8 @@ export async function POST(req: Request) {
     const result = { ...hit.result, cached: true };
     return stream ? ndjson(async (send) => send({ type: "result", result })) : Response.json(result);
   }
+  // `peek`: only a saved look, never a new one (the card shows it again when reopened).
+  if (parsed.data.peek) return new Response(null, { status: 204 });
 
   g.__gooseResearch ??= new Map();
   const recent = (g.__gooseResearch.get(actor.profileId) ?? []).filter((t) => now - t < WINDOW_MS);

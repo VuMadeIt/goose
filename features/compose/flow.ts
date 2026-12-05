@@ -67,7 +67,7 @@ export function composeReducer(s: ComposeState, a: ComposeAction): ComposeState 
       // Discovery sees the draft the sender will approve, never the private chat (AGENTS.md).
       const goal: DiscoveryGoal = {
         goal: t.draftMessage,
-        audience: { description: t.audienceDescription, tags: t.audienceTags, intent: t.intent, directFriendsOnly: false },
+        audience: { description: t.audienceDescription, tags: t.audienceTags, intent: t.intent, directFriendsOnly: false, ...(t.wantedCount ? { wantedCount: t.wantedCount } : {}) },
       };
       return { ...s, phase: "searching", transcript, turn: t, goal, body: t.draftMessage, audienceDescription: t.audienceDescription, result: null, selected: [] };
     }

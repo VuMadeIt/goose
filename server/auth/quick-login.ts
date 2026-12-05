@@ -59,3 +59,28 @@ export function verifyQuickCookie(value: string | undefined, now: Date, key: str
   if (now.getTime() > Number(exp)) return null;
   return profileId;
 }
+
+/**
+ * Demo auto-login: with GOOSE_DEMO_AUTO_LOGIN=<name> AND a quick-login key set, anyone without
+ * a session is treated as the shared profile <name> (the same one quick-login?name=<name> uses).
+ * Off when either variable is missing. Everyone with the URL shares that account.
+ */
+export function demoAutoLogin(env: Record<string, string | undefined> = process.env): { key: string; name: string } | null {
+  const key = quickLoginKey(env);
+  const name = cleanQuickName(env.GOOSE_DEMO_AUTO_LOGIN);
+  return key && name ? { key, name } : null;
+}
+
+/** Returns the demo profile's id, creating the profile on first use. */
+export async function ensureQuickProfile(
+  profiles: { get(id: string): Promise<Profile | null>; insert(p: Profile): Promise<Profile> },
+  key: string, name: string, now: Date,
+): Promise<string> {
+  const id = quickProfileId(key, name);
+  if (!(await profiles.get(id))) {
+    await profiles.insert(newQuickProfile(id, name, now)).catch(async (e) => {
+      if (!(await profiles.get(id))) throw e; // another request created it first
+    });
+  }
+  return id;
+}

@@ -1,6 +1,6 @@
 import { getAuthContext, handle, setQuickCookie } from "@/server/auth";
 import { fail } from "@/server/auth/errors";
-import { cleanQuickName, keyMatches, newQuickProfile, quickLoginKey, quickProfileId, signQuickCookie } from "@/server/auth/quick-login";
+import { cleanQuickName, ensureQuickProfile, keyMatches, quickLoginKey, signQuickCookie } from "@/server/auth/quick-login";
 
 /**
  * Temporary demo access: /api/auth/quick-login?key=<GOOSE_QUICK_LOGIN_KEY>&name=<display name>.
@@ -13,11 +13,8 @@ export const GET = handle(async (req: Request) => {
   if (!key || !keyMatches(params.get("key"), key)) fail("not_found", "not found");
   const name = cleanQuickName(params.get("name")) ?? "Demo";
   const ctx = await getAuthContext();
-  const id = quickProfileId(key!, name);
   const now = ctx.now();
-  if (!(await ctx.repos.profiles.get(id))) await ctx.repos.profiles.insert(newQuickProfile(id, name, now)).catch(async (e) => {
-    if (!(await ctx.repos.profiles.get(id))) throw e; // lost a race with another tab: fine
-  });
+  const id = await ensureQuickProfile(ctx.repos.profiles, key!, name, now);
   const { value, expires } = signQuickCookie(id, now, key!);
   await setQuickCookie(value, expires);
   // Relative on purpose: behind a proxy (Render) req.url is the internal address, e.g. localhost:10000.

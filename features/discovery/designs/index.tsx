@@ -2,6 +2,7 @@
 
 import { routeLabel, type RunView, type IslandState } from "@/features/discovery/state";
 import { JourneyGraph } from "@/features/network/JourneyGraph";
+import seaStill from "@/assets/world/sea-still.webp";
 
 export interface DesignProps {
   view: RunView;
@@ -21,16 +22,9 @@ export function IslandsDesign({ view }: DesignProps) {
   return (
     <div className="space-y-3">
       <svg viewBox="0 0 560 300" className="w-full rounded-2xl" role="img" aria-label="Research islands">
-        <defs>
-          <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#f2b99a" />
-            <stop offset="0.45" stopColor="#dda7a9" />
-            <stop offset="1" stopColor="#78a9ad" />
-          </linearGradient>
-        </defs>
-        <rect width="560" height="300" fill="url(#lake)" />
+        <image href={seaStill.src} width="560" height="300" preserveAspectRatio="xMidYMid slice" />
         <ellipse cx="280" cy="270" rx="70" ry="16" fill="#a3b99a" />
-        <text x="280" y="296" textAnchor="middle" className="fill-ui-ink text-[12px]">your dock</text>
+        <text x="280" y="296" textAnchor="middle" className="scene-text fill-white text-[12px]">your dock</text>
         {slots.map((slot) => {
           const i = view.islands.find((x) => x.slot === slot);
           const p = pos[slot]!;

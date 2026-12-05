@@ -309,26 +309,12 @@ function IslandCard({ spot, byKey, match, runId, goal, onClose }: { spot: Island
   );
 }
 
-/** Gentle wave marks and sparkles across the sea. Fixed positions so it never flickers. */
+/** Sparkles across the sea. Fixed positions so it never flickers. */
 function Sea({ reduced }: { reduced: boolean }) {
   const rand = rng(0.4242);
-  const waves = Array.from({ length: 26 }, () => ({ x: rand() * 1600, y: 280 + rand() * 600, w: 18 + rand() * 26, d: rand() * 7 }));
   const sparkles = Array.from({ length: 18 }, () => ({ x: rand() * 1600, y: 260 + rand() * 640, d: rand() * 3.2 }));
   return (
     <g>
-      {waves.map((w, i) => (
-        <path
-          key={i}
-          className={reduced ? "" : "is-wave"}
-          style={{ animationDelay: `${-w.d}s` }}
-          d={`M ${w.x} ${w.y} q ${w.w / 4} -5 ${w.w / 2} 0 t ${w.w / 2} 0`}
-          stroke="#e9f3f0"
-          strokeWidth="2"
-          fill="none"
-          opacity={0.25 + (w.y / 900) * 0.25}
-          strokeLinecap="round"
-        />
-      ))}
       {sparkles.map((s, i) => (
         <path key={i} className={reduced ? "" : "is-twinkle"} style={{ animationDelay: `${-s.d}s` }} d={`M ${s.x} ${s.y - 4} L ${s.x + 1.2} ${s.y} L ${s.x} ${s.y + 4} L ${s.x - 1.2} ${s.y} Z`} fill="#fffaf0" opacity="0" />
       ))}

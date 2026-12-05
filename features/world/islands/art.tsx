@@ -114,8 +114,9 @@ export function Island({ spot, selected, researching, reduced, children }: Islan
       )}
       {/* water shadow and lapping foam around the base */}
       <ellipse cx={r * 0.06} cy={depth + 6} rx={r * 1.12} ry={r * 0.6} fill="#2f5f6a" opacity="0.22" style={{ filter: "blur(6px)" }} />
-      <path d={blob(r * 1.04, seed + 0.07)} transform={`translate(0 ${depth - 2})`} fill="none" stroke="#f7fbf8" strokeWidth="3" opacity="0.55" className={reduced ? "" : "is-foam"} style={{ filter: "blur(1px)" }} />
-      <path d={blob(r * 1.12, seed + 0.19)} transform={`translate(0 ${depth + 4})`} fill="none" stroke="#f7fbf8" strokeWidth="2" opacity="0.35" className={reduced ? "" : "is-foam"} style={{ animationDelay: "-2s", filter: "blur(1.2px)" }} />
+      <g transform={`translate(0 ${depth - 2})`}><path d={blob(r * 1.02, seed + 0.07)} fill="none" stroke="#f7fbf8" strokeWidth="2.6" strokeOpacity="0.85" className={reduced ? "" : "is-ripple"} /></g>
+      <g transform={`translate(0 ${depth + 3})`}><path d={blob(r * 1.1, seed + 0.19)} fill="none" stroke="#f7fbf8" strokeWidth="1.8" strokeOpacity="0.6" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-1.3s" }} /></g>
+      <g transform={`translate(0 ${depth + 8})`}><path d={blob(r * 1.19, seed + 0.31)} fill="none" stroke="#f7fbf8" strokeWidth="1.3" strokeOpacity="0.4" className={reduced ? "" : "is-ripple"} style={{ animationDelay: "-2.6s" }} /></g>
 
       <g className={reduced ? "" : "is-bob"} style={{ animationDelay: `${-seed * 6}s` }}>
         <image href={art.img.src} x={-art.cx * k} y={-art.cy * k} width={art.img.width * k} height={art.img.height * k} />
@@ -408,6 +409,7 @@ export function IslandDefs() {
 export const ISLAND_CSS = `
 .is-sway { animation: is-sway 5.5s ease-in-out infinite alternate; }
 .is-foam { animation: is-foam 4s ease-in-out infinite; }
+.is-ripple { animation: is-ripple 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .is-ring { animation: is-ring 6s linear infinite; }
 @keyframes is-ring { to { stroke-dashoffset: -120; } }
 .is-pulse { animation: is-pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -426,6 +428,7 @@ export const ISLAND_CSS = `
 @keyframes is-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 .is-paused *, .is-paused { animation-play-state: paused !important; }
 @keyframes is-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+@keyframes is-ripple { 0%,100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
 @keyframes is-foam { 0%,100% { opacity: .25; } 50% { opacity: .6; } }
 @keyframes is-pulse { 0%,100% { opacity: .55; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
 @keyframes is-flow { to { stroke-dashoffset: -22; } }

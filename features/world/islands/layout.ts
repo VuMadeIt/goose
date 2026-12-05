@@ -250,6 +250,24 @@ const PROP_RULES: Array<[RegExp, PropKind]> = [
   [/run|marathon|jog|climb|boulder|hik/, "running"],
 ];
 
+/** The small engraved icon on an interest sign: the prop's subject, plus a few kinds with no prop. */
+export type SignIcon = Exclude<PropKind, "banner"> | "city" | "people" | "yoga" | "heart" | "star";
+
+const SIGN_RULES: Array<[RegExp, SignIcon]> = [
+  [/toronto|waterloo|vancouver|montreal|ottawa|city|travel|explor/, "city"],
+  [/people|friend|meet|network|community|social/, "people"],
+  [/yoga|meditat|mindful|wellness|fitness|gym/, "yoga"],
+  [/volunteer|\bpets?\b|\bdogs?\b|\bcats?\b|care/, "heart"],
+  [/startup|founder|entrepreneur|business|financ|invest|creator economy/, "pitch"],
+  [/anime|manga|cartoon/, "film"],
+];
+
+export function signIconFor(interest: string): SignIcon {
+  const t = interest.toLowerCase();
+  const kind = SIGN_RULES.find(([re]) => re.test(t))?.[1] ?? propFor(t);
+  return kind === "banner" ? "star" : kind;
+}
+
 export function propFor(interest: string): PropKind {
   const t = interest.toLowerCase();
   return PROP_RULES.find(([re]) => re.test(t))?.[1] ?? "banner";

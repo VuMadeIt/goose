@@ -18,8 +18,24 @@ import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
 import { BridgeArt, Island, IslandDefs, IslandPlate, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel, ReasonList } from "./MatchResearchPanel";
-import { bounds, CENTER, layoutIslands, MORE_KEY, mutualSpots, PAGE_SIZE, scoutSpots, shownFriends, SQUASH, type IslandSpot, type LayoutOpts, type Person } from "./layout";
+import { bounds, CENTER, layoutIslands, MORE_KEY, mutualSpots, PAGE_SIZE, scoutSpots, shownFriends, SQUASH, type IslandSpot, type LayoutOpts, type Person, signIconFor, type SignIcon } from "./layout";
 import { useLab } from "@/features/lab/lab";
+import iconCode from "@/assets/world/islands/icons/code.webp";
+import iconArt from "@/assets/world/islands/icons/art.webp";
+import iconMusic from "@/assets/world/islands/icons/music.webp";
+import iconBooks from "@/assets/world/islands/icons/books.webp";
+import iconSport from "@/assets/world/islands/icons/sport.webp";
+import iconFilm from "@/assets/world/islands/icons/film.webp";
+import iconGarden from "@/assets/world/islands/icons/garden.webp";
+import iconCooking from "@/assets/world/islands/icons/cooking.webp";
+import iconGames from "@/assets/world/islands/icons/games.webp";
+import iconPitch from "@/assets/world/islands/icons/pitch.webp";
+import iconRunning from "@/assets/world/islands/icons/running.webp";
+import iconStar from "@/assets/world/islands/icons/star.webp";
+import iconCity from "@/assets/world/islands/icons/city.webp";
+import iconPeople from "@/assets/world/islands/icons/people.webp";
+import iconYoga from "@/assets/world/islands/icons/yoga.webp";
+import iconHeart from "@/assets/world/islands/icons/heart.webp";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
 
 type IslandsData = { me: Person; friends: Person[] };
@@ -344,7 +360,12 @@ function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
   return `${s.label}, found by Goose${via ? ` through ${via}` : ""}`;
 }
 
+const SIGN_ICONS: Record<SignIcon, { src: string }> = {
+  code: iconCode, art: iconArt, music: iconMusic, books: iconBooks, sport: iconSport, film: iconFilm, garden: iconGarden, cooking: iconCooking, games: iconGames, pitch: iconPitch, running: iconRunning, star: iconStar, city: iconCity, people: iconPeople, yoga: iconYoga, heart: iconHeart,
+};
+
 function IslandCard({ spot, hiddenFriends = [], onOpenFriends, byKey, match, runId, goal, onUseOpener, onClose }: { spot: IslandSpot | null; hiddenFriends?: Person[]; onOpenFriends?: () => void; byKey: Map<string, IslandSpot>; match: Candidate | null; runId: string | null; goal: string | null; onUseOpener?: (text: string) => void; onClose: () => void }) {
+  const lightSigns = useLab("signs") === "v1";
   if (!spot) return null;
   const via = spot.via ? byKey.get(spot.via)?.label : null;
   const found = spot.kind === "found";
@@ -384,9 +405,16 @@ function IslandCard({ spot, hiddenFriends = [], onOpenFriends, byKey, match, run
         </>
       ) : spot.interests.length > 0 ? (
         <ul className="mt-2.5 flex flex-wrap gap-1.5">
-          {spot.interests.map((t) => (
-            <li key={t} className="wood-board px-3.5 py-0.5 text-[11px] font-semibold [filter:drop-shadow(0_1px_1px_rgb(40_30_20/0.25))]">{t}</li>
-          ))}
+          {spot.interests.map((t) =>
+            lightSigns ? (
+              <li key={t} className="wood-board wood-board-light flex items-center gap-1.5 px-3 py-0.5 text-[11px] font-semibold [filter:drop-shadow(0_1px_1px_rgb(40_30_20/0.25))]">
+                <span aria-hidden className="size-3.5 shrink-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${SIGN_ICONS[signIconFor(t)].src})` }} />
+                {t}
+              </li>
+            ) : (
+              <li key={t} className="wood-board px-3.5 py-0.5 text-[11px] font-semibold [filter:drop-shadow(0_1px_1px_rgb(40_30_20/0.25))]">{t}</li>
+            ),
+          )}
         </ul>
       ) : (
         <p className="mt-2 text-xs text-ui-muted">No interests shared yet.</p>

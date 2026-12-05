@@ -10,6 +10,15 @@ export type Experiment = { id: string; title: string; issue: string; versions: {
 
 export const EXPERIMENTS: Experiment[] = [
   {
+    id: "signs",
+    title: "Interest signs",
+    issue: "Dark wood under dark ink: the darkest 10% of the board is below AA contrast; no icon per interest.",
+    versions: [
+      { id: "v0", label: "Current: dark wood, text only" },
+      { id: "v1", label: "Lighter wood (AA) + engraved icon" },
+    ],
+  },
+  {
     id: "reeds",
     title: "Lake reeds",
     issue: "The shore reeds are flat vector sticks next to the painted lake.",

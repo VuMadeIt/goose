@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Actor, Id } from "@/shared/contracts";
 import { FIXTURE_NOW } from "@/shared/fixtures/graph";
+import { DEMO_EXTERNAL_PROFILES, DEMO_IDENTITIES, DEMO_SOCIAL_EDGES } from "@/shared/fixtures/demo-network";
 import { providerFromEnv } from "@/server/providers";
 import type { CacheStore } from "@/server/providers/cache";
 import { FixtureProvider } from "@/server/providers/fixture";
@@ -62,9 +63,12 @@ function supabaseBacking(): Backing | null {
 
 function build(world: DiscoveryWorld): Backing {
   if (world === "shared") {
-    // Without Supabase, read J1's live profile/friendship/block repos (seeded with the labeled fixtures in dev).
+    // Without Supabase, read J1's live profile/friendship/block repos (seeded with the labeled demo network in dev),
+    // and the demo network's Instagram side for research.
     const j1 = async () => (await (await import("@/server/auth/context")).getAuthContext()).repos;
-    return supabaseBacking() ?? { graph: j1DiscoveryGraph(j1, fixtureDiscoveryGraph()), provider: new FixtureProvider() };
+    const externals = fixtureDiscoveryGraph({ identities: DEMO_IDENTITIES, edges: DEMO_SOCIAL_EDGES, externalProfiles: DEMO_EXTERNAL_PROFILES });
+    const network = { profiles: DEMO_EXTERNAL_PROFILES, mutuals: DEMO_SOCIAL_EDGES.filter((e) => e.relationshipType === "mutual").map((e): [string, string] => [e.sourceExternalId, e.targetExternalId]) };
+    return supabaseBacking() ?? { graph: j1DiscoveryGraph(j1, externals), provider: new FixtureProvider({ network }) };
   }
   const graph = fixtureDiscoveryGraph({
     identities: { demo_sender: "ig_sender" },

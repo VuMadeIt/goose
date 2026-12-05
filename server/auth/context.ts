@@ -100,9 +100,9 @@ const g = globalThis as typeof globalThis & { __gooseAuth?: Promise<AuthContext>
 export function getAuthContext(): Promise<AuthContext> {
   g.__gooseAuth ??= (async () => {
     if (storageMode() === "postgres") return createAuthContext({ rpc: createServiceRpc()!, relay: createRealtimeRelay() ?? undefined });
-    // Labeled synthetic fixtures, dev only. Loaded lazily so production bundles never depend on them.
-    const fx = await import("@/shared/fixtures/graph");
-    return createAuthContext({ seed: { profiles: fx.FIXTURE_PROFILES, friendships: fx.FIXTURE_FRIENDSHIPS, blocks: fx.FIXTURE_BLOCKS } });
+    // Labeled synthetic demo network, dev only. Loaded lazily so production bundles never depend on it.
+    const fx = await import("@/shared/fixtures/demo-network");
+    return createAuthContext({ seed: { profiles: fx.DEMO_PROFILES, friendships: fx.DEMO_FRIENDSHIPS, blocks: fx.DEMO_BLOCKS } });
   })();
   return g.__gooseAuth;
 }

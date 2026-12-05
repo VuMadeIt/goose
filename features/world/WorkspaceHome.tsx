@@ -26,6 +26,12 @@ const DEV_IDENTITIES = [
   { id: "demo_target_3", label: "Omar K" },
   { id: "demo_target_2", label: "Priya S" },
   { id: "demo_friend_b", label: "Jay Chopra (friend)" },
+  { id: "demo_friend_c", label: "Maya L (friend)" },
+  { id: "demo_friend_d", label: "Daniel O (friend)" },
+  { id: "demo_friend_e", label: "Sofia R (friend)" },
+  { id: "demo_p_aisha", label: "Aisha B" },
+  { id: "demo_p_marcus", label: "Marcus J" },
+  { id: "demo_p_ethan", label: "Ethan W" },
 ];
 
 export function WorkspaceHome() {

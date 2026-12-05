@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { DiscoveryPanel } from "@/features/discovery/DiscoveryPanel";
 
-export const dynamic = "force-dynamic";
 
 /** Lucas's dev route (L1/L2): the real discovery service on labeled fixture worlds. */
 export default async function DevDiscoveryPage({ searchParams }: { searchParams: Promise<{ design?: string }> }) {

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { devActor, runtimeForRun } from "@/server/discovery/local/runtime";
 
-export const dynamic = "force-dynamic";
 
 /** GET /api/discovery/[id] → DiscoveryResult plus `routeLabels` for the sender's own view (sender only). */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {

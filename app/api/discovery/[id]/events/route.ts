@@ -1,7 +1,6 @@
 import type { GooseEvent } from "@/shared/contracts";
 import { devActor, runtimeForRun } from "@/server/discovery/local/runtime";
 
-export const dynamic = "force-dynamic";
 
 const TERMINAL = new Set(["discovery.completed", "discovery.cancelled"]);
 

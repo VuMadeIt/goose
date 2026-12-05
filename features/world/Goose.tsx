@@ -6,6 +6,8 @@
  */
 import { motion } from "motion/react";
 import type { GooseMode } from "./sceneMachine";
+import { useLab } from "@/features/lab/lab";
+import { GoosePainted } from "./GoosePainted";
 
 type Props = { mode: GooseMode; standing: boolean; carrying: boolean; moving: boolean; reduced: boolean; glow?: boolean };
 
@@ -15,7 +17,12 @@ const BILL = "var(--goose-bill)";
 const INK = "var(--ui-ink)";
 const SHADOW = "var(--lavender-haze)";
 
-export function Goose({ mode, standing, carrying, moving, reduced, glow = false }: Props) {
+export function Goose(props: Props) {
+  const painted = useLab("goose-look") === "v1";
+  return painted ? <GoosePainted {...props} /> : <GooseVector {...props} />;
+}
+
+function GooseVector({ mode, standing, carrying, moving, reduced, glow = false }: Props) {
   const loop = (duration: number) => (reduced ? { duration: 0 } : { duration, repeat: Infinity, ease: "easeInOut" as const });
 
   // Head: idle glances, listening tilt, delivering looks down at the letter.

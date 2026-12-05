@@ -1,3 +1,4 @@
+import type { BudgetLimits } from "@/server/providers/budget";
 import { createClient } from "@supabase/supabase-js";
 import type { Actor, Id } from "@/shared/contracts";
 import { FIXTURE_NOW } from "@/shared/fixtures/graph";
@@ -39,6 +40,18 @@ interface Backing {
   provider: SocialProvider | null;
   store?: DiscoveryRunStore;
   cacheStore?: CacheStore;
+  /** Per-run provider budget, lower than the hard caps (never higher). */
+  limits?: Partial<BudgetLimits>;
+}
+
+/**
+ * Live HikerAPI credits are scarce (a demo account has ~100), so a live run stops at
+ * GOOSE_PROVIDER_REQUESTS_PER_RUN provider requests, 20 by default, well under the 500 hard cap.
+ * The run then shows what it verified so far ("partial"). The fixture provider keeps the full caps.
+ */
+export function liveProviderLimits(env: Record<string, string | undefined> = process.env): Partial<BudgetLimits> {
+  const n = Number(env.GOOSE_PROVIDER_REQUESTS_PER_RUN);
+  return { providerRequests: Number.isFinite(n) && n > 0 ? Math.floor(n) : 20 };
 }
 
 /**
@@ -58,6 +71,7 @@ function supabaseBacking(): Backing | null {
     provider: providerFromEnv(),
     store: new SupabaseRunStore(db),
     cacheStore: new SupabaseCacheStore(db),
+    limits: liveProviderLimits(),
   };
 }
 
@@ -102,10 +116,10 @@ export function getDiscoveryRuntime(world: DiscoveryWorld = "shared"): Discovery
   const hit = g.__gooseDiscovery.get(world);
   if (hit) return hit;
   const events = world === "shared" ? new SharedBusEventLog() : new MemoryEventLog();
-  const { graph, provider, store, cacheStore } = build(world);
+  const { graph, provider, store, cacheStore, limits } = build(world);
   // research_link is opt-in (see server/discovery/swarm/link.ts for the residual SSRF risk).
   const fetchLink = process.env.GOOSE_RESEARCH_LINKS === "1" ? (url: string) => fetchLinkedPage(url) : null;
-  const fallback = createSwarmFallback({ graph, provider, cacheStore, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
+  const fallback = createSwarmFallback({ graph, provider, cacheStore, limits, model: modelConfigFromEnv(), fetchLink, recordLedger: store ? (id, entries) => store.recordProviderRequests(id, entries) : undefined });
   const rt = { service: new GooseDiscoveryService({ graph, events, fallback, store, deadlineMs: deadlineFromEnv() }), events, provider, fetchLink };
   g.__gooseDiscovery.set(world, rt);
   return rt;

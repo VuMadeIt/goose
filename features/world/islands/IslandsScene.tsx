@@ -15,10 +15,11 @@ import seaStill from "@/assets/world/sea-still.webp";
 import { whyBullets } from "@/features/compose/matchCopy";
 import { Goose } from "../Goose";
 import type { Island as ResearchIsland } from "../sceneMachine";
-import { BridgeArt, Island, IslandDefs, ISLAND_CSS, islandTop, rng } from "./art";
+import { BridgeArt, Island, IslandDefs, ISLAND_CSS, rng } from "./art";
 import { MatchResearchPanel } from "./MatchResearchPanel";
-import { bounds, layoutIslands, mutualSpots, scoutSpots, type IslandSpot, type Person } from "./layout";
+import { bounds, layoutIslands, mutualSpots, scoutSpots, SQUASH, type IslandSpot, type Person } from "./layout";
 import { SWARM_CSS, SwarmLayer, type SwarmAnchor } from "./swarm";
+import bridgeImg from "@/assets/world/islands/bridge.webp";
 
 type IslandsData = { me: Person; friends: Person[] };
 
@@ -221,7 +222,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             <g
               key={s.key}
               transform={`translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`}
-              className="is-hover cursor-pointer"
+              className="cursor-pointer"
               onClick={() => {
                 if (justDragged.current) return;
                 setSelected((k) => (k === s.key ? null : s.key));
@@ -230,7 +231,7 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
             >
               <Island spot={s} selected={selected === s.key} researching={researching(s)} reduced={reduced}>
                 {s.kind === "me" && (
-                  <g transform={`translate(${s.r * 0.38} ${islandTop(s) + 3}) scale(${(s.r / 190 * 0.34).toFixed(3)})`}>
+                  <g transform={`translate(${s.r * 0.42} ${s.r * SQUASH * 0.15}) scale(0.5)`}>
                     <Goose mode={anyResearch ? "listening" : "idle"} standing carrying={false} moving={false} reduced={reduced} />
                   </g>
                 )}
@@ -247,16 +248,11 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         <button type="button" onClick={() => zoomBy(1 / 1.15)} className="border-t border-ui-muted/15 px-3 py-1.5 text-lg leading-none text-ui-ink hover:bg-[#fffaf1]" aria-label="Zoom out">−</button>
       </div>
 
-      {/* legend: a little wooden board, one carved row per kind of link */}
-      <div className={`pointer-events-none absolute left-4 top-14 ${sel ? "hidden" : "hidden sm:block"} wood-board px-4 py-3 font-display text-sm`}>
-        <p className="flex items-center gap-2.5"><LegendMark kind="built" /> Stepping stones: you&apos;re friends</p>
-        {islands.some((i) => i.kind === "mutual") && (
-          <p className="mt-1.5 flex items-center gap-2.5"><LegendMark kind="mutual" /> Pale stones: someone you know off Goose</p>
-        )}
-        <p className="mt-1.5 flex items-center gap-2.5"><LegendMark kind="possible" /> Lily pads: someone Goose found</p>
-        {anchors.length > 0 && (
-          <p className="mt-1.5 flex items-center gap-2.5"><span className="inline-block size-2.5 rounded-full bg-[#cfd9cf] ring-1 ring-[#6e4a33]" /> Goose keeps only the people who fit</p>
-        )}
+      {/* legend: a painted wooden board */}
+      <div className={`pointer-events-none absolute left-4 top-14 ${sel ? "hidden" : "hidden sm:block"} wood-board px-5 py-3.5 font-display text-sm`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <p className="flex items-center gap-2.5"><img src={bridgeImg.src} alt="" className="h-4 w-9 object-cover object-left" /> A bridge means you&apos;re friends</p>
+        <p className="mt-1.5 flex items-center gap-2.5"><span className="inline-block w-9 text-center text-base leading-none">·&nbsp;·&nbsp;·</span> No bridge yet: someone Goose found</p>
       </div>
 
       {/* accessible list + details for the selected island */}
@@ -299,10 +295,9 @@ function edge(A: IslandSpot, B: IslandSpot) {
   const dx = B.x - A.x, dy = B.y - A.y;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
-  // Links land on the water at the island's base.
-  const rx = A.r * 1.02, ry = Math.max(8, A.r * 0.12);
+  const rx = A.r * 0.9, ry = A.r * SQUASH * 1.0;
   const t = 1 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
-  return { x: A.x + ux * t, y: A.y + uy * t + 4 };
+  return { x: A.x + ux * t, y: A.y + uy * t - 2 };
 }
 
 function describe(s: IslandSpot, byKey: Map<string, IslandSpot>) {
@@ -382,26 +377,5 @@ function Sea({ reduced }: { reduced: boolean }) {
         <path key={i} className={reduced ? "" : "is-twinkle"} style={{ animationDelay: `${-s.d}s` }} d={`M ${s.x} ${s.y - 4} L ${s.x + 1.2} ${s.y} L ${s.x} ${s.y + 4} L ${s.x - 1.2} ${s.y} Z`} fill="#fffaf0" opacity="0" />
       ))}
     </g>
-  );
-}
-
-function LegendMark({ kind }: { kind: "built" | "mutual" | "possible" }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 34 12" className="h-3 w-9 shrink-0">
-      {kind === "possible" ? (
-        <>
-          {[5, 17, 29].map((x) => <ellipse key={x} cx={x} cy="7" rx="4.6" ry="2.6" fill="#88ad84" stroke="#4f7a52" strokeWidth="0.7" />)}
-          <circle cx="5" cy="5.5" r="1.6" fill="#f6c6cf" />
-        </>
-      ) : (
-        [5, 17, 29].filter((_, i) => kind === "built" || i !== 1).map((x) => (
-          <g key={x}>
-            <ellipse cx={x} cy="7.6" rx="5" ry="2.6" fill="#7d6a55" />
-            <ellipse cx={x} cy="6.4" rx="4.4" ry="2.2" fill={kind === "built" ? "#d9c7a8" : "#efe4d3"} />
-            {kind === "built" && <path d={`M ${x - 3} 5.6 q 2 -1.2 4 -0.6`} stroke="#7fa06b" strokeWidth="1.1" fill="none" strokeLinecap="round" />}
-          </g>
-        ))
-      )}
-    </svg>
   );
 }

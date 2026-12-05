@@ -59,7 +59,7 @@ describe("forward requests", () => {
     const guest = await h.verifiedGuest("g@x.co");
     for (const who of [FIXTURE_ACTORS.sender, as("demo_friend_a"), guest]) await expect(h.ctx.delivery.viewForward(who, { id: fr.id })).rejects.toThrow();
     const view = await h.ctx.delivery.viewForward(friendB, { id: fr.id });
-    expect(view.senderFirstName).toBe("Demo");
+    expect(view.senderFirstName).toBe("Wajeeh");
     expect(view.messageBody).toBe("Anyone into game design?");
     expect(view.suggestions).toHaveLength(1);
     expect(view.request).not.toHaveProperty("tokenHash");
@@ -76,7 +76,7 @@ describe("forward requests", () => {
     expect(issued).toHaveLength(1);
     expect(issued[0].url).toMatch(/^https:\/\/goose\.test\/invite\/[A-Za-z0-9_-]{43}$/);
     expect(issued[0].inviteText).toContain("A stray goose has come to find you.");
-    expect(issued[0].inviteText).toContain("Passed along by Demo.");
+    expect(issued[0].inviteText).toContain("Passed along by Jay.");
     expect((await h.ctx.store.getDelivery(issued[0].deliveryId))!.status).toBe("link_issued");
     expect(await h.ctx.store.findShareLinkByTokenHash(h.tokenOf(issued[0].url))).toBeNull(); // only the hash is stored
     await expect(h.ctx.delivery.accept(friendB, { id: fr.id }, confirmAll(view.suggestions))).rejects.toThrow(/accepted/);
@@ -102,7 +102,7 @@ describe("forward requests", () => {
     const [fr] = await h.ctx.store.listForwardRequests({});
     await h.ctx.delivery.decline(friendB, { id: fr.id });
     const routes = await h.ctx.delivery.routeStatuses(FIXTURE_ACTORS.sender, bottle.id);
-    expect(routes.find((r) => r.channel === "forwarded")).toMatchObject({ status: "declined", via: "Demo" });
+    expect(routes.find((r) => r.channel === "forwarded")).toMatchObject({ status: "declined", via: "Jay" });
     expect(h.auth.bus.all().at(-1)!.type).toBe("forward.declined");
     await expect(h.ctx.delivery.accept(friendB, { id: fr.id }, [{ candidateRowId: null, confirmedKnown: true, label: "x" }])).rejects.toThrow(/declined/);
   });
@@ -151,7 +151,7 @@ describe("invites, redeem and reply", () => {
     const h = harness();
     const { inv, token, bottle } = await issued(h);
     const open = await h.ctx.delivery.viewInvite(token);
-    expect(open).toMatchObject({ state: "open", forwarderFirstName: "Demo", messageBody: bottle.body, canReply: true, deliveryId: null });
+    expect(open).toMatchObject({ state: "open", forwarderFirstName: "Jay", messageBody: bottle.body, canReply: true, deliveryId: null });
 
     const guest = await h.verifiedGuest("recipient@x.co");
     const { deliveryId } = await h.ctx.delivery.redeemInvite(guest, token);
@@ -233,7 +233,7 @@ describe("invites, redeem and reply", () => {
     await h.release();
     const letters = await h.ctx.delivery.listIncoming(as("demo_target_2"));
     expect(letters).toHaveLength(1);
-    expect(letters[0]).toMatchObject({ viaFirstName: "Demo", channel: "in_app", messageBody: "Anyone into game design?" });
+    expect(letters[0]).toMatchObject({ viaFirstName: "James", channel: "in_app", messageBody: "Anyone into game design?" });
   });
 
   it("route statuses never reveal who a recipient is", async () => {

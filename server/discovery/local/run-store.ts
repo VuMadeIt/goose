@@ -48,7 +48,8 @@ type CandidateRow = {
   route_strength: number;
   confidence: number;
   is_strong: boolean;
-  external: Embedded<{ external_id: string }>;
+  external: Embedded<{ external_id: string; username: string }>;
+  candidate_profile: Embedded<{ display_name: string }>;
   candidate_paths: PathRow[];
   candidate_evidence: { source_type: Evidence["sourceType"]; source_ref: string; excerpt_or_summary: string; observed_at: string }[];
 };
@@ -175,7 +176,7 @@ export class SupabaseRunStore implements DiscoveryRunStore {
       (await this.db
         .from("discovery_candidates")
         .select(
-          "id,candidate_profile_id,relevance,route_strength,confidence,is_strong,external:external_profiles(external_id),candidate_paths(edge_kind,verified,intermediary_profile_id,mid_profile:profiles(display_name),mid_external:external_profiles(external_id,username)),candidate_evidence(source_type,source_ref,excerpt_or_summary,observed_at)",
+          "id,candidate_profile_id,relevance,route_strength,confidence,is_strong,external:external_profiles(external_id,username),candidate_profile:profiles(display_name),candidate_paths(edge_kind,verified,intermediary_profile_id,mid_profile:profiles(display_name),mid_external:external_profiles(external_id,username)),candidate_evidence(source_type,source_ref,excerpt_or_summary,observed_at)",
         )
         .eq("run_id", runId)) as unknown as { data: CandidateRow[] | null; error: { message: string } | null },
       "discovery_candidates",
@@ -195,7 +196,7 @@ export class SupabaseRunStore implements DiscoveryRunStore {
       return {
         candidateRowId: r.id,
         ref,
-        displayLabel: inApp ? "Someone from your flock" : "Someone found through a mutual",
+        displayLabel: inApp ? (one(r.candidate_profile)?.display_name ?? "Someone from your flock") : `@${one(r.external)!.username}`,
         paths,
         evidence: r.candidate_evidence.map((e) => ({ sourceType: e.source_type, sourceRef: e.source_ref, excerptOrSummary: e.excerpt_or_summary, observedAt: new Date(e.observed_at).toISOString() })),
         relevance: r.relevance,

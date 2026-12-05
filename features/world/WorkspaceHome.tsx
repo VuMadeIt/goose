@@ -22,10 +22,10 @@ import { WorkspaceShell, type PanelId } from "./WorkspaceShell";
 
 /** Dev-only identities from the labeled fixture graph, so two browsers can play sender and recipient. */
 const DEV_IDENTITIES = [
-  { id: "demo_sender", label: "Sender" },
-  { id: "demo_target_3", label: "Target 3" },
-  { id: "demo_target_2", label: "Target 2" },
-  { id: "demo_friend_b", label: "Friend B" },
+  { id: "demo_sender", label: "Wajeeh A (sender)" },
+  { id: "demo_target_3", label: "Omar K" },
+  { id: "demo_target_2", label: "Priya S" },
+  { id: "demo_friend_b", label: "Jay Chopra (friend)" },
 ];
 
 export function WorkspaceHome() {

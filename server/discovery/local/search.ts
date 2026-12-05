@@ -126,7 +126,8 @@ export async function searchLocal(input: LocalSearchInput, graph: DiscoveryGraph
     scored.push({
       candidateRowId: candidateRowId(d.ref),
       ref: d.ref,
-      displayLabel: s.matchedTags.length ? `Someone into ${s.matchedTags[0]}` : "Someone in your extended circle",
+      // Shown to the sender so they can judge whether this is someone they'd actually reach out to.
+      displayLabel: d.profile ? d.profile.displayName : `@${d.external!.username}`,
       paths: routes.map((r) => r.path),
       evidence: s.evidence,
       relevance: s.relevance,

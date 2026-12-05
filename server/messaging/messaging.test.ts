@@ -16,7 +16,7 @@ describe("messaging", () => {
   it("lists conversations with unread counts, titles and the originating bottle", async () => {
     const { h, target, conversationId } = await chat();
     const [mine] = await h.ctx.messaging.listConversations(FIXTURE_ACTORS.sender);
-    expect(mine).toMatchObject({ id: conversationId, unread: 1, title: "Demo Target 2", otherProfileId: "demo_target_2", bottleBody: "Anyone into game design?", closed: false });
+    expect(mine).toMatchObject({ id: conversationId, unread: 1, title: "Priya S", otherProfileId: "demo_target_2", bottleBody: "Anyone into game design?", closed: false });
     await h.ctx.messaging.markRead(FIXTURE_ACTORS.sender, conversationId);
     expect((await h.ctx.messaging.listConversations(FIXTURE_ACTORS.sender))[0].unread).toBe(0);
     h.advance(1000);

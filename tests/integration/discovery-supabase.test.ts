@@ -125,6 +125,24 @@ describe.skipIf(!local)("discovery on local Supabase", () => {
     expect(imported?.deliveryChannel).toBe("forwarded");
   });
 
+  it("records the provider ledger without cache hits", async () => {
+    const loner: Actor = { kind: "profile", profileId: idOf.get("demo_loner")! };
+    const svc = service();
+    const { runId } = await svc.search(loner, SCENARIOS.empty.input);
+    await svc.wait(runId);
+    const t = Date.now();
+    await new SupabaseRunStore(db).recordProviderRequests(runId, [
+      { id: 1, workerId: "w0", endpoint: "followers", counter: null, reservedAt: t, completedAt: t + 5, statusCode: 200, billable: true, cacheHit: false },
+      { id: 2, workerId: "w0", endpoint: "profile", counter: "secondDegreeBios", reservedAt: t, completedAt: t + 5, statusCode: 404, billable: false, cacheHit: false },
+      { id: 3, workerId: "w1", endpoint: "followers", counter: null, reservedAt: t, completedAt: t, statusCode: null, billable: false, cacheHit: true },
+    ]);
+    const { data } = await db.from("provider_requests").select("worker_id,endpoint,status_code,billable").eq("run_id", runId).order("endpoint");
+    expect(data).toEqual([
+      { worker_id: "w0", endpoint: "followers", status_code: 200, billable: true },
+      { worker_id: "w0", endpoint: "profile", status_code: 404, billable: false },
+    ]);
+  });
+
   it("an honest empty run is persisted too", async () => {
     const loner: Actor = { kind: "profile", profileId: idOf.get("demo_loner")! };
     const svc = service();

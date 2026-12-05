@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GooseEvent, type AudienceSpec, type Candidate, type CandidateRef, type DiscoveryResult, type Evidence, type Id } from "@/shared/contracts";
+import type { LedgerEntry } from "@/server/providers/budget";
 import { rankCandidates, refKey } from "./search";
 import { isUuid, must } from "./supabase-graph";
 
@@ -20,6 +21,8 @@ export interface DiscoveryRunStore {
   /** Persists the final result. Returned candidates carry their `discovery_candidates.id`. */
   finish(senderId: Id, result: DiscoveryResult, explored: string[]): Promise<DiscoveryResult>;
   appendEvent(event: GooseEvent): Promise<void>;
+  /** The run's provider ledger (`provider_requests`); cache hits are not requests and are skipped. */
+  recordProviderRequests(runId: Id, entries: readonly LedgerEntry[]): Promise<void>;
   load(runId: Id): Promise<StoredRun | null>;
   events(runId: Id, senderId: Id, afterSeq: number): Promise<GooseEvent[]>;
 }
@@ -145,6 +148,14 @@ export class SupabaseRunStore implements DiscoveryRunStore {
   async appendEvent(e: GooseEvent) {
     if (!("runId" in e) || !e.runId) return;
     must(await this.db.from("research_events").insert({ run_id: e.runId, seq: e.seq, type: e.type, payload: e.payload, created_at: e.createdAt }), "research_events insert");
+  }
+
+  async recordProviderRequests(runId: Id, entries: readonly LedgerEntry[]) {
+    const iso = (t: number | null) => (t === null ? null : new Date(t).toISOString());
+    const rows = entries
+      .filter((e) => !e.cacheHit)
+      .map((e) => ({ run_id: runId, worker_id: e.workerId, endpoint: e.endpoint, status_code: e.statusCode, billable: e.billable, reserved_at: iso(e.reservedAt), completed_at: iso(e.completedAt) }));
+    for (let i = 0; i < rows.length; i += 500) must(await this.db.from("provider_requests").insert(rows.slice(i, i + 500)), "provider_requests insert");
   }
 
   async load(runId: Id): Promise<StoredRun | null> {

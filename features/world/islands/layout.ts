@@ -63,11 +63,11 @@ export function foundInterests(c: Candidate): string[] {
 }
 
 export function layoutIslands(me: Person, friends: Person[], found: Candidate[]): { islands: IslandSpot[]; bridges: Bridge[] } {
-  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 190, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
+  const islands: IslandSpot[] = [{ key: `p:${me.id}`, kind: "me", ...CENTER, r: 205, label: me.displayName, interests: me.interests, seed: seedOf(me.id) }];
   const bridges: Bridge[] = [];
 
   const n = friends.length;
-  const R1 = Math.max(520, 100 * n);
+  const R1 = Math.max(540, 104 * n);
   // Up to five friends fan out in an arc behind you (you're in front, nearest the composer);
   // more than that and they ring you all the way round.
   const angleOf = new Map<string, number>();
@@ -76,7 +76,7 @@ export function layoutIslands(me: Person, friends: Person[], found: Candidate[])
     const a = n <= 5 ? ARC_FROM + ((i + 0.5) * ARC_SPAN) / n : -Math.PI / 2 + (i * 2 * Math.PI) / n;
     angleOf.set(f.id, a);
     const key = `p:${f.id}`;
-    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 100 : 124, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
+    islands.push({ key, kind: "friend", ...ring(a, R1), r: n > 6 ? 112 : 142, label: f.displayName, interests: f.interests, seed: seedOf(f.id) });
     bridges.push({ key: `b:${f.id}`, from: islands[0].key, to: key, kind: "built" });
   });
 
@@ -159,7 +159,7 @@ export function keptIndexes(n: number, kept: number): Set<number> {
 /** Bounding box of everything, for fitting the camera. */
 export function bounds(islands: IslandSpot[]) {
   const xs = islands.flatMap((i) => [i.x - i.r, i.x + i.r]);
-  const ys = islands.flatMap((i) => [i.y - i.r, i.y + i.r * 0.9]);
+  const ys = islands.flatMap((i) => [i.y - i.r * 0.8, i.y + i.r * 0.8]);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 }
 

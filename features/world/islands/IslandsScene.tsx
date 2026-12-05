@@ -123,13 +123,13 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
     const panel = rightPanel && !!el && el.clientWidth >= 768;
     // Narrow screens put the card along the bottom (at most 60% of the screen): fit the islands above it.
     const sheet = rightPanel && !!el && el.clientWidth < 768 && el.clientHeight > 0;
-    const top = 212;
-    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 160;
+    const top = 240;
+    const bottom = sheet ? Math.max(top + 160, VIEW.h * (1 - Math.min(0.62, 500 / el!.clientHeight))) : VIEW.h - 190;
     const room = panel ? vw * 0.5 : vw - 70;
     const midX = panel ? x0 + vw * 0.27 : VIEW.w / 2;
     const z = Math.max(sheet ? 0.25 : 0.42, Math.min(1.45, room / (b.maxX - b.minX), (bottom - top) / (b.maxY - b.minY + 70)));
     const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
-    const midY = sheet ? (top + bottom) / 2 : 525;
+    const midY = (top + bottom) / 2;
     const t = setTimeout(() => setCam({ x: midX - cx * z, y: midY - cy * z, z }), 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,10 +249,10 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
       </div>
 
       {/* legend: a painted wooden board */}
-      <div className={`pointer-events-none absolute left-4 top-14 ${sel ? "hidden" : "hidden sm:block"} wood-board px-5 py-3.5 font-display text-sm`}>
+      <div className={`pointer-events-none absolute left-4 top-14 ${sel ? "hidden" : "hidden sm:block"} wood-board px-7 pb-4 pt-3 font-display text-[15px]`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <p className="flex items-center gap-2.5"><img src={bridgeImg.src} alt="" className="h-4 w-9 object-cover object-left" /> A bridge means you&apos;re friends</p>
-        <p className="mt-1.5 flex items-center gap-2.5"><span className="inline-block w-9 text-center text-base leading-none">·&nbsp;·&nbsp;·</span> No bridge yet: someone Goose found</p>
+        <p className="mt-2 flex items-center gap-2.5"><span className="inline-block w-9 text-center text-base leading-none">·&nbsp;·&nbsp;·</span> No bridge yet: someone Goose found</p>
       </div>
 
       {/* accessible list + details for the selected island */}

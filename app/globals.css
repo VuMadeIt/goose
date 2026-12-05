@@ -202,6 +202,7 @@ body {
     color: #3f2a1c;
     text-shadow: 0 1px 0 rgb(251 230 196 / 0.6);
     filter: drop-shadow(0 6px 8px rgb(40 30 20 / 0.25));
+    line-height: 1.9;
   }
   .painted-teal {
     background-color: color-mix(in srgb, var(--water-teal) 30%, var(--goose-cream));

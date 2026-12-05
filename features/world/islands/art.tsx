@@ -52,12 +52,12 @@ type IslandProps = {
 
 /** Painted island art; anchor (cx, cy) is the centre of the grass top, half its half-width (px). */
 const SPRITES = {
-  me: { img: spriteMe, cx: 380, cy: 362, half: 365, bottom: 755, smoke: { x: 422, y: 66 } },
-  "friend-a": { img: spriteFriendA, cx: 279.4, cy: 226, half: 269, bottom: 469, smoke: { x: 331, y: 46 } },
-  "friend-b": { img: spriteFriendB, cx: 278.5, cy: 256, half: 269, bottom: 519, smoke: { x: 311, y: 66 } },
-  found: { img: spriteFound, cx: 260.3, cy: 206, half: 250, bottom: 445, smoke: null },
+  me: { img: spriteMe, cx: 380, cy: 377, half: 353, bottom: 704, smoke: { x: 469, y: 106 } },
+  "friend-a": { img: spriteFriendA, cx: 279.7, cy: 215, half: 260, bottom: 456, smoke: { x: 323, y: 26 } },
+  "friend-b": { img: spriteFriendB, cx: 279.7, cy: 275, half: 260, bottom: 515, smoke: { x: 345, y: 70 } },
+  found: { img: spriteFound, cx: 260, cy: 230, half: 241, bottom: 453, smoke: null },
 } as const;
-const LANTERN = { x: 327, y: 89 };
+const LANTERN = { x: 299, y: 128 };
 
 function spriteFor(spot: IslandSpot) {
   if (spot.kind === "me") return SPRITES.me;
@@ -174,7 +174,7 @@ function Signpost({ x, y, labels }: { x: number; y: number; labels: string[] }) 
   const h = 14 + heights.reduce((a, b) => a + b + 3, 0);
   const tops = heights.map((_, i) => -h + 3 + heights.slice(0, i).reduce((a, b) => a + b + 3, 0));
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(1.35)`}>
+    <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(1.75)`}>
       <title>{labels.join(", ")}</title>
       <ellipse cx="2" cy="1" rx="12" ry="4" fill="#4f7d5a" opacity="0.25" />
       <rect x="-1.5" y={-h} width="3" height={h} rx="1" fill="#8f6a52" />

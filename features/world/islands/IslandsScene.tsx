@@ -162,7 +162,6 @@ export function IslandsScene({ found, foundRunId = null, goal = null, research, 
         {/* sky band and sun on the horizon (does not pan: it's far away) */}
         <g aria-hidden="true">
           <image href={seaStill.src} width={VIEW.w} height={VIEW.h} preserveAspectRatio="none" />
-          <path d="M 0 222 Q 140 200 300 216 Q 380 206 470 222 Z" fill="#b9a9c3" opacity="0.45" />
           <g transform="translate(0 -70)">
             <clipPath id="is-skyclip">
               <rect width={VIEW.w} height="290" />

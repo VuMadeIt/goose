@@ -7,7 +7,7 @@
 import { animate } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AMBIENCE_CSS, Clouds, Flock } from "./Ambience";
-import { NATURE_CSS, NatureDefs, Sun, Tree as NatureTree } from "./art/nature";
+import { Cloud, NATURE_CSS, NatureDefs, Sun, Tree as NatureTree } from "./art/nature";
 import { clipMs, HOME_SWIM_END, homePath, isStanding, OFF_DOCK_END, onDock, randomWaterSpot, restingSpot, roamPath, roamSeconds, SPOTS, waterSpot, type Spot } from "./choreography";
 import { Goose } from "./Goose";
 import type { Island, SceneState } from "./sceneMachine";
@@ -285,9 +285,14 @@ export function LakeScene({ scene, reduced, onEnvelope, onRippleDone, onPoke }: 
         <g transform="translate(1080 452)">
           <Sun r={54} reduced={reduced} />
         </g>
-        <g className="lk-drift" opacity="0.55">
-          <ellipse cx="380" cy="190" rx="170" ry="22" fill="#f3d9d6" />
-          <ellipse cx="1320" cy="250" rx="140" ry="16" fill="#f3d4cc" />
+        {/* far-off clouds, faded for depth */}
+        <g className="lk-drift" opacity="0.45">
+          <g transform="translate(420 236)">
+            <Cloud w={130} seed={0.83} />
+          </g>
+          <g transform="translate(1330 300)">
+            <Cloud w={100} seed={0.41} />
+          </g>
         </g>
       </g>
       {/* drifting clouds and the occasional flock: tappable, decorative */}

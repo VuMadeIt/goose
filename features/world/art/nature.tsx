@@ -1,5 +1,5 @@
 /**
- * Hand-drawn nature for the lake and islands (W1): puffy layered clouds, a glowing sunset sun and
+ * Hand-drawn nature for the lake and islands (W1): soft rounded clouds, a flat glowing sunset sun and
  * round three-tone trees, in the cozy-game spirit (soft shading, no outlines). Original art: no
  * copied game assets. Pure SVG, deterministic per seed, animations are CSS (paused with the scene).
  */
@@ -9,21 +9,11 @@ import { rng } from "../islands/art";
 export function NatureDefs() {
   return (
     <defs>
-      <radialGradient id="nt-sun-core" cx="0.42" cy="0.4" r="0.65">
-        <stop offset="0" stopColor="#fffdf3" />
-        <stop offset="0.55" stopColor="#fff1cf" />
-        <stop offset="1" stopColor="#ffd59a" />
-      </radialGradient>
       <radialGradient id="nt-sun-halo">
-        <stop offset="0" stopColor="#fff3d6" stopOpacity="0.9" />
-        <stop offset="0.18" stopColor="#ffe0b0" stopOpacity="0.55" />
-        <stop offset="0.45" stopColor="#ffc9a3" stopOpacity="0.22" />
+        <stop offset="0" stopColor="#ffe9c8" stopOpacity="0.5" />
+        <stop offset="0.5" stopColor="#ffd3ad" stopOpacity="0.16" />
         <stop offset="1" stopColor="#ffc9a3" stopOpacity="0" />
       </radialGradient>
-      <linearGradient id="nt-ray" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stopColor="#fff4dc" stopOpacity="0.55" />
-        <stop offset="1" stopColor="#fff4dc" stopOpacity="0" />
-      </linearGradient>
       <linearGradient id="nt-trunk" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stopColor="#9b6f55" />
         <stop offset="0.55" stopColor="#8a5f48" />
@@ -36,78 +26,71 @@ export function NatureDefs() {
   );
 }
 
-/** One puff of a cloud: centre and radius, relative to the cloud's own size. */
+/** One puff of a cloud: centre and radius. */
 type Puff = { x: number; y: number; r: number };
 
+/** The cloud's outline as circles: a humped top row and a smaller row that rounds off the belly. */
 function puffsFor(w: number, seed: number): Puff[] {
   const rand = rng(seed);
   const n = 5 + Math.floor(rand() * 2);
   const puffs: Puff[] = [];
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
-    // Tallest in the middle-left, like a cumulus catching the light.
-    const hump = Math.sin(Math.PI * Math.min(1, t * 1.12));
-    const r = w * (0.11 + hump * 0.12 + rand() * 0.04);
-    puffs.push({ x: -w / 2 + w * (0.1 + t * 0.8) + (rand() - 0.5) * w * 0.05, y: -r * 0.55 - hump * w * 0.05, r });
+    // Tallest a little left of centre, tapering to both ends.
+    const hump = Math.sin(Math.PI * (0.08 + t * 0.84));
+    const r = w * (0.07 + hump * 0.13 + rand() * 0.03);
+    puffs.push({ x: -w * 0.4 + w * 0.8 * t + (rand() - 0.5) * w * 0.04, y: -w * 0.1 - hump * w * 0.1 + (rand() - 0.5) * w * 0.03, r });
+  }
+  const m = 4 + Math.floor(rand() * 2);
+  for (let i = 0; i < m; i++) {
+    const t = i / (m - 1);
+    puffs.push({ x: -w * 0.28 + w * 0.56 * t + (rand() - 0.5) * w * 0.03, y: -w * 0.065, r: w * (0.065 + rand() * 0.02) });
   }
   return puffs;
 }
 
 /**
- * A cumulus cloud: flat sunset-tinted underside, a warm mid layer and a creamy lit top,
- * with a few highlight puffs. Width `w`, sitting on y = 0.
+ * A soft, rounded cloud in two flat tones: a cool rosy underside and a creamy top that sits a
+ * little higher, so the shade shows as a crescent along the round bottom. Width `w`, resting on y = 0.
  */
 export function Cloud({ w = 260, seed = 0.3, tint = "sunset" }: { w?: number; seed?: number; tint?: "sunset" | "day" }) {
   const puffs = puffsFor(w, seed);
-  const id = `nt-cl-${Math.round(seed * 1e6)}-${w}`;
-  const c = tint === "sunset" ? { base: "#e3bccb", mid: "#f6dcdc", top: "#fff6ee", spec: "#ffffff" } : { base: "#cfdcea", mid: "#e9f1f7", top: "#ffffff", spec: "#ffffff" };
-  const shape = (dy: number, k: number, dx = 0) =>
-    puffs.map((p, i) => <circle key={i} cx={p.x + dx * p.r} cy={p.y + dy * p.r} r={p.r * k} />);
+  const c = tint === "sunset" ? { shade: "#e8c6d2", body: "#fbeae6", top: "#fffaf4" } : { shade: "#d5e2ee", body: "#eef4f9", top: "#ffffff" };
+  const lift = w * 0.03;
+  const silhouette = (dy: number, k: number) => (
+    <>
+      {puffs.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y - dy} r={p.r * k} />
+      ))}
+      <ellipse cx="0" cy={-w * 0.1 - dy} rx={w * 0.3 * k} ry={w * 0.055} />
+    </>
+  );
   return (
     <g>
-      <clipPath id={id}>
-        <rect x={-w} y={-w} width={w * 2} height={w} />
-      </clipPath>
-      {/* soft shadow on the sky under the cloud */}
-      <ellipse cx="0" cy="4" rx={w * 0.46} ry={w * 0.035} fill={c.base} opacity="0.35" />
-      <g clipPath={`url(#${id})`}>
-        <g fill={c.base}>
-          {shape(0, 1)}
-          <rect x={-w * 0.42} y={-w * 0.12} width={w * 0.84} height={w * 0.12} rx={w * 0.05} />
-        </g>
-        <g fill={c.mid}>{shape(-0.16, 0.9, -0.04)}</g>
-        <g fill={c.top}>{shape(-0.32, 0.68, -0.1)}</g>
-        <g fill={c.spec} opacity="0.85">
-          {puffs.slice(1, 4).map((p, i) => (
-            <circle key={i} cx={p.x - p.r * 0.32} cy={p.y - p.r * 0.48} r={p.r * 0.2} />
+      <g fill={c.shade}>{silhouette(0, 1)}</g>
+      <g fill={c.body}>{silhouette(lift, 0.97)}</g>
+      {/* lit tops of the biggest puffs */}
+      <g fill={c.top}>
+        {puffs
+          .slice(0, puffs.length - 4)
+          .filter((p) => p.r > w * 0.13)
+          .map((p, i) => (
+            <circle key={i} cx={p.x - p.r * 0.12} cy={p.y - lift - p.r * 0.2} r={p.r * 0.72} />
           ))}
-        </g>
-        {/* warm rim light from the low sun */}
-        <g fill="none" stroke="#ffe6c9" strokeWidth={Math.max(1.5, w * 0.008)} opacity="0.7">
-          {puffs.map((p, i) => (
-            <path key={i} d={`M ${p.x + p.r * 0.2} ${p.y - p.r * 0.98} A ${p.r} ${p.r} 0 0 1 ${p.x + p.r * 0.95} ${p.y - p.r * 0.3}`} />
-          ))}
-        </g>
       </g>
     </g>
   );
 }
 
-/** The low sunset sun: layered halo, a creamy disc, slow soft rays. Centred on (0, 0). */
+/** The low sunset sun: a creamy disc inside a few flat, soft glow rings. Centred on (0, 0). */
 export function Sun({ r = 56, reduced = false }: { r?: number; reduced?: boolean }) {
   return (
     <g>
-      <circle r={r * 6} fill="url(#nt-sun-halo)" />
-      <g className={reduced ? "" : "nt-rays"}>
-        {Array.from({ length: 12 }, (_, i) => (
-          <path key={i} d={`M 0 ${-r * 0.18} L ${r * 4.2} ${-r * 0.55} L ${r * 4.2} ${r * 0.55} L 0 ${r * 0.18} Z`} fill="url(#nt-ray)" opacity={i % 2 ? 0.35 : 0.6} transform={`rotate(${i * 30})`} />
-        ))}
-      </g>
-      <circle r={r * 1.35} fill="#fff2d6" opacity="0.5" className={reduced ? "" : "nt-breathe"} />
-      <circle r={r} fill="url(#nt-sun-core)" />
-      {/* a thin band of haze across the lower disc */}
-      <rect x={-r * 1.1} y={r * 0.32} width={r * 2.2} height={r * 0.12} rx={r * 0.06} fill="#ffd2b8" opacity="0.55" />
-      <rect x={-r * 0.8} y={r * 0.58} width={r * 1.6} height={r * 0.08} rx={r * 0.04} fill="#ffcdb3" opacity="0.45" />
+      <circle r={r * 4} fill="url(#nt-sun-halo)" />
+      <circle r={r * 2.1} fill="#ffe7c8" opacity="0.22" className={reduced ? "" : "nt-breathe"} />
+      <circle r={r * 1.5} fill="#ffefd8" opacity="0.4" />
+      <circle r={r} fill="#fff6e6" />
+      <circle cx={-r * 0.28} cy={-r * 0.3} r={r * 0.5} fill="#fffcf6" opacity="0.7" />
     </g>
   );
 }
@@ -172,10 +155,8 @@ export function Tree({ s = 1, seed = 0.5, kind = "green", fruit = false, reduced
 }
 
 export const NATURE_CSS = `
-.nt-rays { animation: nt-rays 90s linear infinite; transform-box: fill-box; transform-origin: center; }
 .nt-breathe { animation: nt-breathe 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .nt-sway { animation: nt-sway 5.5s ease-in-out infinite alternate; }
-@keyframes nt-rays { to { transform: rotate(360deg); } }
-@keyframes nt-breathe { 0%,100% { transform: scale(1); opacity: .45; } 50% { transform: scale(1.08); opacity: .65; } }
+@keyframes nt-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes nt-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 `;

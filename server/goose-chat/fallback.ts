@@ -56,12 +56,16 @@ function describeAudience(tags: string[], intent: GooseIntent): string {
 const tidy = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 2000);
 
 export function fallbackTurn(messages: ChatLine[], clarificationAsked: boolean): GooseChatTurn {
-  const userLines = messages.filter((m) => m.role === "user").map((m) => m.text);
+  const allUser = messages.filter((m) => m.role === "user").map((m) => m.text);
+  const latest = allUser.at(-1) ?? "";
+  const sensitive = SENSITIVE.test(latest);
+  // Only lines after the last crisis message count toward a draft: Goose never drafts crisis text.
+  const lastSensitive = allUser.findLastIndex((t) => SENSITIVE.test(t));
+  const userLines = sensitive ? [latest] : allUser.slice(lastSensitive + 1);
   const goal = userLines[0] ?? "";
   const all = userLines.join(" \n ");
   const tags = extractTags(all);
-  const sensitive = SENSITIVE.test(all);
-  const latestIntent = inferIntent(userLines.at(-1) ?? "");
+  const latestIntent = inferIntent(latest);
   const intent: GooseIntent = latestIntent ?? inferIntent(all) ?? "other";
 
   if (sensitive) {

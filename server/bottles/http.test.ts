@@ -18,6 +18,12 @@ function deps(actor: Actor | null): BottleHttpDeps & { discovery: FakeDiscoveryS
   return { resolveActor: async () => actor, bottles, discovery, bus, now };
 }
 
+async function oneCandidate(d: ReturnType<typeof deps>) {
+  const { runId } = await d.discovery.search(FIXTURE_ACTORS.sender, SCENARIOS.sufficient.input);
+  const { candidates } = await d.discovery.getResults(FIXTURE_ACTORS.sender, runId);
+  return { runId, ids: [candidates[0].candidateRowId] };
+}
+
 const post = (body: unknown) => new Request("http://x/api", { method: "POST", body: JSON.stringify(body) });
 const draft = (runId: string | null) => ({ body: "Hello pond", audienceDescription: "people", discoveryRunId: runId });
 
@@ -29,7 +35,8 @@ describe("bottle routes", () => {
 
   it("resolves a preset expiry on the server at release time", async () => {
     const d = deps(FIXTURE_ACTORS.sender);
-    const res = await handleRelease(post({ draft: draft(null), selectedCandidateRowIds: [], expiry: { kind: "preset", hours: 6 }, idempotencyKey: "abcdefgh" }), d);
+    const { runId, ids } = await oneCandidate(d);
+    const res = await handleRelease(post({ draft: draft(runId), selectedCandidateRowIds: ids, expiry: { kind: "preset", hours: 6 }, idempotencyKey: "abcdefgh" }), d);
     expect(res.status).toBe(201);
     const { bottleId } = await res.json();
     const got = await (await handleGet(post({}), bottleId, d)).json();
@@ -38,7 +45,8 @@ describe("bottle routes", () => {
 
   it("400 for both or neither expiry fields, unknown presets and bad JSON", async () => {
     const d = deps(FIXTURE_ACTORS.sender);
-    const base = { draft: draft(null), selectedCandidateRowIds: [], idempotencyKey: "abcdefgh" };
+    const { runId, ids } = await oneCandidate(d);
+    const base = { draft: draft(runId), selectedCandidateRowIds: ids, idempotencyKey: "abcdefgh" };
     expect((await handleRelease(post(base), d)).status).toBe(400);
     expect((await handleRelease(post({ ...base, expiry: { kind: "preset", hours: 3 } }), d)).status).toBe(400);
     expect((await handleRelease(post({ ...base, expiry: { kind: "preset", hours: 1 }, expiresAt: T0.toISOString() }), d)).status).toBe(400);
@@ -58,7 +66,8 @@ describe("bottle routes", () => {
 
   it("withdraw returns 404 for someone else's bottle", async () => {
     const d = deps(FIXTURE_ACTORS.sender);
-    const { bottleId } = await (await handleRelease(post({ draft: draft(null), selectedCandidateRowIds: [], expiry: { kind: "preset", hours: 1 }, idempotencyKey: "abcdefgh" }), d)).json();
+    const { runId, ids } = await oneCandidate(d);
+    const { bottleId } = await (await handleRelease(post({ draft: draft(runId), selectedCandidateRowIds: ids, expiry: { kind: "preset", hours: 1 }, idempotencyKey: "abcdefgh" }), d)).json();
     const other = { ...d, resolveActor: async () => FIXTURE_ACTORS.friendA };
     expect((await handleWithdraw(post({}), bottleId, other)).status).toBe(404);
     const ok = await (await handleWithdraw(post({}), bottleId, d)).json();

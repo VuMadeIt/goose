@@ -136,11 +136,11 @@ export class RealBottleService implements BottleService {
     input: { selectedCandidateRowIds: string[]; draft: { discoveryRunId: string | null } },
   ): Promise<Candidate[]> {
     const ids = input.selectedCandidateRowIds;
+    // A bottle with nobody to carry it to would make the goose depart on invented activity.
+    // The "ask a friend to forward" fallback needs a forward-request contract first (J2).
+    if (ids.length === 0) throw new BottleError("invalid", "pick at least one person to send this to");
     if (new Set(ids).size !== ids.length) throw new BottleError("invalid", "duplicate candidate selected");
-    if (!input.draft.discoveryRunId) {
-      if (ids.length) throw new BottleError("invalid", "candidates need a discovery run");
-      return [];
-    }
+    if (!input.draft.discoveryRunId) throw new BottleError("invalid", "candidates need a discovery run");
     let result;
     try {
       result = await this.deps.discovery.getResults(actor, input.draft.discoveryRunId);
